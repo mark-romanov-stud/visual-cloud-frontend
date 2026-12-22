@@ -1,0 +1,85 @@
+:root {
+  color-scheme: dark;
+  --canvas: #151515;
+  --panel: #1d1d1d;
+  --raised: #252525;
+  --hover: #2d2d2d;
+  --surface: var(--panel);
+  --pale: var(--raised);
+  --line: #353535;
+  --border: var(--line);
+  --text: #e8e8e8;
+  --muted: #ababab;
+  --primary: #ededed;
+  --success: #a1cfb1;
+  --info: #a8c9ee;
+  --warning: #e7c485;
+  --danger: #f1a3a8;
+}
+body { margin: 0; font-size: 13px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 24px; font-weight: 650; line-height: 1.24; }
+h2 { font-size: 16px; font-weight: 650; }
+h3 { font-size: 14px; }
+a { color: var(--primary); }
+button, input, select, textarea { font: inherit; }
+button:not(.MuiButtonBase-root), input, select, textarea {
+  min-height: 32px; border: 1px solid #454545; border-radius: 7px; color: var(--text);
+}
+button:not(.MuiButtonBase-root) {
+  background: var(--raised); padding: 4px 10px; cursor: pointer; font-weight: 600;
+}
+button:not(.MuiButtonBase-root):hover:enabled { background: var(--hover); }
+button.primary:not(.MuiButtonBase-root) { background: var(--primary); color: #171717; border-color: var(--primary); }
+button.primary:not(.MuiButtonBase-root):hover:enabled { background: #fff; }
+button:disabled { opacity: .55; cursor: default; }
+input, select, textarea { background: var(--canvas); padding: 5px 8px; }
+input[aria-invalid="true"] { border-color: var(--danger); }
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary); outline-offset: 3px;
+}
+#main-content:focus { outline: none; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.brand-icon, .avatar {
+  display: grid; place-items: center; flex: 0 0 auto; border: 1px solid var(--line);
+  background: var(--raised); width: 30px; height: 30px; border-radius: 7px;
+}
+.login { min-height: 100dvh; }
+.login-brand { display: flex; justify-content: space-between; align-items: center; padding: 24px 32px; }
+.login-form { margin: clamp(54px, 10vh, 106px) auto 32px; width: min(376px, calc(100% - 32px)); display: grid; gap: 8px; }
+.login-form h1 { font-size: 28px; margin-bottom: 12px; }
+.login-form label { font-weight: 600; }
+.login-form input { margin-bottom: 6px; }
+.login-form button[type="submit"] { margin-top: 6px; }
+.diagnostic { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.workspace { display: grid; grid-template-columns: 196px minmax(0, 1fr); min-height: 100dvh; }
+.sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 18px; padding: 10px; background: var(--panel); border-right: 1px solid var(--line); }
+.sidebar .brand { padding: 1px 4px; }
+.sidebar nav { display: grid; gap: 4px; }
+.sidebar nav a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-height: 32px; border-radius: 7px; color: var(--muted); text-decoration: none; }
+.sidebar nav a:hover, .sidebar nav a[aria-current="page"] { background: var(--raised); color: var(--text); }
+.account { margin-top: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.account > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+.account button { display: grid; place-items: center; }
+.avatar { width: 25px; height: 25px; color: var(--muted); }
+.topbar { min-height: 42px; display: flex; justify-content: space-between; align-items: center; padding: 5px 18px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.mode { color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-size: 11px; }
+.skip { position: absolute; top: 8px; left: 10px; z-index: 10; padding: 6px; background: var(--panel); transform: translateY(-150%); }
+.skip:focus { transform: none; }
+.page { padding: 16px 18px 24px; display: grid; gap: 12px; min-width: 0; }
+.page-header, .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.page-header { justify-content: space-between; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.muted { color: var(--muted); }
+.error { color: var(--danger); }
+.session-error { margin: 8px 18px; }
+@media (max-width: 650px) {
+  .workspace { display: block; }
+  .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; gap: 8px; border: 0; border-bottom: 1px solid var(--line); }
+  .sidebar nav { display: flex; order: 2; width: 100%; }
+  .account { margin-left: auto; margin-top: 0; padding: 0; border: 0; max-width: 150px; }
+  .page { padding: 12px; }
+  .topbar { min-height: 34px; padding-inline: 12px; }
+  .login-brand { padding: 12px 16px; }
+  button.primary:not(.MuiButtonBase-root), .account button, .sidebar nav a { min-height: 44px; }
+}

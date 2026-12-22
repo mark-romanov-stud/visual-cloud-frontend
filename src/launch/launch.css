@@ -1,0 +1,251 @@
+.launch-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 14px;
+}
+
+.launch-header h1 {
+  margin: 6px 0 3px;
+}
+
+.launch-header p,
+.launch-panel p {
+  margin: 0;
+}
+
+.launch-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(18rem, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.launch-inputs {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.launch-panel {
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.launch-panel h2 {
+  margin: 0 0 3px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.launch-panel p,
+.launch-label,
+.launch-file-copy .muted,
+.launch-estimate,
+.launch-error,
+.launch-menu-item {
+  font-size: 12px;
+}
+
+.launch-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.launch-steps li {
+  overflow: hidden;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.launch-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  min-height: 62px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--canvas);
+}
+
+.launch-drop {
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-style: dashed;
+}
+
+.launch-file-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.launch-file-copy strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.launch-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  color: #c6c9da;
+  background: #2c2d36;
+  font-size: 11px;
+}
+
+.launch-status::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.launch-status.ready {
+  color: #a4d5ba;
+  background: #223229;
+}
+
+.launch-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.launch-inline progress {
+  max-width: min(220px, 60%);
+  height: 5px;
+  accent-color: #c7cad1;
+}
+
+.launch-panel .launch-expiry {
+  margin-top: 7px;
+}
+
+.launch-settings {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.launch-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.launch-label {
+  display: block;
+  margin-bottom: 3px;
+}
+
+button.launch-button:not(.MuiButtonBase-root) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  line-height: 1.2;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.launch-button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+
+button.launch-link:not(.MuiButtonBase-root) {
+  border: 0;
+  background: none;
+  min-height: auto;
+  padding: 2px 0;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.launch-breadcrumb {
+  font-size: 12px;
+}
+
+.launch-button:focus-visible,
+.launch-link:focus-visible {
+  outline: 2px solid #9dbce8;
+  outline-offset: 2px;
+}
+
+.launch-menu-item {
+  display: grid;
+  gap: 2px;
+  min-width: min(17rem, 60vw);
+  white-space: normal;
+}
+
+.launch-settings .launch-estimate {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.launch-estimate .launch-button {
+  justify-self: start;
+}
+
+.launch-caution {
+  color: #e1c68b;
+}
+
+.launch-error {
+  display: grid;
+  gap: 4px;
+  margin: 7px 0;
+  color: #ffb4ad;
+}
+
+.launch-correlation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 840px) {
+  .launch-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  button.launch-button:not(.MuiButtonBase-root) {
+    min-height: 44px;
+  }
+
+  .launch-file {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .launch-file .launch-status {
+    grid-row: 2;
+    justify-self: start;
+  }
+}

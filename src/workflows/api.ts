@@ -1,0 +1,199 @@
+import { api, items as array, record as object } from '../api'
+
+type Dictionary = Record<string, unknown>
+
+function text(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) throw new Error('Invalid workflow response.')
+  return value
+}
+
+function number(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Invalid workflow response.')
+  return value
+}
+
+function positiveInteger(value: unknown): number {
+  const result = number(value)
+  if (!Number.isSafeInteger(result) || result < 1) throw new Error('Invalid workflow version.')
+  return result
+}
+
+function nullable<T>(value: unknown, decode: (input: unknown) => T): T | null {
+  return value === null ? null : decode(value)
+}
+
+function page<T>(value: unknown, decode: (input: unknown) => T) {
+  const data = object(value)
+  return {
+    items: array(data.items, decode),
+    next_cursor: nullable(data.next_cursor, text),
+  }
+}
+
+export function decodeOperation(value: unknown) {
+  const data = object(value)
+  if (typeof data.description !== 'string') throw new Error('Invalid operation description.')
+  return {
+    id: text(data.id),
+    code: text(data.code),
+    title: text(data.title),
+    description: data.description,
+    version: positiveInteger(data.version),
+    input_kind: text(data.input_kind),
+    output_kind: text(data.output_kind),
+    parameter_contract: object(data.parameter_contract),
+  }
+}
+
+export type Operation = ReturnType<typeof decodeOperation>
+
+function decodeVersionSummary(value: unknown) {
+  const data = object(value)
+  return {
+    id: text(data.id),
+    version: positiveInteger(data.version),
+    created_at: text(data.created_at),
+  }
+}
+
+function decodeWorkflowBase(value: unknown) {
+  const data = object(value)
+  return {
+    id: text(data.id),
+    name: text(data.name),
+    created_at: text(data.created_at),
+    archived_at: nullable(data.archived_at, text),
+  }
+}
+
+function decodeWorkflow(value: unknown) {
+  const data = object(value)
+  return {
+    ...decodeWorkflowBase(data),
+    latest_version: nullable(data.latest_version, decodeVersionSummary),
+  }
+}
+
+export type Workflow = ReturnType<typeof decodeWorkflow>
+
+function decodeVersionBase(value: unknown) {
+  const data = object(value)
+  return {
+    ...decodeVersionSummary(data),
+    workflow_id: text(data.workflow_id),
+    published_at: text(data.published_at),
+  }
+}
+
+function decodeCanonicalNode(value: unknown) {
+  const data = object(value)
+  return {
+    id: text(data.id),
+    operation_version_id: text(data.operation_version_id),
+    title: text(data.title),
+    parameters: object(data.parameters),
+    position_x: number(data.position_x),
+    position_y: number(data.position_y),
+  }
+}
+
+function decodeCanonicalEdge(value: unknown) {
+  const data = object(value)
+  return {
+    source_node_id: text(data.source_node_id),
+    target_node_id: text(data.target_node_id),
+  }
+}
+
+export function decodeCanonicalGraph(value: unknown) {
+  const data = object(value)
+  const nodes = array(data.nodes, decodeCanonicalNode)
+  const edges = array(data.edges, decodeCanonicalEdge)
+  const ids = new Set(nodes.map((node) => node.id))
+  if (ids.size !== nodes.length || edges.some((edge) =>
+    !ids.has(edge.source_node_id) || !ids.has(edge.target_node_id),
+  )) {
+    throw new Error('Invalid workflow graph.')
+  }
+  return { nodes, edges }
+}
+
+export type CanonicalGraph = ReturnType<typeof decodeCanonicalGraph>
+
+function decodeWorkflowVersion(value: unknown) {
+  const data = object(value)
+  return {
+    ...decodeVersionBase(data),
+    graph: decodeCanonicalGraph(data.graph),
+    operations: array(data.operations, decodeOperation),
+  }
+}
+
+export type WorkflowVersion = ReturnType<typeof decodeWorkflowVersion>
+
+function decodeNodeIdMapEntry(value: unknown) {
+  const data = object(value)
+  return { client_id: text(data.client_id), node_id: text(data.node_id) }
+}
+
+function decodeSave(value: unknown) {
+  const data = object(value)
+  return {
+    workflow: decodeWorkflowBase(data.workflow),
+    version: decodeVersionBase(data.version),
+    graph: decodeCanonicalGraph(data.graph),
+    node_id_map: array(data.node_id_map, decodeNodeIdMapEntry),
+  }
+}
+
+function decodeSaveLookup(value: unknown) {
+  const data = object(value)
+  if (data.state !== 'SUCCEEDED') throw new Error('Invalid save status.')
+  return decodeSave(data.result)
+}
+
+export type SaveResponse = ReturnType<typeof decodeSave>
+
+export interface GraphPayload {
+  nodes: {
+    client_id: string
+    operation_version_id: string
+    title: string
+    parameters: Dictionary
+    position_x: number
+    position_y: number
+  }[]
+  edges: { source_client_id: string; target_client_id: string }[]
+}
+
+export function listWorkflows(cursor: string | null, signal: AbortSignal) {
+  const query = cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`
+  return api.request('workflows', `/workflows${query}`, (value) => page(value, decodeWorkflow), { signal })
+}
+
+export function getWorkflow(id: string, signal?: AbortSignal) {
+  return api.request('workflows', `/workflows/${encodeURIComponent(id)}`, decodeWorkflow, { signal })
+}
+
+export function getWorkflowVersion(id: string, signal?: AbortSignal) {
+  return api.request('workflows', `/workflow-versions/${encodeURIComponent(id)}`, decodeWorkflowVersion, { signal })
+}
+
+export async function getOperations(signal: AbortSignal) {
+  const result = await api.request(
+    'workflows', '/operations', (value) => page(value, decodeOperation), { signal },
+  )
+  return result.items
+}
+
+export function saveWorkflow(path: string, payload: object, signal: AbortSignal) {
+  return api.request('workflows', path, decodeSave, { ...api.json(payload), signal })
+}
+
+export function lookupSave(key: string, signal: AbortSignal) {
+  return api.request('workflows', `/workflow-saves/${encodeURIComponent(key)}`, decodeSaveLookup, { signal })
+}
+
+export function launchPath(workflowId: string, versionId: string): string {
+  return `/workflows/${encodeURIComponent(workflowId)}/versions/${encodeURIComponent(versionId)}/launch`
+}

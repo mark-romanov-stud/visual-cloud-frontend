@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { after, before, describe, test } from 'node:test'
+import { chromium } from 'playwright'
+import { decodeNodeDetails, decodeRunSnapshot, isTerminal } from '../src/runs/model.ts'
+import { createRun, fileRecord } from '../mock/runs.mjs'
+
+const origin = process.env.VCP_TEST_URL ?? 'http://127.0.0.1:5173'
+const fixture = name => new URL('../../Visual_Cloud_Frontend_Handoff_2026-12-07/fixtures/' + name, import.meta.url)
+const endpoint = path => origin + '/api/v1' + path
+const { scenarios, save_response, operations } = JSON.parse(await readFile(fixture('ui-scenarios.json'), 'utf8'))
+const examples = [
+  ['input-valid.csv', 'expected-output.csv'],
+  ['input-empty-result.csv', 'expected-empty-output.csv'],
+  ['input-invalid.csv', null],
+]
+
+test('Run contract · accepts published fixtures and rejects mixed revisions', () => {
+  const snapshots = scenarios.filter(({ response }) => response?.workflow && 'revision' in response)
+  const details = scenarios.filter(({ response }) => response?.execution_id)
+  assert.equal(snapshots.length + details.length, 16)
+  for (const { response } of snapshots) {
+    const decoded = decodeRunSnapshot(response)
+    assert.equal(decoded.workflow.version.id, response.run.workflow_version_id)
+    assert.equal(decoded.revision, response.revision)
+    assert.equal(decoded.results.length, response.results.length)
+    assert.equal(decoded.intermediateFiles.length, response.intermediate_files.length)
+    assert.throws(() => decodeRunSnapshot({
+      ...response, run: { ...response.run, workflow_version_id: 'wrong-id' },
+    }))
+  }
+  for (const { response } of details) {
+    const decoded = decodeNodeDetails(response)
+    assert.equal(decoded.decisions.length, response.decisions.length)
+    assert.equal(decoded.attempts.length, response.attempts.length)
+  }
+})
+
+test('Run model · exact local executor bytes, skipped blocks and historical graph', { timeout: 10_000 }, async () => {
+  const decisionFixture = scenarios.find(({ id }) => id === 'node-selection-fallback').response
+  const owner = 'local-verification'
+  for (const [name, expected] of examples) {
+    const input = fileRecord(owner, await readFile(fixture(name)), name)
+    const files = new Map()
+    const run = createRun({
+      owner, version: save_response, input, forecast: { policy_version_id: 'local-policy' },
+      priority: 'BALANCED', operations: operations.items, decisionFixture,
+      storeFile: file => files.set(file.dto.id, file),
+    })
+    const complete = await new Promise(resolve => {
+      run.listeners.add(snapshot => { if (isTerminal(snapshot.run.status)) resolve(snapshot) })
+    })
+    const final = decodeRunSnapshot(complete)
+    const detail = decodeNodeDetails(run.nodeDetail(final.workflow.nodes[0].id))
+    assert.equal(detail.runId, final.run.id)
+    assert.equal(detail.attempts.length, 1)
+    assert.deepEqual(decodeRunSnapshot(run.history[0]).workflow, final.workflow)
+    assert.equal(final.run.status, expected ? 'SUCCEEDED' : 'FAILED')
+    assert.deepEqual(run.history.map(snapshot => snapshot.revision), run.history.map((_, index) => index + 1))
+    if (expected) {
+      assert.equal(final.results.length, 1)
+      assert.equal(final.intermediateFiles.length, 3)
+      assert.deepEqual(files.get(final.results[0].file.id).bytes, await readFile(fixture(expected)))
+    } else {
+      assert.equal(final.results.length, 0)
+      assert.equal(final.states.filter(({ status }) => status === 'SKIPPED').length, 3)
+    }
+  }
+})
+
+describe('Run browser · mock API', () => {
+  let browser
+  before(async () => {
+    browser = await chromium.launch({ executablePath: process.env.VCP_CHROMIUM_EXECUTABLE })
+  })
+  after(async () => { await browser?.close() })
+
+  async function login(request, email = 'demo@example.test') {
+    const response = await request.post(endpoint('/auth/login'), {
+      headers: { origin }, data: { email, password: 'demo-password' },
+    })
+    assert.equal(response.status(), 200)
+  }
+
+  async function createWorkflow(request) {
+    const response = await request.get(endpoint('/operations'))
+    assert.equal(response.status(), 200)
+    const catalog = (await response.json()).items
+    const { nodes, edges } = save_response.graph
+    const idsByCode = new Map(operations.items.map(({ id, code }) => [id, code]))
+    const graph = {
+      nodes: nodes.map(({ id, operation_version_id, ...node }) => ({
+        ...node, client_id: id,
+        operation_version_id: catalog.find(entry => entry.code === idsByCode.get(operation_version_id)).id,
+      })),
+      edges: edges.map(({ source_node_id, target_node_id }) => ({
+        source_client_id: source_node_id, target_client_id: target_node_id,
+      })),
+    }
+    const save = await request.post(endpoint('/workflows'), {
+      headers: { origin }, data: { name: 'Run browser ' + randomUUID().slice(0, 8), request_key: randomUUID(), graph },
+    })
+    assert.equal(save.status(), 201)
+    return (await save.json()).version.id
+  }
+
+  async function startRun(request, versionId, name = 'input-valid.csv') {
+    const upload = await request.post(endpoint('/uploads'), {
+      headers: { origin }, multipart: {
+        upload_request_key: randomUUID(),
+        file: { name, mimeType: 'text/csv', buffer: await readFile(fixture(name)) },
+      },
+    })
+    assert.equal(upload.status(), 201)
+    const input_upload_id = (await upload.json()).id
+    const forecast = await request.post(endpoint(`/workflow-versions/${versionId}/forecasts`), {
+      headers: { origin }, data: { input_upload_id },
+    })
+    assert.equal(forecast.status(), 200)
+    const accepted = await request.post(endpoint('/runs'), {
+      headers: { origin }, data: {
+        workflow_version_id: versionId, input_upload_id,
+        priority: 'BALANCED', forecast_id: (await forecast.json()).id, request_key: randomUUID(),
+      },
+    })
+    assert.equal(accepted.status(), 201)
+    return (await accepted.json()).run_id
+  }
+
+  function runStatus(page, status) {
+    return page.getByRole('status', { name: 'Run status' }).getByText(status, { exact: true })
+  }
+
+  test('A06/A07/A10 · terminal display, exact downloads and node details', { timeout: 40_000 }, async (t) => {
+    const page = await browser.newPage({ acceptDownloads: true })
+    t.after(() => page.close())
+    page.setDefaultTimeout(10_000)
+    await login(page.request)
+    const versionId = await createWorkflow(page.request)
+    for (const [name, expected] of examples) {
+      const runId = await startRun(page.request, versionId, name)
+      await page.goto(origin + '/runs/' + runId)
+      const results = page.getByRole('region', { name: 'Results' })
+      const downloadButton = results.getByRole('button', { name: 'Download result.csv' })
+      if (expected) {
+        await runStatus(page, 'Succeeded').waitFor()
+        await page.getByRole('region', { name: 'Intermediate files' }).waitFor()
+        const downloading = page.waitForEvent('download')
+        await downloadButton.click()
+        const download = await downloading
+        assert.deepEqual(await readFile(await download.path()), await readFile(fixture(expected)))
+        await page.route('**/api/v1/uploads/*/download', route => route.fulfill({
+          status: 410, json: { error: { code: 'UPLOAD_EXPIRED', message: 'File expired.', field_errors: [] } },
+        }))
+        await downloadButton.click()
+        await results.getByText('File expired.', { exact: true }).waitFor()
+        assert.equal(await downloadButton.isDisabled(), true)
+        await runStatus(page, 'Succeeded').waitFor()
+        await page.unroute('**/api/v1/uploads/*/download')
+      } else {
+        await runStatus(page, 'Failed').waitFor()
+        for (const step of ['Filter', 'Transform', 'Export']) {
+          await page.getByRole('button', { name: step + ' · Skipped' }).waitFor()
+        }
+        await results.getByText('This run did not publish a result file.').waitFor()
+        assert.equal(await downloadButton.count(), 0)
+        await page.getByRole('button', { name: 'Validate · Failed' }).click()
+        await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+        await page.getByRole('heading', { name: 'Execution decision' }).waitFor()
+        await page.getByRole('heading', { name: 'Attempt 1', exact: true }).waitFor()
+        await page.keyboard.press('Escape')
+        await runStatus(page, 'Failed').waitFor()
+      }
+    }
+  })
+
+  test('A08 · stale state, resync and a closed terminal stream', { timeout: 35_000 }, async (t) => {
+    const page = await browser.newPage()
+    const reconnect = Promise.withResolvers()
+    t.after(() => { reconnect.resolve(); return page.close() })
+    page.setDefaultTimeout(10_000)
+    await login(page.request)
+    const runId = await startRun(page.request, await createWorkflow(page.request))
+    const runPath = endpoint('/runs/' + runId)
+    const accepted = await (await page.request.get(runPath)).json()
+    let snapshotReads = 0
+    let streams = 0
+    await page.route(runPath, route => {
+      snapshotReads++
+      return snapshotReads <= 2 ? route.fulfill({ json: accepted }) : route.continue()
+    })
+    await page.route(runPath + '/events?*', async route => {
+      streams++
+      if (streams === 1) return route.abort()
+      const url = new URL(route.request().url())
+      url.searchParams.set('after_revision', '999999')
+      await reconnect.promise
+      await route.continue({ url: url.toString() }).catch(() => {})
+    })
+    await page.goto(origin + '/runs/' + runId)
+    await page.getByText(/Connection interrupted. Last observed/).waitFor()
+    reconnect.resolve()
+    await runStatus(page, 'Succeeded').waitFor()
+    const opened = streams
+    assert.ok(opened >= 2)
+    await page.unroute(runPath)
+    await page.reload()
+    await runStatus(page, 'Succeeded').waitFor()
+    assert.equal(streams, opened)
+  })
+
+  test('A09 · owner-only snapshot, stream, node details and files', { timeout: 25_000 }, async (t) => {
+    const a = await browser.newPage()
+    const b = await browser.newPage()
+    const guest = await browser.newPage()
+    t.after(async () => { await Promise.all([a.close(), b.close(), guest.close()]) })
+    await login(a.request)
+    await login(b.request, 'second@example.test')
+    const runId = await startRun(a.request, await createWorkflow(a.request))
+    await a.goto(origin + '/runs/' + runId)
+    await runStatus(a, 'Succeeded').waitFor()
+    const snapshot = await (await a.request.get(endpoint('/runs/' + runId))).json()
+    const unknown = randomUUID()
+    const nodeId = snapshot.workflow.graph.nodes[0].id
+    const fileId = snapshot.results[0].upload.id
+    const paths = [
+      ['/runs/' + runId, '/runs/' + unknown],
+      ['/runs/' + runId + '/events', '/runs/' + unknown + '/events'],
+      [`/runs/${runId}/nodes/${nodeId}`, `/runs/${unknown}/nodes/${nodeId}`],
+      ['/uploads/' + fileId + '/download', '/uploads/' + unknown + '/download'],
+    ]
+    for (const [ownedPath, missingPath] of paths) {
+      const denied = await b.request.get(endpoint(ownedPath))
+      const missing = await b.request.get(endpoint(missingPath))
+      const unauthorized = await guest.request.get(endpoint(ownedPath))
+      assert.equal(denied.status(), 404)
+      assert.equal(missing.status(), 404)
+      assert.equal(unauthorized.status(), 401)
+      const deniedError = (await denied.json()).error
+      const missingError = (await missing.json()).error
+      assert.equal(deniedError.code, missingError.code)
+      assert.equal(deniedError.message, missingError.message)
+    }
+    await b.goto(origin + '/runs/' + runId)
+    await b.getByText('This run is unavailable.', { exact: true }).waitFor()
+    assert.equal(await b.getByText(snapshot.workflow.name, { exact: true }).count(), 0)
+  })
+})

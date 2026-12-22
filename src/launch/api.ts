@@ -1,0 +1,173 @@
+import { api } from '../api';
+
+export type Priority = 'BALANCED' | 'FASTEST' | 'CHEAPEST';
+
+export const priorities: readonly Priority[] = ['BALANCED', 'FASTEST', 'CHEAPEST'];
+
+export interface UploadedFile {
+  id: string;
+  name: string;
+  size: number;
+  expiresAt: number | null;
+}
+
+export interface Alternative {
+  priority: Priority;
+  duration: number | null;
+  cost: string | null;
+  evidence: 'MEASURED' | 'LIMITED' | 'UNAVAILABLE';
+  uncertainty: string | null;
+  allowed: boolean;
+  reason: 'NO_ELIGIBLE_RUNTIME' | 'FORECAST_UNAVAILABLE' | null;
+}
+
+export interface Forecast {
+  id: string;
+  versionId: string;
+  inputId: string;
+  expiresAt: number;
+  currency: string;
+  alternatives: Alternative[];
+}
+
+export interface UploadIntent {
+  file: File;
+  key: string;
+}
+
+export interface RunIntent {
+  workflow_version_id: string;
+  input_upload_id: string;
+  priority: Priority;
+  forecast_id: string;
+  request_key: string;
+}
+
+type Progress = (loaded: number, total: number | null) => void;
+const requestTimeoutMs = 30_000;
+
+function withTimeout(signal: AbortSignal): AbortSignal {
+  return AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)]);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonnegativeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function timestamp(value: unknown): number {
+  if (typeof value !== 'string') throw new Error('Expected a timestamp.');
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) throw new Error('Invalid timestamp.');
+  return time;
+}
+
+function readUpload(value: unknown): UploadedFile {
+  if (!isRecord(value) || !isRecord(value.validation) || !isRecord(value.availability)
+      || typeof value.id !== 'string' || !value.id || typeof value.original_name !== 'string'
+      || !isNonnegativeInt(value.size_bytes) || value.media_kind !== 'CSV'
+      || value.validation.state !== 'PASSED' || value.availability.can_download !== true
+      || value.state !== 'COMPLETE') {
+    throw new Error('The API did not confirm a usable CSV upload.');
+  }
+  return {
+    id: value.id,
+    name: value.original_name,
+    size: value.size_bytes,
+    expiresAt: value.expires_at === null ? null : timestamp(value.expires_at),
+  };
+}
+
+function readAlternative(value: unknown, expectedPriority: Priority | undefined): Alternative {
+  if (!isRecord(value) || !expectedPriority || value.priority !== expectedPriority) {
+    throw new Error('The API returned an invalid priority order.');
+  }
+  const {
+    predicted_ms: duration,
+    predicted_cost: cost,
+    evidence_level: evidence,
+    uncertainty_note: uncertainty,
+    launch_allowed: allowed,
+    blocking_reason: reason,
+  } = value;
+  if ((duration !== null && !isNonnegativeInt(duration))
+      || (cost !== null && (typeof cost !== 'string' || !/^\d+(\.\d+)?$/.test(cost)))
+      || (evidence !== 'MEASURED' && evidence !== 'LIMITED' && evidence !== 'UNAVAILABLE')
+      || (uncertainty !== null && typeof uncertainty !== 'string')
+      || typeof allowed !== 'boolean'
+      || (reason !== null && reason !== 'NO_ELIGIBLE_RUNTIME' && reason !== 'FORECAST_UNAVAILABLE')) {
+    throw new Error('The API returned an invalid forecast alternative.');
+  }
+  return { priority: expectedPriority, duration, cost, evidence, uncertainty, allowed, reason };
+}
+
+function readForecast(value: unknown, versionId: string, inputId: string): Forecast {
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id
+      || value.workflow_version_id !== versionId || value.input_upload_id !== inputId
+      || typeof value.currency !== 'string' || !/^[A-Z]{3}$/.test(value.currency)
+      || !Array.isArray(value.alternatives) || value.alternatives.length !== priorities.length) {
+    throw new Error('The API returned a forecast for an unexpected version or input.');
+  }
+  return {
+    id: value.id,
+    versionId,
+    inputId,
+    expiresAt: timestamp(value.expires_at),
+    currency: value.currency,
+    alternatives: value.alternatives.map((item: unknown, index) => readAlternative(item, priorities[index])),
+  };
+}
+
+function readAccepted(value: unknown, intent: RunIntent): string {
+  if (!isRecord(value) || typeof value.run_id !== 'string' || !value.run_id
+      || value.workflow_version_id !== intent.workflow_version_id
+      || value.input_upload_id !== intent.input_upload_id || value.priority !== intent.priority
+      || (value.status !== 'ACCEPTED' && value.status !== 'RUNNING'
+        && value.status !== 'SUCCEEDED' && value.status !== 'FAILED')) {
+    throw new Error('The API did not confirm this run.');
+  }
+  timestamp(value.accepted_at);
+  return value.run_id;
+}
+
+export function uploadCsv(intent: UploadIntent, signal: AbortSignal, onProgress: Progress) {
+  const form = new FormData();
+  form.set('file', intent.file);
+  form.set('upload_request_key', intent.key);
+  return api.upload('uploads', '/uploads', readUpload, form, { signal, onProgress });
+}
+
+export function findUpload(key: string, signal: AbortSignal) {
+  return api.request('uploads', `/uploads/by-request/${encodeURIComponent(key)}`, readUpload,
+    { signal: withTimeout(signal) });
+}
+
+export function requestForecast(versionId: string, inputId: string, signal: AbortSignal) {
+  return api.request(
+    'runs',
+    `/workflow-versions/${encodeURIComponent(versionId)}/forecasts`,
+    (value) => readForecast(value, versionId, inputId),
+    { ...api.json({ input_upload_id: inputId }), signal: withTimeout(signal) },
+  );
+}
+
+export function postRun(intent: RunIntent, signal: AbortSignal) {
+  return api.request('runs', '/runs', (value) => readAccepted(value, intent),
+    { ...api.json(intent), signal: withTimeout(signal) });
+}
+
+export function findRun(intent: RunIntent, signal: AbortSignal) {
+  const version = encodeURIComponent(intent.workflow_version_id);
+  const key = encodeURIComponent(intent.request_key);
+  return api.request('runs', `/workflow-versions/${version}/runs/by-request/${key}`,
+    (value) => readAccepted(value, intent), { signal: withTimeout(signal) });
+}
+
+export function forecastCost(cost: string, currency: string): string {
+  const [whole, fraction = ''] = cost.split('.');
+  const digits = fraction.replace(/0+$/, '').padEnd(2, '0');
+  return `${currency} ${whole}.${digits}`;
+}
