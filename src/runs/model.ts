@@ -1,5 +1,5 @@
-import { attemptStatuses, nodeStatuses, runPriorities, runStatuses, runtimeEnvironments } from '../contracts/runs';
-import { mockCancelledStatus } from '../contracts/proposed';
+import { attemptStatuses, nodeStatuses, runPriorities, runStatuses, runtimeEnvironments } from '../contracts/runs.ts';
+import { mockCancelledStatus } from '../contracts/proposed.ts';
 
 const runStates = [...runStatuses, mockCancelledStatus];
 const nodeStates = [...nodeStatuses, mockCancelledStatus];
