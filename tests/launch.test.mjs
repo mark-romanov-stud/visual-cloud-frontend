@@ -51,7 +51,7 @@ async function openLaunch(t) {
   await page.getByRole('heading', { name: 'Input file' }).waitFor()
   return {
     page, version,
-    fileInput: page.locator('.launch-page input[type=file]'),
+    fileInput: page.getByRole('region', { name: 'Input file' }).locator('input[type=file]'),
     run: page.getByRole('button', { name: 'Run workflow' }),
   }
 }
