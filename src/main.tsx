@@ -1,18 +1,20 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent, MouseEvent, PropsWithChildren } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
-import { Workflow, LogOut, List, ChartNoAxesColumnIncreasing } from 'lucide-react'
+import { Workflow, LogOut, List, ChartNoAxesColumnIncreasing, History as HistoryIcon } from 'lucide-react'
 import { ApiError, api, isMock, record, text } from './api'
+import type { SessionResponse } from './contracts/http'
 import { WorkflowList, WorkflowEditor } from './workflows'
 import { Launch } from './launch'
 import { RunView } from './runs'
-import { Research } from './research'
 import './style.css'
 
-interface Session {
-  user: { id: string; email: string; username: string }
-}
+const Research = import.meta.env.DEV && isMock ? lazy(() => import('./research')) : null
+const History = import.meta.env.DEV && isMock ? lazy(() => import('./history')) : null
+const Registration = import.meta.env.DEV && isMock ? lazy(() => import('./registration')) : null
+
+type Session = Pick<SessionResponse, 'user'>
 type SignInState = { status: 'loading' | 'guest'; notice?: string }
   | { status: 'unavailable'; message: string }
   | { status: 'authenticated'; session: Session }
@@ -29,7 +31,9 @@ function getPath() {
 }
 
 function validReturnPath(path: string) {
-  return /^\/workflows(?:\/|$)|^\/runs\/|^\/research(?:\/|$)/.test(path)
+  return /^\/workflows(?:\/|$)|^\/runs\//.test(path)
+    || (Research !== null && path === '/research')
+    || (History !== null && path === '/history')
 }
 
 function move(path: string, replace = false) {
@@ -98,6 +102,7 @@ function SignIn({ notice, onSuccess }: { notice?: string; onSuccess: (session: S
       <button className="primary" type="submit" disabled={submitting}>
         {submitting ? 'Signing in…' : 'Sign in'}
       </button>
+      {Registration && <Link to="/register">Create demo account</Link>}
     </form>
   </main>
 }
@@ -115,24 +120,44 @@ function Workspace({ session, path, signOut }: {
 }) {
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
+  const [acceptedRunId, setAcceptedRunId] = useState<string | null>(null)
   const edit = path.match(/^\/workflows\/([a-zA-Z0-9-]+)\/edit$/)
   const launch = path.match(/^\/workflows\/([a-zA-Z0-9-]+)\/versions\/([a-zA-Z0-9-]+)\/launch$/)
   const run = path.match(/^\/runs\/([a-zA-Z0-9-]+)$/)
-  const research = isMock && /^\/research(?:\/|$)/.test(path)
+  const research = Research !== null && path === '/research'
+  const historyView = History !== null && path === '/history'
+
+  useEffect(() => {
+    if (acceptedRunId && path !== `/runs/${encodeURIComponent(acceptedRunId)}`) setAcceptedRunId(null)
+  }, [acceptedRunId, path])
+
+  function openAcceptedRun(id: string) {
+    setAcceptedRunId(id)
+    move(`/runs/${encodeURIComponent(id)}`)
+  }
 
   let content
   if (path === '/' || path === '/workflows') content = <WorkflowList navigate={move} />
   else if (path === '/workflows/new' || edit) content = <WorkflowEditor workflowId={edit?.[1]} navigate={move} />
-  else if (launch) content = <Launch workflowId={launch[1]} versionId={launch[2]} navigate={move} />
-  else if (run) content = <RunView runId={run[1]} navigate={move} />
-  else if (research) content = <Research path={path} navigate={move} />
+  else if (launch) content = <Launch workflowId={launch[1]} versionId={launch[2]} navigate={move} openAcceptedRun={openAcceptedRun} />
+  else if (run) content = <RunView runId={run[1]} navigate={move} replayFromStart={run[1] === acceptedRunId} />
+  else if (History && historyView) content = <Suspense fallback={<p role="status">Loading run history…</p>}>
+    <History userId={session.user.id} navigate={move} />
+  </Suspense>
+  else if (Research && research) content = <Suspense fallback={<p role="status">Loading research fixtures…</p>}>
+    <Research />
+  </Suspense>
   else content = <section className="page"><h1>Resource unavailable</h1>
     <p className="muted">This item could not be opened.</p><Link to="/workflows">Back to my workflows</Link></section>
 
-  async function logout() {
+  function logout() {
     if (!window.dispatchEvent(new CustomEvent('app:navigate', {
-      cancelable: true, detail: { path: '/login' },
+      cancelable: true, detail: { path: '/login', resume: () => void finishLogout() },
     }))) return
+    void finishLogout()
+  }
+
+  async function finishLogout() {
     setSigningOut(true)
     setError('')
     try {
@@ -149,18 +174,23 @@ function Workspace({ session, path, signOut }: {
     <aside className="sidebar">
       <Brand />
       <nav aria-label="Workspace">
-        <Link to="/workflows" current={!research}><List size={16} aria-hidden="true" />My workflows</Link>
-        {isMock && <Link to="/research" current={research}><ChartNoAxesColumnIncreasing size={16} aria-hidden="true" />Research</Link>}
+        <Link to="/workflows" current={!research && !historyView}><List size={16} aria-hidden="true" />My workflows</Link>
+        {History && <Link to="/history" current={historyView}>
+          <HistoryIcon size={16} aria-hidden="true" />History
+        </Link>}
+        {Research && <Link to="/research" current={research}>
+          <ChartNoAxesColumnIncreasing size={16} aria-hidden="true" />Research
+        </Link>}
       </nav>
       <div className="account">
         <span className="avatar" aria-hidden="true">{session.user.username.slice(0, 1).toUpperCase()}</span>
         <span title={session.user.email}>{session.user.username}</span>
         <button type="button" aria-label="Sign out" title="Sign out" disabled={signingOut}
-          onClick={() => void logout()}><LogOut size={15} aria-hidden="true" /></button>
+          onClick={logout}><LogOut size={15} aria-hidden="true" /></button>
       </div>
     </aside>
     <div className="workspace-main">
-      <header className="topbar"><span>{research ? 'Research' : 'Workspace'}</span>
+      <header className="topbar"><span>Workspace</span>
         {isMock && <span className="mode">Local demo</span>}</header>
       {error && <p className="session-error error" role="alert">{error}</p>}
       <main id="main-content" tabIndex={-1} key={path}>{content}</main>
@@ -227,7 +257,12 @@ function App() {
   if (state.status === 'authenticated') {
     return <Workspace session={state.session} path={path} signOut={signOut} />
   }
-  if (state.status === 'guest') return <SignIn notice={state.notice} onSuccess={signedIn} />
+  if (state.status === 'guest') {
+    if (Registration && path === '/register') return <Suspense fallback={<p role="status">Loading registration demo…</p>}>
+      <Registration brand={<Brand />} signIn={<Link to="/login">Back to sign in</Link>} />
+    </Suspense>
+    return <SignIn notice={state.notice} onSuccess={signedIn} />
+  }
   if (state.status === 'unavailable') return <main className="login">
     <header className="login-brand"><Brand /></header>
     <section className="login-form">

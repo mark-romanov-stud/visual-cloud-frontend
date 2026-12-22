@@ -1,0 +1,41 @@
+.history-controls {
+  padding: 10px 12px;
+}
+
+.history-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-page .run-table {
+  min-width: 760px;
+}
+
+.history-page .run-table a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.history-cards { display: none; list-style: none; margin: 0; padding: 0; }
+.history-card { padding: 14px; border-bottom: 1px solid var(--border, #333); }
+.history-card:last-child { border-bottom: 0; }
+.history-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.history-card-top a { font-weight: 650; overflow-wrap: anywhere; }
+.history-card-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin: 14px 0 0; }
+.history-card-fields dt { color: var(--muted, #aaa); font-size: .8rem; }
+.history-card-fields dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .history-page .run-table-wrap { padding: 0; }
+  .history-page .run-table { display: none; }
+  .history-cards { display: block; }
+  .history-controls { display: grid; gap: 10px; }
+  .history-controls label { justify-content: space-between; }
+}
+
+@media (pointer: coarse), (any-pointer: coarse) {
+  .history-controls select { min-height: var(--touch-target, 44px); }
+  .history-card-top a { display: inline-flex; min-height: var(--touch-target, 44px); align-items: center; }
+  .history-page .run-table a { display: inline-flex; min-width: var(--touch-target, 44px); min-height: var(--touch-target, 44px); align-items: center; }
+}
