@@ -1,8 +1,10 @@
 import { api } from '../api';
 
-export type Priority = 'BALANCED' | 'FASTEST' | 'CHEAPEST';
+import { runPriorities, runStatuses } from '../contracts/runs';
+import type { CreateRunRequest, ForecastAlternative, ForecastRequest, RunPriority } from '../contracts/runs';
 
-export const priorities: readonly Priority[] = ['BALANCED', 'FASTEST', 'CHEAPEST'];
+export type Priority = RunPriority;
+export const priorities = runPriorities;
 
 export interface UploadedFile {
   id: string;
@@ -15,10 +17,10 @@ export interface Alternative {
   priority: Priority;
   duration: number | null;
   cost: string | null;
-  evidence: 'MEASURED' | 'LIMITED' | 'UNAVAILABLE';
+  evidence: ForecastAlternative['evidence_level'];
   uncertainty: string | null;
   allowed: boolean;
-  reason: 'NO_ELIGIBLE_RUNTIME' | 'FORECAST_UNAVAILABLE' | null;
+  reason: ForecastAlternative['blocking_reason'];
 }
 
 export interface Forecast {
@@ -35,13 +37,7 @@ export interface UploadIntent {
   key: string;
 }
 
-export interface RunIntent {
-  workflow_version_id: string;
-  input_upload_id: string;
-  priority: Priority;
-  forecast_id: string;
-  request_key: string;
-}
+export type RunIntent = CreateRunRequest & { forecast_id: string };
 
 type Progress = (loaded: number, total: number | null) => void;
 const requestTimeoutMs = 30_000;
@@ -125,8 +121,7 @@ function readAccepted(value: unknown, intent: RunIntent): string {
   if (!isRecord(value) || typeof value.run_id !== 'string' || !value.run_id
       || value.workflow_version_id !== intent.workflow_version_id
       || value.input_upload_id !== intent.input_upload_id || value.priority !== intent.priority
-      || (value.status !== 'ACCEPTED' && value.status !== 'RUNNING'
-        && value.status !== 'SUCCEEDED' && value.status !== 'FAILED')) {
+      || !runStatuses.some(status => status === value.status)) {
     throw new Error('The API did not confirm this run.');
   }
   timestamp(value.accepted_at);
@@ -150,7 +145,7 @@ export function requestForecast(versionId: string, inputId: string, signal: Abor
     'runs',
     `/workflow-versions/${encodeURIComponent(versionId)}/forecasts`,
     (value) => readForecast(value, versionId, inputId),
-    { ...api.json({ input_upload_id: inputId }), signal: withTimeout(signal) },
+    { ...api.json({ input_upload_id: inputId } satisfies ForecastRequest), signal: withTimeout(signal) },
   );
 }
 

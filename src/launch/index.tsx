@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
-import { ApiError } from '../api';
+import { ApiError, isMock } from '../api';
 import { getWorkflow, getWorkflowVersion } from '../workflows/api';
 import type { WorkflowVersion } from '../workflows/api';
 import {
@@ -11,12 +11,14 @@ import type {
   Alternative, Forecast, Priority, RunIntent, UploadedFile, UploadIntent,
 } from './api';
 import { takeLaunchFile } from './file-picker';
+import { AdvancedInputPreview } from './advanced-input-preview';
 import './launch.css';
 
 interface LaunchProps {
   workflowId: string;
   versionId: string;
   navigate: (path: string) => void;
+  openAcceptedRun: (id: string) => void;
 }
 
 interface Problem {
@@ -125,7 +127,7 @@ export function Launch(props: LaunchProps) {
   return <LaunchScreen key={`${props.workflowId}/${props.versionId}`} {...props} />;
 }
 
-function LaunchScreen({ workflowId, versionId, navigate }: LaunchProps) {
+function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: LaunchProps) {
   const [workflow, setWorkflow] = useState<WorkflowInfo>({ kind: 'loading' });
   const [lookupAttempt, setLookupAttempt] = useState(0);
   const [upload, setUpload] = useState<UploadState>({ kind: 'empty' });
@@ -309,7 +311,8 @@ function LaunchScreen({ workflowId, versionId, navigate }: LaunchProps) {
       setNotice('');
       setRun({ kind: 'sending' });
       try {
-        complete(await postRun(intent, signal));
+        const runId = await postRun(intent, signal);
+        if (!signal.aborted) openAcceptedRun(runId);
       } catch (error) {
         if (signal.aborted) return;
         if (ambiguous(error)) {
@@ -457,6 +460,7 @@ function LaunchScreen({ workflowId, versionId, navigate }: LaunchProps) {
                   </time>{!readyFile && '. Choose another file to run.'}
                 </p>)}
             </section>
+            {isMock && <AdvancedInputPreview />}
           </div>
 
           <section className="panel launch-panel launch-settings" aria-label="Run settings">
@@ -482,7 +486,7 @@ function LaunchScreen({ workflowId, versionId, navigate }: LaunchProps) {
                 </button>
               </div>
               <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}
-                slotProps={{ list: { id: `${priorityId}-menu`, 'aria-labelledby': `${priorityId}-label` } }}>
+                slotProps={{ list: { className: 'launch-priority-options', id: `${priorityId}-menu`, 'aria-labelledby': `${priorityId}-label` } }}>
                 {priorities.map((option) => {
                   const forecastOption = currentForecast?.alternatives.find((item) => item.priority === option);
                   return (

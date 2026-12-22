@@ -6,7 +6,7 @@ import { chromium } from 'playwright'
 
 const origin = process.env.VCP_TEST_URL ?? 'http://127.0.0.1:5173'
 const fixture = (name) => fileURLToPath(new URL(
-  '../../Visual_Cloud_Frontend_Handoff_2026-12-07/fixtures/' + name, import.meta.url,
+  '../fixtures/' + name, import.meta.url,
 ))
 const valid = fixture('input-valid.csv')
 const empty = fixture('input-empty-result.csv')
