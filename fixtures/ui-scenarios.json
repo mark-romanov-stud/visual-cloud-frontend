@@ -1,0 +1,3819 @@
+{
+  "meta": {
+    "version": "0.3",
+    "date": "2026-12-16",
+    "data_origin": "SYNTHETIC",
+    "notice": "UI fixtures only. Not real accounts, AWS rates, execution or research evidence.",
+    "scenario_semantics": "Use explicit scenario IDs with a mock adapter. Delivery labels identify future or configured cases. Dates are fixture clock values.",
+    "csv_dialect_example": "UTF-8 input CSV with a header and comma delimiter. Export supports comma and semicolon.",
+    "csv_sha256": {
+      "input-valid.csv": "a525cbd15b147e1eaf0593df52e2fec376715a0f6c3496d77428fb1868735467",
+      "expected-output.csv": "3eda158206cd0cf9d253a2bcc3d6f1bcdf884b1dd5df93f0bde100f05b68c37d",
+      "input-invalid.csv": "c7618e3b0c83d9979c4c258937152d72e39a566c670d6e116afe597754b14092",
+      "input-repeat.csv": "fb1c8af7d69856ec6329e03bcd2685e1f3f5d20acc3cce0ac4ffe0f91ec17afa",
+      "expected-repeat.csv": "959a834ed139a3b2ebef886ea0c589ef397d7de282b787ad4277a32b35b1a7d3",
+      "input-empty-result.csv": "e7e47c9391ac969c596747db88934a99ed0a996e693d232a853e6d4ea56b5a28",
+      "expected-empty-output.csv": "b644cc6c3f9e1516ffa3b600bcac2b01d6aa83ddae2a414c662f450ec7d9d28f"
+    }
+  },
+  "user": {
+    "id": "512b2da4-0605-5a64-b58c-19a21cee6474",
+    "email": "demo@example.test",
+    "username": "demo"
+  },
+  "operations": {
+    "items": [
+      {
+        "id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+        "code": "validate",
+        "title": "Validate",
+        "version": 1,
+        "input_kind": "CSV",
+        "output_kind": "CSV",
+        "parameter_contract": {
+          "type": "object",
+          "required": [
+            "required_columns"
+          ],
+          "properties": {
+            "required_columns": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "description": "Check required column names"
+      },
+      {
+        "id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+        "code": "filter",
+        "title": "Filter",
+        "version": 1,
+        "input_kind": "CSV",
+        "output_kind": "CSV",
+        "parameter_contract": {
+          "type": "object",
+          "required": [
+            "column",
+            "operator",
+            "value"
+          ],
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1
+            },
+            "operator": {
+              "enum": [
+                "GT",
+                "LT",
+                "EQ"
+              ]
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "description": "Filter numeric values"
+      },
+      {
+        "id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+        "code": "transform",
+        "title": "Transform",
+        "version": 1,
+        "input_kind": "CSV",
+        "output_kind": "CSV",
+        "parameter_contract": {
+          "type": "object",
+          "required": [
+            "source",
+            "target"
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "target": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false,
+          "x-distinctProperties": [
+            "source",
+            "target"
+          ]
+        },
+        "description": "Rename one column"
+      },
+      {
+        "id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+        "code": "export",
+        "title": "Export",
+        "version": 1,
+        "input_kind": "CSV",
+        "output_kind": "CSV",
+        "parameter_contract": {
+          "type": "object",
+          "required": [
+            "delimiter"
+          ],
+          "properties": {
+            "delimiter": {
+              "enum": [
+                ",",
+                ";"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "description": "Export CSV with the selected delimiter"
+      }
+    ],
+    "next_cursor": null
+  },
+  "save_response": {
+    "workflow": {
+      "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+      "name": "CSV price processing",
+      "created_at": "2026-11-24T09:00:00Z",
+      "archived_at": null
+    },
+    "version": {
+      "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+      "workflow_id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+      "version": 1,
+      "created_at": "2026-11-24T09:00:00Z",
+      "published_at": "2026-11-24T09:00:00Z"
+    },
+    "graph": {
+      "nodes": [
+        {
+          "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+          "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+          "title": "Validate",
+          "parameters": {
+            "required_columns": [
+              "price"
+            ]
+          },
+          "position_x": 100,
+          "position_y": 180
+        },
+        {
+          "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+          "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+          "title": "Filter",
+          "parameters": {
+            "column": "price",
+            "operator": "GT",
+            "value": 10
+          },
+          "position_x": 340,
+          "position_y": 180
+        },
+        {
+          "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+          "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+          "title": "Transform",
+          "parameters": {
+            "source": "price",
+            "target": "amount"
+          },
+          "position_x": 580,
+          "position_y": 180
+        },
+        {
+          "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+          "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+          "title": "Export",
+          "parameters": {
+            "delimiter": ","
+          },
+          "position_x": 820,
+          "position_y": 180
+        }
+      ],
+      "edges": [
+        {
+          "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+          "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+        },
+        {
+          "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+          "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+        },
+        {
+          "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+          "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+        }
+      ]
+    },
+    "node_id_map": [
+      {
+        "client_id": "validate-local-1",
+        "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71"
+      },
+      {
+        "client_id": "filter-local-1",
+        "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+      },
+      {
+        "client_id": "transform-local-1",
+        "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+      },
+      {
+        "client_id": "export-local-1",
+        "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+      }
+    ]
+  },
+  "workflows": {
+    "items": [
+      {
+        "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+        "name": "CSV price processing",
+        "created_at": "2026-11-24T09:00:00Z",
+        "archived_at": null,
+        "latest_version": {
+          "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "version": 1,
+          "created_at": "2026-11-24T09:00:00Z"
+        }
+      }
+    ],
+    "next_cursor": null
+  },
+  "upload": {
+    "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+    "original_name": "input-valid.csv",
+    "media_kind": "CSV",
+    "size_bytes": 25,
+    "decoded_pixels": null,
+    "state": "COMPLETE",
+    "created_at": "2026-11-24T09:01:00Z",
+    "expires_at": null,
+    "availability": {
+      "can_download": true,
+      "reason": null
+    },
+    "validation": {
+      "state": "PASSED",
+      "safe_message": null
+    }
+  },
+  "scenarios": [
+    {
+      "id": "session-active",
+      "screen": "S01",
+      "response": {
+        "user": {
+          "id": "512b2da4-0605-5a64-b58c-19a21cee6474",
+          "email": "demo@example.test",
+          "username": "demo"
+        },
+        "capabilities": {
+          "registration": false,
+          "workflow_management": false,
+          "history": false,
+          "detailed_measurements": false,
+          "cancellation": false,
+          "mobile_saved_run": false,
+          "research": false,
+          "supported_input_kinds": [
+            "CSV"
+          ],
+          "max_upload_bytes": 10485760,
+          "max_graph_nodes": 30
+        }
+      }
+    },
+    {
+      "id": "login-invalid",
+      "screen": "S01",
+      "http_status": 401,
+      "response": {
+        "error": {
+          "code": "INVALID_CREDENTIALS",
+          "message": "Email or password is incorrect",
+          "field_errors": [],
+          "retryable": false,
+          "correlation_id": "53e4a180-e7e9-5cc4-81ab-2960525e8006"
+        }
+      }
+    },
+    {
+      "id": "workflows-empty",
+      "screen": "S02",
+      "response": {
+        "items": [],
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "save-invalid-filter",
+      "screen": "S03",
+      "http_status": 422,
+      "response": {
+        "error": {
+          "code": "PARAMETERS_INVALID",
+          "message": "Fix the highlighted fields",
+          "field_errors": [
+            {
+              "path": "graph.nodes[1].parameters.value",
+              "code": "NUMBER_REQUIRED",
+              "message": "Enter a finite number",
+              "node_client_id": "filter-local-1"
+            }
+          ],
+          "retryable": false,
+          "correlation_id": "1407d9b1-a7ff-5f90-ae6b-369f03142ae2"
+        }
+      }
+    },
+    {
+      "id": "save-version-conflict",
+      "screen": "S03",
+      "http_status": 409,
+      "response": {
+        "error": {
+          "code": "VERSION_CONFLICT",
+          "message": "A newer version was saved in another tab",
+          "field_errors": [],
+          "retryable": false,
+          "correlation_id": "80edc9ed-4f57-5d24-b492-66aa4e682441",
+          "current_version_id": "89a97734-29de-55e4-8a3b-aa70fbb822ed"
+        }
+      }
+    },
+    {
+      "id": "upload-pending",
+      "screen": "S04",
+      "view_state": {
+        "upload_pending": true
+      }
+    },
+    {
+      "id": "upload-too-large",
+      "screen": "S04",
+      "http_status": 413,
+      "response": {
+        "error": {
+          "code": "UPLOAD_TOO_LARGE",
+          "message": "Choose a file up to 10 MiB",
+          "field_errors": [],
+          "retryable": false,
+          "correlation_id": "349aecb9-66ed-54c7-858f-82d3e148c0bd"
+        }
+      }
+    },
+    {
+      "id": "forecast-limited",
+      "screen": "S04",
+      "response": {
+        "id": "e846f7a0-efb2-5acc-b96c-d730e7547235",
+        "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+        "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+        "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+        "cost_model_id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+        "generated_at": "2026-11-24T09:01:30Z",
+        "expires_at": "2026-11-24T09:11:30Z",
+        "currency": "USD",
+        "rate_date": "2026-11-24",
+        "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates",
+        "alternatives": [
+          {
+            "priority": "BALANCED",
+            "predicted_ms": 6200,
+            "predicted_cost": "0.0014000000",
+            "evidence_level": "LIMITED",
+            "uncertainty_note": "Synthetic values for layout only. Limited measurements.",
+            "launch_allowed": true,
+            "blocking_reason": null
+          },
+          {
+            "priority": "FASTEST",
+            "predicted_ms": 4100,
+            "predicted_cost": "0.0022000000",
+            "evidence_level": "LIMITED",
+            "uncertainty_note": "Synthetic values for layout only. Limited measurements.",
+            "launch_allowed": true,
+            "blocking_reason": null
+          },
+          {
+            "priority": "CHEAPEST",
+            "predicted_ms": 10500,
+            "predicted_cost": "0.0008000000",
+            "evidence_level": "LIMITED",
+            "uncertainty_note": "Synthetic values for layout only. Limited measurements.",
+            "launch_allowed": true,
+            "blocking_reason": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "forecast-unavailable",
+      "screen": "S04",
+      "response": {
+        "id": "e846f7a0-efb2-5acc-b96c-d730e7547235",
+        "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+        "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+        "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+        "cost_model_id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+        "generated_at": "2026-11-24T09:01:30Z",
+        "expires_at": "2026-11-24T09:11:30Z",
+        "currency": "USD",
+        "rate_date": "2026-11-24",
+        "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates",
+        "alternatives": [
+          {
+            "priority": "BALANCED",
+            "predicted_ms": null,
+            "predicted_cost": null,
+            "evidence_level": "UNAVAILABLE",
+            "uncertainty_note": "Forecast unavailable; no numerical value",
+            "launch_allowed": false,
+            "blocking_reason": "FORECAST_UNAVAILABLE"
+          },
+          {
+            "priority": "FASTEST",
+            "predicted_ms": null,
+            "predicted_cost": null,
+            "evidence_level": "UNAVAILABLE",
+            "uncertainty_note": "Forecast unavailable; no numerical value",
+            "launch_allowed": false,
+            "blocking_reason": "FORECAST_UNAVAILABLE"
+          },
+          {
+            "priority": "CHEAPEST",
+            "predicted_ms": null,
+            "predicted_cost": null,
+            "evidence_level": "UNAVAILABLE",
+            "uncertainty_note": "Forecast unavailable; no numerical value",
+            "launch_allowed": false,
+            "blocking_reason": "FORECAST_UNAVAILABLE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "forecast-stale",
+      "screen": "S04",
+      "http_status": 409,
+      "response": {
+        "error": {
+          "code": "FORECAST_STALE",
+          "message": "Refresh the estimates before running",
+          "field_errors": [],
+          "retryable": false,
+          "correlation_id": "a333fe51-dd41-5d98-8b76-f469f56c5065"
+        }
+      }
+    },
+    {
+      "id": "launch-ambiguous",
+      "screen": "S04",
+      "view_state": {
+        "launch_pending": true,
+        "request_key": "5272ccae-4c9e-58f1-af91-246bcadad84a",
+        "message": "Checking whether the run started..."
+      },
+      "resolution": {
+        "run_id": "2f2644f9-bfda-5b1e-81ba-b7c50f2718a4",
+        "status": "ACCEPTED",
+        "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+        "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+        "priority": "BALANCED",
+        "accepted_at": "2026-11-24T09:02:00Z"
+      }
+    },
+    {
+      "id": "run-accepted",
+      "screen": "S05",
+      "response": {
+        "revision": 1,
+        "observed_at": "2026-11-24T09:02:03Z",
+        "run": {
+          "id": "2f2644f9-bfda-5b1e-81ba-b7c50f2718a4",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "ACCEPTED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": null,
+          "finished_at": null,
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "cb5f587c-2695-5514-bc19-74e989ead056",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "7f460e72-5a24-552e-8d75-eed8d35a847a",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "0c1ec667-fcef-531f-bc4c-268350c47260",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "c83d8915-beb3-5e69-8f23-6ac5da964ac8",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          }
+        ],
+        "results": [],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "run-running",
+      "screen": "S05",
+      "response": {
+        "revision": 1,
+        "observed_at": "2026-11-24T09:02:03Z",
+        "run": {
+          "id": "a1278c49-6704-568a-8d2b-3d7f954bd19f",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "RUNNING",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": null,
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "a9f9b19f-006d-5774-95a3-aa51c3710721",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "97b3907f-d8b7-5223-9a60-143b0d7bb58e",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "RUNNING",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "9ffbbcee-d237-5927-8463-30c2b6953600",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "59979851-350e-5f69-a85a-c2fd8d1558a1",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          }
+        ],
+        "results": [],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "run-completed",
+      "screen": "S05",
+      "response": {
+        "revision": 1,
+        "observed_at": "2026-11-24T09:02:08Z",
+        "run": {
+          "id": "32644a37-685f-5642-aafe-eea1eca00ba3",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "SUCCEEDED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": "2026-11-24T09:02:06Z",
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "e057acc2-107c-54f5-bfa3-82129b01e44f",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "eca5875c-6e99-5443-be5e-16ce3c817cd6",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "ea870a00-3adc-5ccc-9405-2e7067f55816",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "a4de446d-4132-53ee-aa74-82408549f359",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          }
+        ],
+        "results": [
+          {
+            "upload": {
+              "id": "aed08636-6bf8-5a64-b8a1-4cf7fb4b0a34",
+              "original_name": "result.csv",
+              "media_kind": "CSV",
+              "size_bytes": 22,
+              "decoded_pixels": null,
+              "state": "COMPLETE",
+              "created_at": "2026-11-24T09:02:06Z",
+              "expires_at": null,
+              "availability": {
+                "can_download": true,
+                "reason": null
+              },
+              "validation": {
+                "state": "PASSED",
+                "safe_message": null
+              }
+            },
+            "source_attempt_id": "99f9beab-08ea-5000-95c1-c9ab2f0e2bd4"
+          }
+        ],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "run-failed-input",
+      "screen": "S05",
+      "response": {
+        "revision": 1,
+        "observed_at": "2026-11-24T09:02:08Z",
+        "run": {
+          "id": "7724c09b-45dd-54b3-bb9c-3d0c1894c376",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "b4271683-f696-5b68-847b-8f5c04170853",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "FAILED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": "2026-11-24T09:02:06Z",
+          "error_code": "INPUT_COLUMN_MISSING",
+          "safe_error_message": "Required column price is missing",
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "b4271683-f696-5b68-847b-8f5c04170853",
+          "original_name": "input-invalid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 15,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "c6747191-0791-5842-8680-71af56730602",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "FAILED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "4d8d3a35-2c9b-5a55-8ad9-e364220e26d3",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "SKIPPED",
+            "status_reason": "PREVIOUS_BLOCK_FAILED",
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "12259ba4-726c-5475-8808-bba573f64a8f",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "SKIPPED",
+            "status_reason": "PREVIOUS_BLOCK_FAILED",
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "3cc34995-94b7-5cd7-aff8-c3164e1f7d7a",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "SKIPPED",
+            "status_reason": "PREVIOUS_BLOCK_FAILED",
+            "current_attempt": null,
+            "retry": null
+          }
+        ],
+        "results": [],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "run-no-eligible",
+      "screen": "S05",
+      "response": {
+        "revision": 1,
+        "observed_at": "2026-11-24T09:02:08Z",
+        "run": {
+          "id": "a7bbc8d3-31ed-5241-b0db-52ed88f06ae9",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "FAILED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": "2026-11-24T09:02:06Z",
+          "error_code": "NO_ELIGIBLE_RUNTIME",
+          "safe_error_message": "No runtime can execute this operation",
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "ac6f6119-abeb-5428-98c9-f380c8166271",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "FAILED",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "06706c41-d031-56ad-9142-7a25413fd1ff",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "SKIPPED",
+            "status_reason": "PREVIOUS_BLOCK_FAILED",
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "6b8354fc-0ae2-5f71-b093-1e953b64000a",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "SKIPPED",
+            "status_reason": "PREVIOUS_BLOCK_FAILED",
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "d346d25b-81db-5f81-a470-52661ee775eb",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "SKIPPED",
+            "status_reason": "PREVIOUS_BLOCK_FAILED",
+            "current_attempt": null,
+            "retry": null
+          }
+        ],
+        "results": [],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      },
+      "node_detail": {
+        "run_id": "a7bbc8d3-31ed-5241-b0db-52ed88f06ae9",
+        "execution_id": "ac6f6119-abeb-5428-98c9-f380c8166271",
+        "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+        "operation": {
+          "code": "validate",
+          "version": 1,
+          "parameters": {
+            "required_columns": [
+              "price"
+            ]
+          }
+        },
+        "status": "FAILED",
+        "status_reason": "NO_ELIGIBLE_RUNTIME",
+        "decisions": [
+          {
+            "id": "0945f47b-a68c-512c-9960-1f49bbce5e2e",
+            "execution_id": "ac6f6119-abeb-5428-98c9-f380c8166271",
+            "attempt": 1,
+            "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+            "policy_version": {
+              "id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+              "version": 1
+            },
+            "selected_candidate_id": null,
+            "is_fallback": false,
+            "explanation": "Synthetic example: all runtime configurations are unavailable",
+            "created_at": "2026-11-24T09:02:02Z",
+            "sealed_at": "2026-11-24T09:02:02Z",
+            "candidates": [
+              {
+                "id": "53144b94-cc0a-5e3d-bdda-a412c3f755d0",
+                "runtime_configuration": {
+                  "id": "56da0b11-23a8-59af-856a-5433aba5b70f",
+                  "environment": "WORKER",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": 1024,
+                  "memory_mib": 1024
+                },
+                "eligible": false,
+                "exclusion_reason": "OPERATION_UNSUPPORTED",
+                "predicted_ms": null,
+                "predicted_cost": null,
+                "cost_model": {
+                  "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+                  "version": 2,
+                  "currency": "USD",
+                  "rate_date": "2026-11-24",
+                  "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+                },
+                "evidence_level": "UNAVAILABLE",
+                "uncertainty_note": "Synthetic UI data, not measured",
+                "observation_id": null,
+                "sample_count": 0
+              },
+              {
+                "id": "8750d176-7e90-58cd-9990-8e44a5ced53a",
+                "runtime_configuration": {
+                  "id": "eadac03e-4eb0-5615-ba70-d8473a5753ea",
+                  "environment": "LAMBDA",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": null,
+                  "memory_mib": 1024
+                },
+                "eligible": false,
+                "exclusion_reason": "OPERATION_UNSUPPORTED",
+                "predicted_ms": null,
+                "predicted_cost": null,
+                "cost_model": {
+                  "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+                  "version": 2,
+                  "currency": "USD",
+                  "rate_date": "2026-11-24",
+                  "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+                },
+                "evidence_level": "UNAVAILABLE",
+                "uncertainty_note": "Synthetic UI data, not measured",
+                "observation_id": null,
+                "sample_count": 0
+              },
+              {
+                "id": "6282ea55-5223-523c-b411-a64cf7417064",
+                "runtime_configuration": {
+                  "id": "e25a02e9-6d8c-5de7-a8d6-9eee358435f8",
+                  "environment": "FARGATE",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": 1024,
+                  "memory_mib": 1024
+                },
+                "eligible": false,
+                "exclusion_reason": "OPERATION_UNSUPPORTED",
+                "predicted_ms": null,
+                "predicted_cost": null,
+                "cost_model": {
+                  "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+                  "version": 2,
+                  "currency": "USD",
+                  "rate_date": "2026-11-24",
+                  "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+                },
+                "evidence_level": "UNAVAILABLE",
+                "uncertainty_note": "Synthetic UI data, not measured",
+                "observation_id": null,
+                "sample_count": 0
+              }
+            ]
+          }
+        ],
+        "attempts": []
+      }
+    },
+    {
+      "id": "run-stale-connection",
+      "screen": "S05",
+      "view_state": {
+        "connection": "STALE",
+        "last_received_at": "2026-11-24T09:02:03Z"
+      },
+      "response": {
+        "revision": 1,
+        "observed_at": "2026-11-24T09:02:03Z",
+        "run": {
+          "id": "a1278c49-6704-568a-8d2b-3d7f954bd19f",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "RUNNING",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": null,
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "a9f9b19f-006d-5774-95a3-aa51c3710721",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "97b3907f-d8b7-5223-9a60-143b0d7bb58e",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "RUNNING",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "9ffbbcee-d237-5927-8463-30c2b6953600",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "59979851-350e-5f69-a85a-c2fd8d1558a1",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          }
+        ],
+        "results": [],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "run-empty-success",
+      "screen": "S05",
+      "response": {
+        "revision": 1,
+        "observed_at": "2026-11-24T09:02:08Z",
+        "run": {
+          "id": "c800f847-2fd6-50be-a108-6513adec0d62",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "20c96bea-6ef1-5aba-956d-c15c859da580",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "SUCCEEDED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": "2026-11-24T09:02:06Z",
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "20c96bea-6ef1-5aba-956d-c15c859da580",
+          "original_name": "input-empty-result.csv",
+          "media_kind": "CSV",
+          "size_bytes": 15,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "59c76737-7cb3-5261-bfd3-5fe47bc6862e",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "8fe91965-e922-5ba4-b762-855b0cffc9a4",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "acfb6100-0651-56c8-829c-2699c30478b7",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "a37bbfb7-7cfb-5c6e-857e-2b948aa2dbb5",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          }
+        ],
+        "results": [
+          {
+            "upload": {
+              "id": "80a4904f-ce99-57b5-9fd0-cf669d7d8ec8",
+              "original_name": "empty-result.csv",
+              "media_kind": "CSV",
+              "size_bytes": 12,
+              "decoded_pixels": null,
+              "state": "COMPLETE",
+              "created_at": "2026-11-24T09:02:06Z",
+              "expires_at": null,
+              "availability": {
+                "can_download": true,
+                "reason": null
+              },
+              "validation": {
+                "state": "PASSED",
+                "safe_message": null
+              }
+            },
+            "source_attempt_id": "0065df80-4b32-576f-abc1-4d65d592f7e6"
+          }
+        ],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "run-multiple-results",
+      "screen": "S05",
+      "delivery": "Future multiple outputs",
+      "response": {
+        "revision": 1,
+        "observed_at": "2026-11-24T09:02:08Z",
+        "run": {
+          "id": "6a2f972a-e48f-587f-801c-19192706f47c",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "SUCCEEDED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": "2026-11-24T09:02:06Z",
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "b757834e-878c-5672-8205-8a9172a17ddc",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "55775d1f-ec79-5135-96ff-51f1bb5d72b8",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "cec7166e-8a00-54bd-b41d-52e9a18ef1e5",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "7c0f893c-97db-58b9-8c6a-517e1988b221",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          }
+        ],
+        "results": [
+          {
+            "upload": {
+              "id": "9192952e-2ecf-53ed-b07a-87056b3832dd",
+              "original_name": "validated.csv",
+              "media_kind": "CSV",
+              "size_bytes": 25,
+              "decoded_pixels": null,
+              "state": "COMPLETE",
+              "created_at": "2026-11-24T09:02:02Z",
+              "expires_at": "2026-12-24T09:02:02Z",
+              "availability": {
+                "can_download": true,
+                "reason": null
+              },
+              "validation": {
+                "state": "PASSED",
+                "safe_message": null
+              }
+            },
+            "source_attempt_id": "d8fa0ff8-d4dd-54e0-aae5-f44ee1416dd9"
+          },
+          {
+            "upload": {
+              "id": "aed08636-6bf8-5a64-b8a1-4cf7fb4b0a34",
+              "original_name": "result.csv",
+              "media_kind": "CSV",
+              "size_bytes": 22,
+              "decoded_pixels": null,
+              "state": "COMPLETE",
+              "created_at": "2026-11-24T09:02:06Z",
+              "expires_at": null,
+              "availability": {
+                "can_download": true,
+                "reason": null
+              },
+              "validation": {
+                "state": "PASSED",
+                "safe_message": null
+              }
+            },
+            "source_attempt_id": "3b44a3ce-17b6-53e1-ac77-610c7c6bd45e"
+          }
+        ],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "historical-version-preserved",
+      "screen": "S05",
+      "response": {
+        "revision": 1,
+        "observed_at": "2026-11-24T09:02:08Z",
+        "run": {
+          "id": "32644a37-685f-5642-aafe-eea1eca00ba3",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "SUCCEEDED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": "2026-11-24T09:02:06Z",
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "e057acc2-107c-54f5-bfa3-82129b01e44f",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "eca5875c-6e99-5443-be5e-16ce3c817cd6",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "ea870a00-3adc-5ccc-9405-2e7067f55816",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "a4de446d-4132-53ee-aa74-82408549f359",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          }
+        ],
+        "results": [
+          {
+            "upload": {
+              "id": "aed08636-6bf8-5a64-b8a1-4cf7fb4b0a34",
+              "original_name": "result.csv",
+              "media_kind": "CSV",
+              "size_bytes": 22,
+              "decoded_pixels": null,
+              "state": "COMPLETE",
+              "created_at": "2026-11-24T09:02:06Z",
+              "expires_at": null,
+              "availability": {
+                "can_download": true,
+                "reason": null
+              },
+              "validation": {
+                "state": "PASSED",
+                "safe_message": null
+              }
+            },
+            "source_attempt_id": "99f9beab-08ea-5000-95c1-c9ab2f0e2bd4"
+          }
+        ],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      },
+      "latest_workflow_version": {
+        "id": "89a97734-29de-55e4-8a3b-aa70fbb822ed",
+        "workflow_id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+        "version": 2,
+        "created_at": "2026-11-24T10:00:00Z",
+        "published_at": "2026-11-24T10:00:00Z",
+        "graph": {
+          "nodes": [
+            {
+              "id": "6dc2a31d-316c-544f-9f84-eb8e87b72427",
+              "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+              "title": "Validate",
+              "parameters": {
+                "required_columns": [
+                  "price"
+                ]
+              },
+              "position_x": 100,
+              "position_y": 180
+            },
+            {
+              "id": "624a44dd-21da-5bff-84ff-490f3ba212f4",
+              "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+              "title": "Filter",
+              "parameters": {
+                "column": "price",
+                "operator": "GT",
+                "value": 20
+              },
+              "position_x": 340,
+              "position_y": 180
+            },
+            {
+              "id": "e9dfa518-05ff-5eaa-a5d4-f01789bae244",
+              "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+              "title": "Transform",
+              "parameters": {
+                "source": "price",
+                "target": "amount"
+              },
+              "position_x": 580,
+              "position_y": 180
+            },
+            {
+              "id": "4689fc96-cb08-5470-8c73-81060b8b3d6a",
+              "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+              "title": "Export",
+              "parameters": {
+                "delimiter": ","
+              },
+              "position_x": 820,
+              "position_y": 180
+            }
+          ],
+          "edges": [
+            {
+              "source_node_id": "6dc2a31d-316c-544f-9f84-eb8e87b72427",
+              "target_node_id": "624a44dd-21da-5bff-84ff-490f3ba212f4"
+            },
+            {
+              "source_node_id": "624a44dd-21da-5bff-84ff-490f3ba212f4",
+              "target_node_id": "e9dfa518-05ff-5eaa-a5d4-f01789bae244"
+            },
+            {
+              "source_node_id": "e9dfa518-05ff-5eaa-a5d4-f01789bae244",
+              "target_node_id": "4689fc96-cb08-5470-8c73-81060b8b3d6a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "run-metrics-pending",
+      "screen": "S05",
+      "delivery": "BE-10 run measurements",
+      "response": {
+        "revision": 2,
+        "observed_at": "2026-11-24T09:02:08Z",
+        "run": {
+          "id": "d89e0b7a-2521-52a1-b209-2371e0e69296",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "SUCCEEDED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": "2026-11-24T09:02:06Z",
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "cf1e2f13-d1a9-5ce2-b2e9-9878a82a5137",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "db929906-60ac-5a3c-aaaf-eb41313c1261",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "c4275bbe-4880-51bf-b536-8c6b614b6bd5",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "3cffb38e-f55a-537a-9cc7-9dbe628027a2",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          }
+        ],
+        "results": [
+          {
+            "upload": {
+              "id": "aed08636-6bf8-5a64-b8a1-4cf7fb4b0a34",
+              "original_name": "result.csv",
+              "media_kind": "CSV",
+              "size_bytes": 22,
+              "decoded_pixels": null,
+              "state": "COMPLETE",
+              "created_at": "2026-11-24T09:02:06Z",
+              "expires_at": null,
+              "availability": {
+                "can_download": true,
+                "reason": null
+              },
+              "validation": {
+                "state": "PASSED",
+                "safe_message": null
+              }
+            },
+            "source_attempt_id": "e47d7b6c-f291-5e4b-84bd-35dc77bb49f1"
+          }
+        ],
+        "intermediate_files": [],
+        "measurements": {
+          "end_to_end_ms": 6000,
+          "modeled_cost": null,
+          "cost_model": null,
+          "allocated_idle_cost": null,
+          "observation_window_start": null,
+          "observation_window_end": null,
+          "unavailable_reason": "Cost measurement has not arrived yet",
+          "recorded_at": "2026-11-24T09:02:07Z"
+        },
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "run-metrics-late",
+      "screen": "S05",
+      "delivery": "BE-10 run measurements",
+      "response": {
+        "revision": 3,
+        "observed_at": "2026-11-24T09:03:00Z",
+        "run": {
+          "id": "d89e0b7a-2521-52a1-b209-2371e0e69296",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "SUCCEEDED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": "2026-11-24T09:02:06Z",
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "cf1e2f13-d1a9-5ce2-b2e9-9878a82a5137",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "db929906-60ac-5a3c-aaaf-eb41313c1261",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "c4275bbe-4880-51bf-b536-8c6b614b6bd5",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "3cffb38e-f55a-537a-9cc7-9dbe628027a2",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          }
+        ],
+        "results": [
+          {
+            "upload": {
+              "id": "aed08636-6bf8-5a64-b8a1-4cf7fb4b0a34",
+              "original_name": "result.csv",
+              "media_kind": "CSV",
+              "size_bytes": 22,
+              "decoded_pixels": null,
+              "state": "COMPLETE",
+              "created_at": "2026-11-24T09:02:06Z",
+              "expires_at": null,
+              "availability": {
+                "can_download": true,
+                "reason": null
+              },
+              "validation": {
+                "state": "PASSED",
+                "safe_message": null
+              }
+            },
+            "source_attempt_id": "e47d7b6c-f291-5e4b-84bd-35dc77bb49f1"
+          }
+        ],
+        "intermediate_files": [],
+        "measurements": {
+          "end_to_end_ms": 6000,
+          "modeled_cost": "0.0014000000",
+          "cost_model": {
+            "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+            "version": 2,
+            "currency": "USD",
+            "rate_date": "2026-11-24",
+            "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+          },
+          "allocated_idle_cost": "0.0002000000",
+          "observation_window_start": "2026-11-24T09:00:00Z",
+          "observation_window_end": "2026-11-24T09:02:59Z",
+          "unavailable_reason": null,
+          "recorded_at": "2026-11-24T09:02:07Z"
+        },
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "run-output-expired",
+      "screen": "S05",
+      "delivery": "BE-09 with an explicitly configured expiry",
+      "response": {
+        "revision": 1,
+        "observed_at": "2026-12-25T09:00:00Z",
+        "run": {
+          "id": "32644a37-685f-5642-aafe-eea1eca00ba3",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "SUCCEEDED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": "2026-11-24T09:02:06Z",
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "EXPIRED",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": "2026-12-24T09:01:00Z",
+          "availability": {
+            "can_download": false,
+            "reason": "UPLOAD_EXPIRED"
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "e057acc2-107c-54f5-bfa3-82129b01e44f",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "eca5875c-6e99-5443-be5e-16ce3c817cd6",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "ea870a00-3adc-5ccc-9405-2e7067f55816",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "a4de446d-4132-53ee-aa74-82408549f359",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          }
+        ],
+        "results": [
+          {
+            "upload": {
+              "id": "aed08636-6bf8-5a64-b8a1-4cf7fb4b0a34",
+              "original_name": "result.csv",
+              "media_kind": "CSV",
+              "size_bytes": 22,
+              "decoded_pixels": null,
+              "state": "EXPIRED",
+              "created_at": "2026-11-24T09:02:06Z",
+              "expires_at": "2026-12-24T09:02:06Z",
+              "availability": {
+                "can_download": false,
+                "reason": "UPLOAD_EXPIRED"
+              },
+              "validation": {
+                "state": "PASSED",
+                "safe_message": null
+              }
+            },
+            "source_attempt_id": "99f9beab-08ea-5000-95c1-c9ab2f0e2bd4"
+          }
+        ],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "run-cancelling",
+      "screen": "S05",
+      "delivery": "Should cancellation",
+      "response": {
+        "revision": 2,
+        "observed_at": "2026-11-24T09:02:03Z",
+        "run": {
+          "id": "a1278c49-6704-568a-8d2b-3d7f954bd19f",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "RUNNING",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": null,
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": "2026-11-24T09:02:03Z"
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "a9f9b19f-006d-5774-95a3-aa51c3710721",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "97b3907f-d8b7-5223-9a60-143b0d7bb58e",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "RUNNING",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "9ffbbcee-d237-5927-8463-30c2b6953600",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "59979851-350e-5f69-a85a-c2fd8d1558a1",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          }
+        ],
+        "results": [],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "run-cancelled",
+      "screen": "S05",
+      "delivery": "Should cancellation",
+      "response": {
+        "revision": 3,
+        "observed_at": "2026-11-24T09:02:08Z",
+        "run": {
+          "id": "a1278c49-6704-568a-8d2b-3d7f954bd19f",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "CANCELLED",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": "2026-11-24T09:02:06Z",
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": "2026-11-24T09:02:03Z"
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "a9f9b19f-006d-5774-95a3-aa51c3710721",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "97b3907f-d8b7-5223-9a60-143b0d7bb58e",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "CANCELLED",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "9ffbbcee-d237-5927-8463-30c2b6953600",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "CANCELLED",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "59979851-350e-5f69-a85a-c2fd8d1558a1",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "CANCELLED",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          }
+        ],
+        "results": [],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "node-selection-fallback",
+      "screen": "S06",
+      "response": {
+        "run_id": "a1278c49-6704-568a-8d2b-3d7f954bd19f",
+        "execution_id": "97b3907f-d8b7-5223-9a60-143b0d7bb58e",
+        "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+        "operation": {
+          "code": "filter",
+          "version": 1,
+          "parameters": {
+            "column": "price",
+            "operator": "GT",
+            "value": 10
+          }
+        },
+        "status": "RUNNING",
+        "status_reason": null,
+        "decisions": [
+          {
+            "id": "a5abdf18-f5f9-5c14-9bcb-acc888f5ffc5",
+            "execution_id": "97b3907f-d8b7-5223-9a60-143b0d7bb58e",
+            "attempt": 1,
+            "input_upload_id": "ee286aab-4c3d-5d59-b9bf-c193146a633a",
+            "policy_version": {
+              "id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+              "version": 1
+            },
+            "selected_candidate_id": "55790588-83a2-5a5c-b1d1-72bdcbbb6240",
+            "is_fallback": true,
+            "explanation": "Synthetic example: eligible Worker fallback used because measurements are sparse",
+            "created_at": "2026-11-24T09:02:02Z",
+            "sealed_at": "2026-11-24T09:02:02Z",
+            "candidates": [
+              {
+                "id": "55790588-83a2-5a5c-b1d1-72bdcbbb6240",
+                "runtime_configuration": {
+                  "id": "56da0b11-23a8-59af-856a-5433aba5b70f",
+                  "environment": "WORKER",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": 1024,
+                  "memory_mib": 1024
+                },
+                "eligible": true,
+                "exclusion_reason": null,
+                "predicted_ms": 1800,
+                "predicted_cost": "0.0004000000",
+                "cost_model": {
+                  "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+                  "version": 2,
+                  "currency": "USD",
+                  "rate_date": "2026-11-24",
+                  "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+                },
+                "evidence_level": "LIMITED",
+                "uncertainty_note": "Synthetic UI data, not measured",
+                "observation_id": null,
+                "sample_count": 0
+              },
+              {
+                "id": "dba34950-eed6-5959-9b3a-4afd8aaab5d8",
+                "runtime_configuration": {
+                  "id": "eadac03e-4eb0-5615-ba70-d8473a5753ea",
+                  "environment": "LAMBDA",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": null,
+                  "memory_mib": 1024
+                },
+                "eligible": true,
+                "exclusion_reason": null,
+                "predicted_ms": 1000,
+                "predicted_cost": "0.0006000000",
+                "cost_model": {
+                  "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+                  "version": 2,
+                  "currency": "USD",
+                  "rate_date": "2026-11-24",
+                  "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+                },
+                "evidence_level": "LIMITED",
+                "uncertainty_note": "Synthetic UI data, not measured",
+                "observation_id": null,
+                "sample_count": 0
+              },
+              {
+                "id": "b9515f40-3456-52bd-9d22-06681a3a98c3",
+                "runtime_configuration": {
+                  "id": "e25a02e9-6d8c-5de7-a8d6-9eee358435f8",
+                  "environment": "FARGATE",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": 1024,
+                  "memory_mib": 1024
+                },
+                "eligible": false,
+                "exclusion_reason": "INPUT_TOO_LARGE",
+                "predicted_ms": null,
+                "predicted_cost": null,
+                "cost_model": {
+                  "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+                  "version": 2,
+                  "currency": "USD",
+                  "rate_date": "2026-11-24",
+                  "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+                },
+                "evidence_level": "UNAVAILABLE",
+                "uncertainty_note": "Synthetic UI data, not measured",
+                "observation_id": null,
+                "sample_count": 0
+              }
+            ]
+          }
+        ],
+        "attempts": [
+          {
+            "id": "1e835e6c-9a3c-51d8-8bfb-495ba0649688",
+            "selection_decision_id": "a5abdf18-f5f9-5c14-9bcb-acc888f5ffc5",
+            "attempt_number": 1,
+            "status": "RUNNING",
+            "queued_at": "2026-11-24T09:02:02Z",
+            "started_at": "2026-11-24T09:02:03Z",
+            "finished_at": null,
+            "error_code": null,
+            "safe_error_message": null,
+            "input": {
+              "id": "ee286aab-4c3d-5d59-b9bf-c193146a633a",
+              "original_name": "validated.csv",
+              "media_kind": "CSV",
+              "size_bytes": 25,
+              "decoded_pixels": null,
+              "state": "COMPLETE",
+              "created_at": "2026-11-24T09:02:02Z",
+              "expires_at": null,
+              "availability": {
+                "can_download": true,
+                "reason": null
+              },
+              "validation": {
+                "state": "PASSED",
+                "safe_message": null
+              }
+            },
+            "output": null,
+            "measurements": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "node-retry-scheduled",
+      "screen": "S06",
+      "delivery": "Should retries",
+      "response": {
+        "run_id": "a1278c49-6704-568a-8d2b-3d7f954bd19f",
+        "execution_id": "97b3907f-d8b7-5223-9a60-143b0d7bb58e",
+        "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+        "operation": {
+          "code": "filter",
+          "version": 1,
+          "parameters": {
+            "column": "price",
+            "operator": "GT",
+            "value": 10
+          }
+        },
+        "status": "RUNNING",
+        "status_reason": null,
+        "decisions": [
+          {
+            "id": "a5abdf18-f5f9-5c14-9bcb-acc888f5ffc5",
+            "execution_id": "97b3907f-d8b7-5223-9a60-143b0d7bb58e",
+            "attempt": 1,
+            "input_upload_id": "ee286aab-4c3d-5d59-b9bf-c193146a633a",
+            "policy_version": {
+              "id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+              "version": 1
+            },
+            "selected_candidate_id": "55790588-83a2-5a5c-b1d1-72bdcbbb6240",
+            "is_fallback": true,
+            "explanation": "Synthetic example: eligible Worker fallback used because measurements are sparse",
+            "created_at": "2026-11-24T09:02:02Z",
+            "sealed_at": "2026-11-24T09:02:02Z",
+            "candidates": [
+              {
+                "id": "55790588-83a2-5a5c-b1d1-72bdcbbb6240",
+                "runtime_configuration": {
+                  "id": "56da0b11-23a8-59af-856a-5433aba5b70f",
+                  "environment": "WORKER",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": 1024,
+                  "memory_mib": 1024
+                },
+                "eligible": true,
+                "exclusion_reason": null,
+                "predicted_ms": 1800,
+                "predicted_cost": "0.0004000000",
+                "cost_model": {
+                  "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+                  "version": 2,
+                  "currency": "USD",
+                  "rate_date": "2026-11-24",
+                  "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+                },
+                "evidence_level": "LIMITED",
+                "uncertainty_note": "Synthetic UI data, not measured",
+                "observation_id": null,
+                "sample_count": 0
+              },
+              {
+                "id": "dba34950-eed6-5959-9b3a-4afd8aaab5d8",
+                "runtime_configuration": {
+                  "id": "eadac03e-4eb0-5615-ba70-d8473a5753ea",
+                  "environment": "LAMBDA",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": null,
+                  "memory_mib": 1024
+                },
+                "eligible": true,
+                "exclusion_reason": null,
+                "predicted_ms": 1000,
+                "predicted_cost": "0.0006000000",
+                "cost_model": {
+                  "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+                  "version": 2,
+                  "currency": "USD",
+                  "rate_date": "2026-11-24",
+                  "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+                },
+                "evidence_level": "LIMITED",
+                "uncertainty_note": "Synthetic UI data, not measured",
+                "observation_id": null,
+                "sample_count": 0
+              },
+              {
+                "id": "b9515f40-3456-52bd-9d22-06681a3a98c3",
+                "runtime_configuration": {
+                  "id": "e25a02e9-6d8c-5de7-a8d6-9eee358435f8",
+                  "environment": "FARGATE",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": 1024,
+                  "memory_mib": 1024
+                },
+                "eligible": false,
+                "exclusion_reason": "INPUT_TOO_LARGE",
+                "predicted_ms": null,
+                "predicted_cost": null,
+                "cost_model": {
+                  "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+                  "version": 2,
+                  "currency": "USD",
+                  "rate_date": "2026-11-24",
+                  "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+                },
+                "evidence_level": "UNAVAILABLE",
+                "uncertainty_note": "Synthetic UI data, not measured",
+                "observation_id": null,
+                "sample_count": 0
+              }
+            ]
+          }
+        ],
+        "attempts": [
+          {
+            "id": "1e835e6c-9a3c-51d8-8bfb-495ba0649688",
+            "selection_decision_id": "a5abdf18-f5f9-5c14-9bcb-acc888f5ffc5",
+            "attempt_number": 1,
+            "status": "FAILED",
+            "queued_at": "2026-11-24T09:02:02Z",
+            "started_at": "2026-11-24T09:02:03Z",
+            "finished_at": "2026-11-24T09:02:04Z",
+            "error_code": "TEMPORARY_FAILURE",
+            "safe_error_message": "Synthetic transient failure",
+            "input": {
+              "id": "ee286aab-4c3d-5d59-b9bf-c193146a633a",
+              "original_name": "validated.csv",
+              "media_kind": "CSV",
+              "size_bytes": 25,
+              "decoded_pixels": null,
+              "state": "COMPLETE",
+              "created_at": "2026-11-24T09:02:02Z",
+              "expires_at": null,
+              "availability": {
+                "can_download": true,
+                "reason": null
+              },
+              "validation": {
+                "state": "PASSED",
+                "safe_message": null
+              }
+            },
+            "output": null,
+            "measurements": null
+          }
+        ]
+      },
+      "run_snapshot": {
+        "revision": 2,
+        "observed_at": "2026-11-24T09:02:03Z",
+        "run": {
+          "id": "a1278c49-6704-568a-8d2b-3d7f954bd19f",
+          "workflow_version_id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+          "input_upload_id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "policy_version_id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+          "priority": "BALANCED",
+          "status": "RUNNING",
+          "accepted_at": "2026-11-24T09:02:00Z",
+          "started_at": "2026-11-24T09:02:01Z",
+          "finished_at": null,
+          "error_code": null,
+          "safe_error_message": null,
+          "cancel_requested_at": null
+        },
+        "workflow": {
+          "id": "93ddea26-1dc4-5c12-894d-9cd7098e08db",
+          "name": "CSV price processing",
+          "version": {
+            "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+            "version": 1
+          },
+          "graph": {
+            "nodes": [
+              {
+                "id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "operation_version_id": "c64330d0-3b07-5805-a2bf-f06577d72bb9",
+                "title": "Validate",
+                "parameters": {
+                  "required_columns": [
+                    "price"
+                  ]
+                },
+                "position_x": 100,
+                "position_y": 180
+              },
+              {
+                "id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "operation_version_id": "32834e72-3092-564d-bc1d-4631acbc58ee",
+                "title": "Filter",
+                "parameters": {
+                  "column": "price",
+                  "operator": "GT",
+                  "value": 10
+                },
+                "position_x": 340,
+                "position_y": 180
+              },
+              {
+                "id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "operation_version_id": "6b2b07aa-be37-5f4a-9c1e-4e6a4d026897",
+                "title": "Transform",
+                "parameters": {
+                  "source": "price",
+                  "target": "amount"
+                },
+                "position_x": 580,
+                "position_y": 180
+              },
+              {
+                "id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+                "operation_version_id": "ebc65c5d-8e8d-5d0f-bd79-e183cf567318",
+                "title": "Export",
+                "parameters": {
+                  "delimiter": ","
+                },
+                "position_x": 820,
+                "position_y": 180
+              }
+            ],
+            "edges": [
+              {
+                "source_node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+                "target_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97"
+              },
+              {
+                "source_node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+                "target_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca"
+              },
+              {
+                "source_node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+                "target_node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e"
+              }
+            ]
+          }
+        },
+        "input": {
+          "id": "7b05323b-0932-555f-8075-2adb42eddceb",
+          "original_name": "input-valid.csv",
+          "media_kind": "CSV",
+          "size_bytes": 25,
+          "decoded_pixels": null,
+          "state": "COMPLETE",
+          "created_at": "2026-11-24T09:01:00Z",
+          "expires_at": null,
+          "availability": {
+            "can_download": true,
+            "reason": null
+          },
+          "validation": {
+            "state": "PASSED",
+            "safe_message": null
+          }
+        },
+        "nodes": [
+          {
+            "execution_id": "a9f9b19f-006d-5774-95a3-aa51c3710721",
+            "node_id": "f9d959bb-4043-5c7e-be0a-bfbf74066c71",
+            "status": "SUCCEEDED",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": null
+          },
+          {
+            "execution_id": "97b3907f-d8b7-5223-9a60-143b0d7bb58e",
+            "node_id": "d0fd52a7-685c-5ac2-a72a-f7f4f9d88c97",
+            "status": "RUNNING",
+            "status_reason": null,
+            "current_attempt": 1,
+            "retry": {
+              "scheduled": true,
+              "next_at": "2026-11-24T09:02:08Z"
+            }
+          },
+          {
+            "execution_id": "9ffbbcee-d237-5927-8463-30c2b6953600",
+            "node_id": "8ec29ddb-4e47-5f7a-825b-d4cb4c287eca",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          },
+          {
+            "execution_id": "59979851-350e-5f69-a85a-c2fd8d1558a1",
+            "node_id": "768b1779-ad3c-52d1-a2ed-4da5e7ade56e",
+            "status": "PENDING",
+            "status_reason": null,
+            "current_attempt": null,
+            "retry": null
+          }
+        ],
+        "results": [],
+        "intermediate_files": [],
+        "measurements": null,
+        "capabilities": {
+          "can_cancel": false,
+          "can_run_again": true
+        }
+      }
+    },
+    {
+      "id": "research-six-modes",
+      "screen": "S09",
+      "delivery": "Must research API pending",
+      "response": {
+        "groups": [
+          {
+            "comparison_group": {
+              "id": "synthetic-compatible-group",
+              "scenario": "CSV",
+              "input_volume": "SMALL",
+              "arrival_pattern": "ISOLATED",
+              "dataset_split": "EVALUATION",
+              "data_origin": "SYNTHETIC",
+              "fixture_key": "synthetic-csv-ui-v1",
+              "protocol_version": "ui-demo-v1",
+              "policy_versions": [
+                {
+                  "id": "6a21dbea-7b1b-522d-a911-9adc75aa1284",
+                  "version": 1
+                }
+              ],
+              "runtime_configurations": [
+                {
+                  "id": "56da0b11-23a8-59af-856a-5433aba5b70f",
+                  "environment": "WORKER",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": 1024,
+                  "memory_mib": 1024
+                },
+                {
+                  "id": "eadac03e-4eb0-5615-ba70-d8473a5753ea",
+                  "environment": "LAMBDA",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": null,
+                  "memory_mib": 1024
+                },
+                {
+                  "id": "e25a02e9-6d8c-5de7-a8d6-9eee358435f8",
+                  "environment": "FARGATE",
+                  "version": 1,
+                  "region": "synthetic-region",
+                  "execution_model": "synthetic-ui-example",
+                  "cpu_units": 1024,
+                  "memory_mib": 1024
+                }
+              ],
+              "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates",
+              "cost_model_id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+              "currency": "USD",
+              "compatibility_note": "Synthetic group for layout only. Not cloud performance evidence."
+            },
+            "coverage": {
+              "planned_conditions": 6,
+              "with_outcomes": 5,
+              "excluded": 1,
+              "not_started": 0
+            },
+            "rows": [
+              {
+                "mode": "WORKER_ONLY",
+                "availability": "READY",
+                "availability_reason": null,
+                "trials_total": 2,
+                "succeeded": 2,
+                "failed": 0,
+                "cancelled": 0,
+                "unfinished": 0,
+                "verified_correct": 2,
+                "unverified": 0,
+                "missing_time": 0,
+                "missing_cost": 0,
+                "time_sample_count": 2,
+                "cost_sample_count": 2,
+                "median_correct_ms": 10000,
+                "mean_correct_cost": "0.0018000000",
+                "condition_id": "5c0b17af-82e1-51e9-873e-8d9b242c81e9"
+              },
+              {
+                "mode": "LAMBDA_ONLY",
+                "availability": "READY",
+                "availability_reason": null,
+                "trials_total": 2,
+                "succeeded": 1,
+                "failed": 1,
+                "cancelled": 0,
+                "unfinished": 0,
+                "verified_correct": 1,
+                "unverified": 0,
+                "missing_time": 0,
+                "missing_cost": 0,
+                "time_sample_count": 1,
+                "cost_sample_count": 1,
+                "median_correct_ms": 6000,
+                "mean_correct_cost": "0.0020000000",
+                "condition_id": "4bd97254-2874-5d1c-a013-be566b43c50c"
+              },
+              {
+                "mode": "FARGATE_ONLY",
+                "availability": "INELIGIBLE",
+                "availability_reason": "Synthetic example: configuration unavailable",
+                "trials_total": 0,
+                "succeeded": 0,
+                "failed": 0,
+                "cancelled": 0,
+                "unfinished": 0,
+                "verified_correct": 0,
+                "unverified": 0,
+                "missing_time": 0,
+                "missing_cost": 0,
+                "time_sample_count": 0,
+                "cost_sample_count": 0,
+                "median_correct_ms": null,
+                "mean_correct_cost": null,
+                "condition_id": "afd3d54a-2189-5cfa-8521-4278f5477389"
+              },
+              {
+                "mode": "AUTO_BALANCED",
+                "availability": "READY",
+                "availability_reason": null,
+                "trials_total": 2,
+                "succeeded": 2,
+                "failed": 0,
+                "cancelled": 0,
+                "unfinished": 0,
+                "verified_correct": 2,
+                "unverified": 0,
+                "missing_time": 0,
+                "missing_cost": 1,
+                "time_sample_count": 2,
+                "cost_sample_count": 1,
+                "median_correct_ms": 7000,
+                "mean_correct_cost": "0.0014000000",
+                "condition_id": "cb717c24-7a34-5543-b2c5-9cd11ed2fb79"
+              },
+              {
+                "mode": "AUTO_FASTEST",
+                "availability": "READY",
+                "availability_reason": null,
+                "trials_total": 2,
+                "succeeded": 2,
+                "failed": 0,
+                "cancelled": 0,
+                "unfinished": 0,
+                "verified_correct": 2,
+                "unverified": 0,
+                "missing_time": 0,
+                "missing_cost": 0,
+                "time_sample_count": 2,
+                "cost_sample_count": 2,
+                "median_correct_ms": 5000,
+                "mean_correct_cost": "0.0022000000",
+                "condition_id": "37beabbb-4957-541e-9eb0-ae76391cde26"
+              },
+              {
+                "mode": "AUTO_CHEAPEST",
+                "availability": "READY",
+                "availability_reason": null,
+                "trials_total": 2,
+                "succeeded": 2,
+                "failed": 0,
+                "cancelled": 0,
+                "unfinished": 0,
+                "verified_correct": 2,
+                "unverified": 0,
+                "missing_time": 0,
+                "missing_cost": 0,
+                "time_sample_count": 2,
+                "cost_sample_count": 2,
+                "median_correct_ms": 11000,
+                "mean_correct_cost": "0.0008000000",
+                "condition_id": "c0fe7da8-1668-5bad-98bd-0898d9f7a4bf"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "research-condition-trials",
+      "screen": "S10",
+      "delivery": "Must research API pending",
+      "response": {
+        "condition": {
+          "id": "cb717c24-7a34-5543-b2c5-9cd11ed2fb79",
+          "scenario": "CSV",
+          "input_volume": "SMALL",
+          "arrival_pattern": "ISOLATED",
+          "mode": "AUTO_BALANCED",
+          "dataset_split": "EVALUATION",
+          "fixture_key": "synthetic-csv-ui-v1",
+          "protocol_version": "ui-demo-v1"
+        },
+        "availability": "READY",
+        "availability_reason": null,
+        "trials": [
+          {
+            "trial": 1,
+            "run_id": "e7a5bb0b-faa4-5e54-ae76-cd61d69bd4e9",
+            "data_origin": "SYNTHETIC",
+            "status": "SUCCEEDED",
+            "correctness": "PASSED",
+            "verification": {
+              "checker_version": "ui-demo-v1",
+              "expected_result_key": "synthetic-expected-result",
+              "checked_at": "2026-11-24T10:00:10Z",
+              "note": "Synthetic correctness record"
+            },
+            "measurements": {
+              "end_to_end_ms": 6000,
+              "modeled_cost": "0.0014000000",
+              "cost_model": {
+                "id": "632ed87e-cf14-5ead-87c2-183e8373bbab",
+                "version": 2,
+                "currency": "USD",
+                "rate_date": "2026-11-24",
+                "accounting_scope": "Synthetic UI example including allocated Worker idle cost; not AWS rates"
+              },
+              "allocated_idle_cost": null,
+              "observation_window_start": null,
+              "observation_window_end": null,
+              "unavailable_reason": null,
+              "recorded_at": "2026-11-24T10:00:10Z"
+            }
+          },
+          {
+            "trial": 2,
+            "run_id": "f9401f5f-43a2-5a25-ad4a-d7af03813d84",
+            "data_origin": "SYNTHETIC",
+            "status": "SUCCEEDED",
+            "correctness": "PASSED",
+            "verification": {
+              "checker_version": "ui-demo-v1",
+              "expected_result_key": "synthetic-expected-result",
+              "checked_at": "2026-11-24T10:00:10Z",
+              "note": "Synthetic correctness record"
+            },
+            "measurements": {
+              "end_to_end_ms": 8000,
+              "modeled_cost": null,
+              "cost_model": null,
+              "allocated_idle_cost": null,
+              "observation_window_start": null,
+              "observation_window_end": null,
+              "unavailable_reason": "Synthetic example: cost telemetry missing",
+              "recorded_at": "2026-11-24T10:00:10Z"
+            }
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "history-list",
+      "screen": "S07",
+      "delivery": "Should history",
+      "response": {
+        "items": [
+          {
+            "run_id": "32644a37-685f-5642-aafe-eea1eca00ba3",
+            "accepted_at": "2026-11-24T09:02:00Z",
+            "finished_at": "2026-11-24T09:02:06Z",
+            "status": "SUCCEEDED",
+            "workflow_version": {
+              "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+              "version": 1
+            },
+            "priority": "BALANCED",
+            "selected_environments": [
+              "WORKER"
+            ],
+            "result_availability": "AVAILABLE"
+          },
+          {
+            "run_id": "7724c09b-45dd-54b3-bb9c-3d0c1894c376",
+            "accepted_at": "2026-11-24T09:02:00Z",
+            "finished_at": "2026-11-24T09:02:06Z",
+            "status": "FAILED",
+            "workflow_version": {
+              "id": "db65f7d2-d8eb-5644-a29b-12663638e17f",
+              "version": 1
+            },
+            "priority": "BALANCED",
+            "selected_environments": [],
+            "result_availability": "UNAVAILABLE"
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "registration-layout",
+      "screen": "S08",
+      "delivery": "Should registration; contract open",
+      "view_state": {
+        "fields": [
+          "email",
+          "username",
+          "password",
+          "confirm_password"
+        ],
+        "notice": "Layout only; password, verification and recovery rules are not finalized"
+      }
+    },
+    {
+      "id": "resource-unavailable",
+      "screen": "S05",
+      "http_status": 404,
+      "response": {
+        "error": {
+          "code": "RESOURCE_UNAVAILABLE",
+          "message": "Run not found or unavailable",
+          "field_errors": [],
+          "retryable": false,
+          "correlation_id": "21f38bf1-7794-5886-99a6-0544571902b9"
+        }
+      }
+    },
+    {
+      "id": "service-unavailable",
+      "screen": "S02",
+      "http_status": 503,
+      "response": {
+        "error": {
+          "code": "SERVICE_UNAVAILABLE",
+          "message": "Could not load workflows. Try again",
+          "field_errors": [],
+          "retryable": true,
+          "correlation_id": "82073c7e-ea0a-5f0c-8490-f14f41b18436"
+        }
+      }
+    }
+  ]
+}

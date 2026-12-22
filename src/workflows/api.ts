@@ -1,4 +1,11 @@
-import { api, items as array, record as object } from '../api'
+import { api, isMock, items as array, record as object } from '../api'
+
+import type { CursorPage } from '../contracts/http'
+import type { MockWorkflowCommand, MockWorkflowPayload } from '../contracts/proposed'
+import type {
+  GraphRequest, GraphResponse, OperationResponse, SaveWorkflowResponse, WorkflowListItem,
+  WorkflowResponse, WorkflowVersionResponse,
+} from '../contracts/workflows'
 
 type Dictionary = Record<string, unknown>
 
@@ -22,7 +29,7 @@ function nullable<T>(value: unknown, decode: (input: unknown) => T): T | null {
   return value === null ? null : decode(value)
 }
 
-function page<T>(value: unknown, decode: (input: unknown) => T) {
+function page<T>(value: unknown, decode: (input: unknown) => T): CursorPage<T> {
   const data = object(value)
   return {
     items: array(data.items, decode),
@@ -30,7 +37,14 @@ function page<T>(value: unknown, decode: (input: unknown) => T) {
   }
 }
 
-export function decodeOperation(value: unknown) {
+// The decoder keeps unrecognized operation kinds as text for existing callers.
+type DecodedOperation = Omit<OperationResponse, 'input_kind' | 'output_kind' | 'parameter_contract'> & {
+  input_kind: string
+  output_kind: string
+  parameter_contract: Dictionary
+}
+
+export function decodeOperation(value: unknown): DecodedOperation {
   const data = object(value)
   if (typeof data.description !== 'string') throw new Error('Invalid operation description.')
   return {
@@ -56,7 +70,7 @@ function decodeVersionSummary(value: unknown) {
   }
 }
 
-function decodeWorkflowBase(value: unknown) {
+function decodeWorkflowBase(value: unknown): WorkflowResponse {
   const data = object(value)
   return {
     id: text(data.id),
@@ -66,7 +80,7 @@ function decodeWorkflowBase(value: unknown) {
   }
 }
 
-function decodeWorkflow(value: unknown) {
+function decodeWorkflow(value: unknown): WorkflowListItem {
   const data = object(value)
   return {
     ...decodeWorkflowBase(data),
@@ -76,7 +90,7 @@ function decodeWorkflow(value: unknown) {
 
 export type Workflow = ReturnType<typeof decodeWorkflow>
 
-function decodeVersionBase(value: unknown) {
+function decodeVersionBase(value: unknown): WorkflowVersionResponse {
   const data = object(value)
   return {
     ...decodeVersionSummary(data),
@@ -85,7 +99,7 @@ function decodeVersionBase(value: unknown) {
   }
 }
 
-function decodeCanonicalNode(value: unknown) {
+function decodeCanonicalNode(value: unknown): Omit<GraphResponse['nodes'][number], 'parameters'> & { parameters: Dictionary } {
   const data = object(value)
   return {
     id: text(data.id),
@@ -97,7 +111,7 @@ function decodeCanonicalNode(value: unknown) {
   }
 }
 
-function decodeCanonicalEdge(value: unknown) {
+function decodeCanonicalEdge(value: unknown): GraphResponse['edges'][number] {
   const data = object(value)
   return {
     source_node_id: text(data.source_node_id),
@@ -131,7 +145,7 @@ function decodeWorkflowVersion(value: unknown) {
 
 export type WorkflowVersion = ReturnType<typeof decodeWorkflowVersion>
 
-function decodeNodeIdMapEntry(value: unknown) {
+function decodeNodeIdMapEntry(value: unknown): SaveWorkflowResponse['node_id_map'][number] {
   const data = object(value)
   return { client_id: text(data.client_id), node_id: text(data.node_id) }
 }
@@ -154,21 +168,18 @@ function decodeSaveLookup(value: unknown) {
 
 export type SaveResponse = ReturnType<typeof decodeSave>
 
-export interface GraphPayload {
-  nodes: {
-    client_id: string
-    operation_version_id: string
-    title: string
-    parameters: Dictionary
-    position_x: number
-    position_y: number
-  }[]
-  edges: { source_client_id: string; target_client_id: string }[]
+export interface GraphPayload extends Omit<GraphRequest, 'nodes'> {
+  nodes: (Omit<GraphRequest['nodes'][number], 'parameters'> & { parameters: Dictionary })[]
 }
 
 export function listWorkflows(cursor: string | null, signal: AbortSignal) {
   const query = cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`
   return api.request('workflows', `/workflows${query}`, (value) => page(value, decodeWorkflow), { signal })
+}
+
+export function updateMockWorkflow(id: string, command: MockWorkflowCommand, payload: MockWorkflowPayload) {
+  if (!isMock) throw new Error('Workflow management is available in local demo mode.')
+  return api.request('workflows', `/mock/workflows/${encodeURIComponent(id)}/${command}`, decodeWorkflow, api.json(payload))
 }
 
 export function getWorkflow(id: string, signal?: AbortSignal) {

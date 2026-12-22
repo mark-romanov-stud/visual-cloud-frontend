@@ -5,18 +5,25 @@ import { validateGraph, saveGraph, now } from './workflows.mjs'
 import { createRun, fileRecord, streamRun } from './runs.mjs'
 
 const fixtures = JSON.parse(readFileSync(new URL(
-  '../../Visual_Cloud_Frontend_Handoff_2026-12-07/fixtures/ui-scenarios.json', import.meta.url,
+  '../fixtures/ui-scenarios.json', import.meta.url,
 ), 'utf8'))
-const capabilities = {
-  registration: false, workflow_management: false, history: false, detailed_measurements: false,
-  cancellation: false, mobile_saved_run: false, research: false, supported_input_kinds: ['CSV'],
-  max_upload_bytes: 10_485_760, max_graph_nodes: 30,
-}
+const scenario = id => fixtures.scenarios.find(entry => entry.id === id).response
+const { user, capabilities } = scenario('session-active')
+const retryScenario = fixtures.scenarios.find(entry => entry.id === 'node-retry-scheduled')
+const cancellingSnapshot = scenario('run-cancelling')
+const cancelledSnapshot = scenario('run-cancelled')
+const controlRunId = cancellingSnapshot.run.id
+const historyFixtureOwner = user.id
+const historySnapshots = new Map(
+  ['historical-version-preserved', 'run-failed-input'].map(id => {
+    const snapshot = scenario(id)
+    return [snapshot.run.id, snapshot]
+  }),
+)
 const accounts = [
-  fixtures.user,
+  user,
   { id: '00000000-0000-4000-8000-000000000002', email: 'second@example.test', username: 'second' },
 ]
-const scenario = id => fixtures.scenarios.find(entry => entry.id === id).response
 const qualifiedId = (owner, key) => owner + ':' + key
 const isKey = value => typeof value === 'string' && /^[a-f0-9-]{36}$/i.test(value)
 
@@ -67,6 +74,41 @@ async function bodyJson(request, response) {
 
 function versionSummary(saved) {
   return saved ? { id: saved.version.id, version: saved.version.version, created_at: saved.version.created_at } : null
+}
+
+function createControlDemo() {
+  const initial = structuredClone(retryScenario.run_snapshot)
+  initial.revision = cancellingSnapshot.revision - 1
+  initial.capabilities.can_cancel = true
+  const history = [initial]
+  const listeners = new Set()
+
+  function publish(fixture) {
+    const previous = history.at(-1)
+    // Carry forward completed work from the same run across both transitions.
+    const snapshot = {
+      ...fixture,
+      results: previous.results,
+      intermediate_files: previous.intermediate_files,
+      measurements: previous.measurements,
+    }
+    history.push(snapshot)
+    for (const listener of listeners) listener(snapshot)
+  }
+
+  return {
+    history, listeners,
+    cancel() {
+      if (!history.at(-1).capabilities.can_cancel) return
+      publish(cancellingSnapshot)
+      setTimeout(() => publish(cancelledSnapshot), 1200)
+    },
+    nodeDetail(nodeId) {
+      if (nodeId !== retryScenario.response.node_id) return undefined
+      const state = history.at(-1).nodes.find(node => node.node_id === nodeId)
+      return { ...retryScenario.response, status: state.status, status_reason: state.status_reason }
+    },
+  }
 }
 
 export function createMockMiddleware() {
@@ -135,15 +177,31 @@ export function createMockMiddleware() {
       const all = Array.from(workflows.values()).filter(item => item.owner === owner).reverse()
       const cursor = requestUrl.searchParams.get('cursor')
       const anchor = cursor ? all.findIndex(item => item.workflow.id === cursor) : -1
-      const page = all.slice(anchor + 1, anchor + 21)
+      const active = all.slice(anchor + 1).filter(item => !item.workflow.archived_at)
+      const page = active.slice(0, 20)
       return json(response, 200, {
         items: page.map(item => ({ ...item.workflow, latest_version: versionSummary(item.latest) })),
-        next_cursor: all.length > anchor + 21 ? page.at(-1).workflow.id : null,
+        next_cursor: active.length > 20 ? page.at(-1).workflow.id : null,
       })
     }
 
     const collection = parts[0]
     const id = parts[1]
+    if (method === 'POST' && /^\/mock\/workflows\/[^/]+\/(rename|archive)$/.test(target)) {
+      const [, , workflowId, command] = parts
+      const body = await bodyJson(request, response)
+      if (!body) return
+      const item = owned(workflows, workflowId, owner)
+      if (!item || item.workflow.archived_at) return unavailable(response)
+      if (command === 'rename' && (typeof body.name !== 'string' || !body.name.trim())) {
+        return problem(response, 422, 'INVALID_REQUEST', 'Enter a workflow name.')
+      }
+      const workflow = command === 'rename'
+        ? { ...item.workflow, name: body.name.trim() }
+        : { ...item.workflow, archived_at: now() }
+      item.workflow = workflow
+      return json(response, 200, { ...workflow, latest_version: versionSummary(item.latest) })
+    }
     if (method === 'GET' && collection === 'workflows' && parts.length === 2) {
       const item = owned(workflows, id, owner)
       if (!item) return unavailable(response)
@@ -271,8 +329,32 @@ export function createMockMiddleware() {
       const entry = runKeys.get(qualifiedId(owner, id + ':' + parts[4]))
       return entry ? json(response, 200, entry.accepted) : unavailable(response)
     }
+    if (method === 'POST' && target === '/mock/runs/' + controlRunId + '/cancel') {
+      const demo = sessions.get(sessionToken(request))?.controlDemo
+      if (!demo) return unavailable(response)
+      demo.cancel()
+      return json(response, 204)
+    }
     if (method === 'GET' && collection === 'runs') {
+      if (id === controlRunId && owner === historyFixtureOwner) {
+        const session = sessions.get(sessionToken(request))
+        session.controlDemo ??= createControlDemo()
+        const demo = session.controlDemo
+        if (parts.length === 2) return json(response, 200, demo.history.at(-1))
+        if (parts[2] === 'events' && parts.length === 3) {
+          return streamRun(request, response, demo, requestUrl, () => currentSession(request))
+        }
+        if (parts[2] === 'nodes' && parts.length === 4) {
+          const detail = demo.nodeDetail(parts[3])
+          return detail ? json(response, 200, detail) : unavailable(response)
+        }
+        return unavailable(response)
+      }
       const run = owned(runs, id, owner)
+      if (!run && owner === historyFixtureOwner && parts.length === 2) {
+        const snapshot = historySnapshots.get(id)
+        if (snapshot) return json(response, 200, snapshot)
+      }
       if (!run) return unavailable(response)
       if (parts.length === 2) return json(response, 200, run.history.at(-1))
       if (parts[2] === 'events' && parts.length === 3) return streamRun(request, response, run, requestUrl, () => currentSession(request))

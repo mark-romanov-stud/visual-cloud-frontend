@@ -495,7 +495,7 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
           )}
         </div>
         <div className="wf-row-actions">
-          <Button size="small" variant="outlined" disabled={loading || !!loadError || saving || (!!latest && !dirty)} onClick={() => void sendSave()}>
+          <Button className="wf-authoring" size="small" variant="outlined" disabled={loading || !!loadError || saving || (!!latest && !dirty)} onClick={() => void sendSave()}>
             {saving ? 'Saving…' : 'Save'}
           </Button>
           <Button
@@ -506,6 +506,7 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
           >Prepare run</Button>
         </div>
       </header>
+      <p className="wf-narrow-note muted">Graph preview is read-only. Use a wider screen to edit the workflow.</p>
 
       {loading && <div role="status" className="panel wf-state">Loading the editor…</div>}
       {loadError && <div role="alert" className="panel wf-state"><p>{loadError}</p><Button variant="outlined" onClick={() => setLoadCount((count) => count + 1)}>Try again</Button></div>}
@@ -536,6 +537,15 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
 
       {!loading && !loadError && (
         <>
+          {nodes.length > 0 && (
+            <section className="panel wf-state wf-graph-preview" aria-label="Workflow blocks">
+              <ul>
+                {nodes.map(({ id, data }) => (
+                  <li key={id}><strong>{data.title || 'Unnamed block'}</strong><small className="muted">{data.operation?.title ?? 'Unavailable operation'}</small></li>
+                ))}
+              </ul>
+            </section>
+          )}
           {workflowId === undefined && (
             <Field label="Workflow name" error={fieldDiagnostic(errors, 'name')}>
               <input value={name} disabled={saving} onChange={(event) => {
@@ -659,7 +669,7 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
       <Dialog open={leaveTo !== null} onClose={() => setLeaveTo(null)} aria-labelledby="wf-discard-dialog">
         <DialogTitle id="wf-discard-dialog">Discard unsaved changes?</DialogTitle>
         <DialogContent>Leaving the editor will discard this draft.</DialogContent>
-        <DialogActions>
+        <DialogActions className="wf-dialog">
           <Button autoFocus onClick={() => setLeaveTo(null)}>Stay</Button>
           <Button onClick={() => {
             if (!leaveTo) return

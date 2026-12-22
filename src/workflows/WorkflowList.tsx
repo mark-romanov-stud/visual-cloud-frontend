@@ -1,7 +1,8 @@
-import { Button } from '@mui/material'
-import { useEffect, useRef, useState } from 'react'
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { isMock } from '../api'
 import { pickCsvAndOpenLaunch } from '../launch/file-picker'
-import { launchPath, listWorkflows, type Workflow } from './api'
+import { launchPath, listWorkflows, updateMockWorkflow, type Workflow } from './api'
 import './workflows.css'
 
 interface Props {
@@ -26,6 +27,15 @@ export function WorkflowList({ navigate }: Props) {
   const [loading, setLoading] = useState(true)
   const [initialLoad, setInitialLoad] = useState(0)
   const moreRequest = useRef<AbortController | null>(null)
+  const searchField = useRef<HTMLInputElement | null>(null)
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState('newest')
+  const [action, setAction] = useState<{ kind: 'rename' | 'archive'; workflow: Workflow } | null>(null)
+  const [name, setName] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState('')
+  const focusSearchOnClose = useRef(false)
 
   useEffect(() => {
     const request = new AbortController()
@@ -72,34 +82,91 @@ export function WorkflowList({ navigate }: Props) {
   }
 
   const create = () => navigate('/workflows/new')
+  const visibleItems = isMock ? items.filter((workflow) =>
+    workflow.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  ) : items
+  if (isMock && sort === 'name') visibleItems.sort((a, b) => a.name.localeCompare(b.name))
+
+  function openAction(kind: 'rename' | 'archive', workflow: Workflow) {
+    setName(workflow.name)
+    setActionError('')
+    setNotice('')
+    setAction({ kind, workflow })
+  }
+
+  async function submitAction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!action || pending) return
+    const renaming = action.kind === 'rename'
+    if (renaming && !name.trim()) {
+      setActionError('Enter a workflow name.')
+      return
+    }
+
+    setPending(true)
+    setActionError('')
+    try {
+      const updated = await updateMockWorkflow(action.workflow.id, action.kind, renaming ? { name: name.trim() } : {})
+      setItems((previous) => previous.flatMap((workflow) =>
+        workflow.id === updated.id ? (updated.archived_at ? [] : [updated]) : [workflow],
+      ))
+      focusSearchOnClose.current = Boolean(updated.archived_at) ||
+        !updated.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
+      setNotice(renaming ? `Renamed to ${updated.name}.` : `Archived ${updated.name}.`)
+      setAction(null)
+    } catch {
+      setActionError(renaming ? 'Could not rename this workflow. Try again.' : 'Could not archive this workflow. Try again.')
+    } finally {
+      setPending(false)
+    }
+  }
 
   return (
     <section className="page wf-page">
       <header className="page-header wf-heading">
         <h1>My workflows</h1>
-        <Button size="small" variant="contained" onClick={create}>Create workflow</Button>
+        <Button className="wf-authoring" size="small" variant="contained" onClick={create}>Create workflow</Button>
       </header>
+      <p className="wf-narrow-note muted">Use a wider screen to create or edit workflows.</p>
 
-      {items.length > 0 && (
+      {isMock && (
+        <div className="wf-list-controls">
+          <label className="wf-field">
+            Search loaded workflows
+            <input ref={searchField} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </label>
+          <label className="wf-field">
+            Sort loaded workflows
+            <select value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option value="newest">Newest first</option>
+              <option value="name">Name A–Z</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {notice && <p role="status">{notice}</p>}
+
+      {visibleItems.length > 0 && (
         <div className="panel wf-table-wrap">
-          <table className="wf-table" aria-label="Saved workflows">
-            <thead>
-              <tr><th scope="col">Name</th><th scope="col">Version</th><th scope="col">Created</th><th scope="col"><span className="wf-sr">Actions</span></th></tr>
+          <table className="wf-table" role="table" aria-label="Saved workflows">
+            <thead role="rowgroup">
+              <tr role="row"><th scope="col">Name</th><th scope="col">Version</th><th scope="col">Created</th><th scope="col"><span className="wf-sr">Actions</span></th></tr>
             </thead>
-            <tbody>
-              {items.map((workflow) => {
+            <tbody role="rowgroup">
+              {visibleItems.map((workflow) => {
                 const version = workflow.latest_version
                 return (
-                  <tr key={workflow.id}>
-                    <th scope="row">
+                  <tr key={workflow.id} role="row">
+                    <th scope="row" role="rowheader">
                       {workflow.name}
                       {workflow.archived_at && <small className="muted">Archived</small>}
                     </th>
-                    <td>{version ? `v${version.version}` : '—'}</td>
-                    <td><time dateTime={workflow.created_at}>{createdDate(workflow.created_at)}</time></td>
-                    <td>
+                    <td role="cell"><span className="wf-card-label" aria-hidden="true">Version </span>{version ? `v${version.version}` : '—'}</td>
+                    <td role="cell"><span className="wf-card-label" aria-hidden="true">Created </span><time dateTime={workflow.created_at}>{createdDate(workflow.created_at)}</time></td>
+                    <td role="cell">
                       <div className="wf-row-actions">
                         <Button
+                          className="wf-authoring"
                           size="small"
                           variant="text"
                           onClick={() => navigate(`/workflows/${encodeURIComponent(workflow.id)}/edit`)}
@@ -120,6 +187,14 @@ export function WorkflowList({ navigate }: Props) {
                           onClick={() => version && navigate(launchPath(workflow.id, version.id))}
                           aria-label={`Open ${workflow.name}`}
                         >Open</Button>
+                        {isMock && (
+                          <>
+                            <Button size="small" disabled={loading} onClick={() => openAction('rename', workflow)}
+                              aria-label={`Rename ${workflow.name}`}>Rename</Button>
+                            <Button size="small" disabled={loading} onClick={() => openAction('archive', workflow)}
+                              aria-label={`Archive ${workflow.name}`}>Archive</Button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -139,21 +214,59 @@ export function WorkflowList({ navigate }: Props) {
           <Button
             size="small"
             variant="outlined"
-            onClick={() => items.length > 0 ? void loadMore() : setInitialLoad((value) => value + 1)}
+            onClick={() => cursor !== null ? void loadMore() : setInitialLoad((value) => value + 1)}
           >Try again</Button>
         </div>
       )}
 
-      {!loading && !error && items.length === 0 && (
+      {!loading && !error && items.length === 0 && cursor === null && (
         <div className="panel wf-state">
           <strong>No workflows yet</strong>
           <p className="muted">Create a workflow to start processing CSV files.</p>
-          <Button size="small" variant="contained" onClick={create}>Create workflow</Button>
+          <Button className="wf-authoring" size="small" variant="contained" onClick={create}>Create workflow</Button>
         </div>
+      )}
+      {!loading && !error && isMock && search.trim() && visibleItems.length === 0 && items.length > 0 && (
+        <div className="panel wf-state" role="status">No matches in loaded workflows.</div>
       )}
 
       {!loading && !error && cursor !== null && (
         <Button size="small" variant="outlined" onClick={() => void loadMore()}>Load more</Button>
+      )}
+      {isMock && (
+        <Dialog
+          open={action !== null}
+          aria-labelledby="workflow-action-title"
+          onClose={() => !pending && setAction(null)}
+          slotProps={{ transition: { onExited: () => {
+            if (focusSearchOnClose.current) searchField.current?.focus()
+            focusSearchOnClose.current = false
+          } } }}
+        >
+          <form className="wf-dialog" onSubmit={submitAction}>
+            <DialogTitle id="workflow-action-title">
+              {action?.kind === 'rename' ? 'Rename workflow' : 'Archive workflow'}
+            </DialogTitle>
+            <DialogContent>
+              {action?.kind === 'rename' ? (
+                <label className="wf-field">
+                  Workflow name
+                  <input autoFocus value={name} onChange={(event) => setName(event.target.value)}
+                    disabled={pending} aria-required="true" aria-invalid={Boolean(actionError && !name.trim())} />
+                </label>
+              ) : (
+                <p>Archive {action?.workflow.name}? The workflow leaves the active list. Saved versions and previous runs stay available.</p>
+              )}
+              {actionError && <p className="wf-field-error" role="alert">{actionError}</p>}
+            </DialogContent>
+            <DialogActions>
+              <Button autoFocus={action?.kind === 'archive'} disabled={pending} onClick={() => setAction(null)}>Cancel</Button>
+              <Button type="submit" variant="contained" disabled={pending}>
+                {action?.kind === 'rename' ? (pending ? 'Saving…' : 'Save name') : (pending ? 'Archiving…' : 'Archive workflow')}
+              </Button>
+            </DialogActions>
+          </form>
+        </Dialog>
       )}
     </section>
   )

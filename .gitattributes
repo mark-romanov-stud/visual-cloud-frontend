@@ -1,0 +1,3 @@
+# Preserve supplied fixture bytes (including CRLF) for checksum-based acceptance.
+fixtures/*.json -text whitespace=cr-at-eol
+fixtures/*.csv -text whitespace=cr-at-eol

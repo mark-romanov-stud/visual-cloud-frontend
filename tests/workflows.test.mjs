@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
+import { validateDraft } from '../src/workflows/graph.ts'
 
 const origin = process.env.VCP_TEST_URL ?? 'http://127.0.0.1:5173'
 const apiPath = (path) => origin + '/api/v1' + path
+const fixtures = JSON.parse(await readFile(new URL(
+  '../fixtures/ui-scenarios.json', import.meta.url,
+), 'utf8'))
 let browser
 
 before(async () => {
@@ -65,6 +70,103 @@ async function createSingleBlockWorkflow(page, title) {
   return { workflowId: match[1], versionId: match[2] }
 }
 
+test('VCP-01-03 · list loading, retry and empty state', async (t) => {
+  const { page } = await mockSession(t)
+  const release = Promise.withResolvers()
+  t.after(() => release.resolve())
+  let requests = 0
+  await page.route(apiPath('/workflows'), async (route) => {
+    if (++requests === 1) {
+      await release.promise
+      return route.fulfill({ status: 503, json: { error: { code: 'SERVICE_UNAVAILABLE' } } })
+    }
+    return route.fulfill({ json: fixtures.scenarios.find(scenario => scenario.id === 'workflows-empty').response })
+  })
+  await page.goto(origin + '/workflows')
+  await page.getByText('Loading your saved workflows…', { exact: true }).waitFor()
+  assert.equal(await page.getByText('No workflows yet', { exact: true }).count(), 0)
+  release.resolve()
+  await page.getByRole('alert').getByText('Workflows could not be loaded').waitFor()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.getByText('No workflows yet', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Load more' }).count(), 0)
+  assert.equal(requests, 2)
+})
+
+test('VCP-01-03 · opaque pagination cursor is preserved when a page retry follows an empty page', async (t) => {
+  const { page } = await mockSession(t)
+  const cursor = 'next+/ page?=&'
+  const requests = []
+  await page.route(url => url.origin === origin && url.pathname === '/api/v1/workflows', (route) => {
+    requests.push(new URL(route.request().url()).searchParams.get('cursor'))
+    if (requests.length === 1) return route.fulfill({ json: { items: [], next_cursor: cursor } })
+    if (requests.length === 2) {
+      return route.fulfill({ status: 503, json: { error: { code: 'SERVICE_UNAVAILABLE' } } })
+    }
+    return route.fulfill({ json: { ...fixtures.workflows, next_cursor: null } })
+  })
+  await page.goto(origin + '/workflows')
+  await page.getByRole('button', { name: 'Load more' }).waitFor()
+  assert.equal(await page.getByText('No workflows yet', { exact: true }).count(), 0)
+  await page.getByRole('button', { name: 'Load more' }).click()
+  await page.getByRole('alert').getByText('Workflows could not be loaded').waitFor()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.getByRole('table', { name: 'Saved workflows' }).waitFor()
+  assert.deepEqual(requests, [null, cursor, cursor])
+  assert.equal(await page.getByRole('button', { name: 'Load more' }).count(), 0)
+})
+
+test('VCP-01-03 · Open pins the published graph and reload uses its version ID', async (t) => {
+  const { page } = await mockSession(t)
+  const { workflow, graph } = fixtures.save_response
+  const title = workflow.name + ' ' + randomUUID().slice(0, 8)
+  const prepared = await page.request.post(apiPath('/workflows'), {
+    headers: { origin },
+    data: {
+      name: title, request_key: randomUUID(),
+      graph: {
+        nodes: graph.nodes.map(({ id, ...node }) => ({ ...node, client_id: id })),
+        edges: graph.edges.map(({ source_node_id, target_node_id }) => ({
+          source_client_id: source_node_id, target_client_id: target_node_id,
+        })),
+      },
+    },
+  })
+  assert.equal(prepared.status(), 201)
+  const saved = await prepared.json()
+  const workflowId = saved.workflow.id
+  const versionId = saved.version.id
+  assert.notEqual(workflowId, versionId)
+  const launch = origin + '/workflows/' + workflowId + '/versions/' + versionId + '/launch'
+  const versionApi = apiPath('/workflow-versions/' + versionId)
+  const workflowApi = apiPath('/workflows/' + workflowId)
+
+  await page.goto(origin + '/workflows')
+  const firstVersion = page.waitForResponse(versionApi)
+  const metadata = page.waitForResponse(workflowApi)
+  await page.getByRole('button', { name: 'Open ' + title, exact: true }).click()
+  await page.waitForURL(launch)
+  const first = await (await firstVersion).json()
+  const process = await (await metadata).json()
+  assert.equal(process.id, workflowId)
+  assert.equal(first.id, versionId)
+  assert.equal(first.workflow_id, workflowId)
+  assert.deepEqual(first.graph, saved.graph)
+
+  // The workflow summary can move on while this URL still refers to the version the user opened.
+  await page.route(workflowApi, route => route.fulfill({ json: {
+    ...process, latest_version: { ...process.latest_version, id: randomUUID(), version: 2 },
+  } }))
+  const repeatedVersion = page.waitForResponse(versionApi)
+  await page.reload()
+  assert.deepEqual((await (await repeatedVersion).json()).graph, first.graph)
+  assert.equal(page.url(), launch)
+  await page.getByText('Saved version v1 · 4 sequential blocks', { exact: true }).waitFor()
+  for (const node of first.graph.nodes) {
+    await page.getByRole('listitem').filter({ hasText: node.title }).waitFor()
+  }
+})
+
 test('A02 · a four-block graph saves and reopens with canonical parameters and edges', { timeout: 45_000 }, async (t) => {
   const { page } = await mockSession(t)
   const title = uniqueTitle()
@@ -96,6 +198,22 @@ test('A02 · a four-block graph saves and reopens with canonical parameters and 
   assert.equal(await page.locator('.react-flow__edge').count(), 3)
   await page.getByText('Changes saved · v1').waitFor()
   assert.ok(await page.getByRole('button', { name: 'Prepare run' }).isEnabled())
+})
+
+test('A03 · draft validation rejects empty, oversized, cyclic and incompatible graphs', () => {
+  const operation = fixtures.operations.items.find(item => item.code === 'validate')
+  assert.ok(operation)
+  const node = id => ({ id, data: { title: id, operation, parameters: { required_columns: ['price'] } } })
+  const a = node('a')
+  const b = node('b')
+  assert.ok(validateDraft('QA', [], []).some(issue => issue.code === 'BLOCK_COUNT'))
+  assert.ok(validateDraft('QA', Array.from({ length: 31 }, (_, index) => node(String(index))), [])
+    .some(issue => issue.code === 'BLOCK_COUNT'))
+  assert.ok(validateDraft('QA', [a, b], [{ source: 'a', target: 'b' }, { source: 'b', target: 'a' }])
+    .some(issue => issue.code === 'INVALID_CONNECTION' && issue.message.includes('cycle')))
+  b.data.operation = { ...operation, input_kind: 'JSON' }
+  assert.ok(validateDraft('QA', [a, b], [{ source: 'a', target: 'b' }])
+    .some(issue => issue.code === 'INVALID_CONNECTION' && issue.message.includes('matching input and output types')))
 })
 
 test('A03 · local and server diagnostics keep the draft visible', { timeout: 30_000 }, async (t) => {
@@ -195,4 +313,9 @@ test('A03 · lost response after commit recovers through Save lookup without a d
   const { result } = await found.json()
   assert.equal(result.workflow.name, title)
   assert.equal(result.version.version, 1)
+  assert.equal(page.url(), origin + '/workflows/' + result.workflow.id + '/versions/' + result.version.id + '/launch')
+  const workflows = await page.request.get(apiPath('/workflows'))
+  assert.equal(workflows.status(), 200)
+  const { items } = await workflows.json()
+  assert.deepEqual(items.filter(item => item.name === title).map(item => item.id), [result.workflow.id])
 })
