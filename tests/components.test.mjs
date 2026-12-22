@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { chromium } from 'playwright'
+
+const origin = process.env.VCP_TEST_URL ?? 'http://127.0.0.1:5174'
+let browser
+
+before(async () => { browser = await chromium.launch({ executablePath: process.env.VCP_CHROMIUM_EXECUTABLE }) })
+after(async () => { await browser?.close() })
+
+async function mount(t, component) {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  page.setDefaultTimeout(8000)
+  const requests = []
+  await page.route('**/*', route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== new URL(origin).origin ||
+        url.pathname.startsWith('/api/') ||
+        ['fetch', 'xhr'].includes(request.resourceType())) {
+      requests.push(request.url())
+      return route.abort()
+    }
+    return route.continue()
+  })
+  const url = new URL('/tests/component-harness/index.html', origin)
+  url.searchParams.set('component', component)
+  const response = await page.goto(url.href)
+  assert.equal(response?.status(), 200)
+  return { page, requests }
+}
+
+test('RunStatus renders a readable status and hides the decorative icon from assistive technology', { timeout: 20_000 }, async (t) => {
+  const { page } = await mount(t, 'run-status')
+  await page.getByText('Succeeded', { exact: true }).waitFor()
+  assert.equal(await page.locator('#component-root [aria-hidden="true"]').textContent(), '✓')
+})
+
+test('FileDownload marks an expired file and disables Download', { timeout: 20_000 }, async (t) => {
+  const { page } = await mount(t, 'file-download')
+  await page.getByText('File expired.', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Download result.csv' }).isDisabled(), true)
+})
+
+test('AdvancedInputPreview checks JSON and HTTPS syntax without making requests', { timeout: 20_000 }, async (t) => {
+  const { page, requests } = await mount(t, 'advanced-input-preview')
+  await page.getByText('Additional input preview', { exact: true }).click()
+  const json = page.getByLabel('JSON file')
+  await json.setInputFiles({ name: 'input.json', mimeType: 'application/json', buffer: Buffer.from('{') })
+  await page.getByRole('alert').getByText('Invalid JSON syntax.', { exact: true }).waitFor()
+  await json.setInputFiles({ name: 'input.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await page.getByRole('status').getByText('Valid JSON syntax.', { exact: true }).waitFor()
+
+  const url = page.getByLabel('HTTPS URL')
+  const check = page.getByRole('button', { name: 'Check HTTPS URL' })
+  await url.fill('http://example.test')
+  await check.click()
+  await page.getByRole('alert').getByText('Enter a valid HTTPS URL.', { exact: true }).waitFor()
+  await url.fill('https://example.test')
+  await check.click()
+  await page.getByRole('status').getByText('Valid HTTPS URL syntax.', { exact: true }).waitFor()
+  assert.deepEqual(requests, [])
+})
