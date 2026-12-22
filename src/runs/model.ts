@@ -1,6 +1,9 @@
-const runStates = ['ACCEPTED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED'];
-const nodeStates = ['PENDING', 'RUNNING', 'SUCCEEDED', 'FAILED', 'SKIPPED', 'CANCELLED'];
-const attemptStates = ['QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED'];
+import { attemptStatuses, nodeStatuses, runPriorities, runStatuses, runtimeEnvironments } from '../contracts/runs';
+import { mockCancelledStatus } from '../contracts/proposed';
+
+const runStates = [...runStatuses, mockCancelledStatus];
+const nodeStates = [...nodeStatuses, mockCancelledStatus];
+const attemptStates = [...attemptStatuses, mockCancelledStatus];
 
 function invalid(): never {
   throw new Error('The server returned an invalid run record.');
@@ -47,10 +50,11 @@ function decimal(value: unknown) {
   return digits;
 }
 
-function member(value: unknown, choices: string[]) {
+function member<T extends string>(value: unknown, choices: readonly T[]): T {
   const text = str(value);
-  if (!choices.includes(text)) invalid();
-  return text;
+  const match = choices.find(choice => choice === text);
+  if (match === undefined) invalid();
+  return match;
 }
 
 function optional<T>(value: unknown, read: (input: unknown) => T) {
@@ -154,7 +158,7 @@ export function decodeRunSnapshot(value: unknown) {
     observedAt: timestamp(item.observed_at),
     run: {
       id: str(run.id), status: member(run.status, runStates),
-      priority: member(run.priority, ['BALANCED', 'FASTEST', 'CHEAPEST']),
+      priority: member(run.priority, runPriorities),
       acceptedAt: timestamp(run.accepted_at),
       startedAt: optional(run.started_at, timestamp),
       finishedAt: optional(run.finished_at, timestamp),
@@ -167,6 +171,7 @@ export function decodeRunSnapshot(value: unknown) {
     results: list(item.results, artifact),
     intermediateFiles: list(item.intermediate_files, artifact),
     measurements: optional(item.measurements, measurements),
+    canCancel: record(item.capabilities).can_cancel === true,
     canRunAgain: bool(record(item.capabilities).can_run_again),
   };
 }
@@ -178,7 +183,7 @@ function candidate(value: unknown) {
     id: str(item.id),
     runtime: {
       id: str(runtime.id),
-      name: member(runtime.environment, ['WORKER', 'LAMBDA', 'FARGATE']),
+      name: member(runtime.environment, runtimeEnvironments),
       version: integer(runtime.version), region: str(runtime.region),
       cpuUnits: optional(runtime.cpu_units, integer), memoryMiB: integer(runtime.memory_mib),
     },
@@ -211,6 +216,7 @@ function decision(value: unknown) {
 
 function attempt(value: unknown) {
   const item = record(value);
+  const measured = optional(item.measurements, record);
   return {
     id: str(item.id), number: integer(item.attempt_number),
     decisionId: optional(item.selection_decision_id, str),
@@ -220,6 +226,15 @@ function attempt(value: unknown) {
     errorCode: optional(item.error_code, str),
     safeMessage: optional(item.safe_error_message, str),
     input: upload(item.input), output: optional(item.output, upload),
+    measurements: measured && {
+      processingMs: optional(measured.processing_ms, integer),
+      cpuSeconds: optional(measured.actual_cpu_seconds, coordinate),
+      peakBytes: optional(measured.peak_memory_bytes, integer),
+      billedMs: optional(measured.billed_ms, integer),
+      modeledCost: optional(measured.modeled_cost, decimal),
+      costModel: optional(measured.cost_model, costModel),
+      unavailableReason: optional(measured.unavailable_reason, str),
+    },
   };
 }
 
@@ -238,7 +253,7 @@ export function decodeNodeDetails(value: unknown) {
 }
 
 export function isTerminal(status: string) {
-  return status === 'SUCCEEDED' || status === 'FAILED' || status === 'CANCELLED';
+  return status === 'SUCCEEDED' || status === 'FAILED' || status === mockCancelledStatus;
 }
 
 export type RunSnapshot = ReturnType<typeof decodeRunSnapshot>;

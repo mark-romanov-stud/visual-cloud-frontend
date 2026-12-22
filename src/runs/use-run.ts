@@ -11,7 +11,7 @@ type RunRead = {
 
 const waiting: RunRead = { snapshot: null, stale: false, error: null, correlationId: null };
 
-export function useRun(runId: string, measureReplay: boolean) {
+export function useRun(runId: string, replayFromStart: boolean) {
   const [state, setState] = useState<RunRead>(waiting);
   const [reload, setReload] = useState(0);
 
@@ -21,11 +21,43 @@ export function useRun(runId: string, measureReplay: boolean) {
     const { signal } = controller;
     let stream: EventSource | null = null;
     let current: RunSnapshot | null = null;
+    let replayFallback: RunSnapshot | null = null;
     let retryTimer: number | undefined;
     let probing = false;
     let denied = false;
+    let paintFrame = 0;
+    const pending: RunSnapshot[] = [];
 
-    setState(waiting);
+    function clearPending() {
+      window.cancelAnimationFrame(paintFrame);
+      paintFrame = 0;
+      pending.length = 0;
+    }
+
+    function publish(snapshot: RunSnapshot) {
+      setState(previous => ({ snapshot, stale: previous.stale, error: null, correlationId: null }));
+    }
+
+    function publishNext() {
+      const next = pending.shift();
+      if (!next) return;
+      publish(next);
+      // Give React and the graph a paint opportunity before applying the next snapshot in an SSE burst.
+      paintFrame = window.requestAnimationFrame(() => {
+        paintFrame = window.requestAnimationFrame(() => {
+          paintFrame = window.requestAnimationFrame(() => {
+            paintFrame = 0;
+            publishNext();
+          });
+        });
+      });
+    }
+
+    function catchUpWhileHidden() {
+      if (document.visibilityState !== 'hidden' || !pending.length || !current) return;
+      clearPending();
+      publish(current);
+    }
 
     function closeStream() {
       stream?.close();
@@ -34,11 +66,18 @@ export function useRun(runId: string, measureReplay: boolean) {
       retryTimer = undefined;
     }
 
-    function accept(snapshot: RunSnapshot, resync = false) {
+    function accept(snapshot: RunSnapshot, { resync = false, replay = false } = {}) {
       if (signal.aborted || denied || snapshot.run.id !== runId) return;
       if (!resync && current && snapshot.revision <= current.revision) return;
       current = snapshot;
-      setState({ snapshot, stale: false, error: null, correlationId: null });
+      setState(previous => previous.stale ? { ...previous, stale: false } : previous);
+      if (replay && !resync && document.visibilityState === 'visible') {
+        pending.push(snapshot);
+        if (!paintFrame) publishNext();
+      } else {
+        clearPending();
+        publish(snapshot);
+      }
       if (isTerminal(snapshot.run.status)) closeStream();
     }
 
@@ -49,6 +88,7 @@ export function useRun(runId: string, measureReplay: boolean) {
       if (accessDenied) {
         current = null;
         denied = true;
+        clearPending();
         closeStream();
       }
       const message = accessDenied ? 'This run is unavailable.' : 'Could not load the run.';
@@ -82,7 +122,7 @@ export function useRun(runId: string, measureReplay: boolean) {
         const snapshot = await read();
         // Let SSE replay missing revisions on reconnect. The GET verifies access.
         // A run already terminal when the server closed its stream can be recovered directly.
-        if (!measureReplay && stream?.readyState === EventSource.CLOSED && isTerminal(snapshot.run.status)) {
+        if (stream?.readyState === EventSource.CLOSED && isTerminal(snapshot.run.status)) {
           accept(snapshot);
         }
       } catch (error) {
@@ -98,6 +138,11 @@ export function useRun(runId: string, measureReplay: boolean) {
       try {
         source = api.eventSource(`${route}/events?after_revision=${afterRevision}`);
       } catch {
+        if (replayFallback) {
+          accept(replayFallback);
+          replayFallback = null;
+        }
+        if (current && isTerminal(current.run.status)) return;
         setState(previous => ({ ...previous, stale: true }));
         scheduleReconnect();
         return;
@@ -112,7 +157,8 @@ export function useRun(runId: string, measureReplay: boolean) {
           if (snapshot.run.id !== runId || event.lastEventId !== String(snapshot.revision)) {
             throw new Error('Unexpected event identity.');
           }
-          accept(snapshot, resync);
+          replayFallback = null;
+          accept(snapshot, { resync, replay: true });
         } catch {
           closeStream();
           setState(previous => ({ ...previous, stale: true }));
@@ -129,29 +175,42 @@ export function useRun(runId: string, measureReplay: boolean) {
       };
       source.onerror = () => {
         if (stream !== source || signal.aborted) return;
+        if (replayFallback) {
+          // On native reconnect the server still uses the original cursor until the first event.
+          // Replace it with a cursor matching the GET snapshot we can already show.
+          accept(replayFallback);
+          replayFallback = null;
+          if (stream !== source) return;
+          closeStream();
+          scheduleReconnect();
+        }
         setState(previous => ({ ...previous, stale: true }));
         void probeAccess();
         if (source.readyState === EventSource.CLOSED) scheduleReconnect();
       };
     }
 
-    if (measureReplay) {
-      // Acceptance only: subscribe immediately on reaching this route after Run acceptance.
-      openStream(0);
-      void probeAccess();
-    } else {
-      void read().then(snapshot => {
-        if (signal.aborted) return;
+    document.addEventListener('visibilitychange', catchUpWhileHidden);
+    void read().then(snapshot => {
+      if (signal.aborted) return;
+      if (replayFromStart && reload === 0 && document.visibilityState === 'visible') {
+        // A newly accepted run may have advanced before its first read.
+        if (snapshot.revision === 0) accept(snapshot);
+        else replayFallback = snapshot;
+        openStream(0);
+      } else {
         accept(snapshot);
         if (!isTerminal(snapshot.run.status)) openStream(snapshot.revision);
-      }).catch(handleReadFailure);
-    }
+      }
+    }).catch(handleReadFailure);
 
     return () => {
       controller.abort();
       closeStream();
+      clearPending();
+      document.removeEventListener('visibilitychange', catchUpWhileHidden);
     };
-  }, [runId, measureReplay, reload]);
+  }, [runId, replayFromStart, reload]);
 
   return { ...state, refresh: () => setReload(previous => previous + 1) };
 }

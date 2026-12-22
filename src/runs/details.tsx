@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { api } from '../api';
 import { FileDownload } from './artifacts';
-import { decodeNodeDetails, type NodeDetails, type RunSnapshot } from './model';
+import { decodeNodeDetails, isTerminal, type NodeDetails, type RunSnapshot } from './model';
 import { costLabel, dateLabel, durationLabel, readableEnvironment, readablePriority, RunStatus, sizeLabel } from './presentation';
 
 type Decision = NodeDetails['decisions'][number];
@@ -81,6 +81,7 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
 }
 
 function ExecutionAttempt({ attempt }: { attempt: Attempt }) {
+  const metrics = attempt.measurements;
   return <section className="run-attempt" aria-label={`Execution attempt ${attempt.number}`}>
     <div className="run-section-title"><h3>Attempt {attempt.number}</h3><RunStatus value={attempt.status} /></div>
     {attempt.safeMessage && <p className="run-warning">{attempt.safeMessage}</p>}
@@ -91,12 +92,20 @@ function ExecutionAttempt({ attempt }: { attempt: Attempt }) {
       <div><dt>Started / finished</dt><dd>{dateLabel(attempt.startedAt)} / {dateLabel(attempt.finishedAt)}</dd></div>
       {attempt.errorCode && <div><dt>Failure category</dt><dd>{attempt.errorCode}</dd></div>}
     </dl>
+    {(metrics || isTerminal(attempt.status)) && <dl className="run-data" aria-label="Attempt measurements">
+      <div><dt>Processing duration</dt><dd>{durationLabel(metrics?.processingMs ?? null)}</dd></div>
+      <div><dt>Actual CPU time</dt><dd>{metrics?.cpuSeconds == null ? 'No data' : `${metrics.cpuSeconds} s`}</dd></div>
+      <div><dt>Peak memory</dt><dd>{metrics?.peakBytes == null ? 'No data' : sizeLabel(metrics.peakBytes)}</dd></div>
+      <div><dt>Billed duration</dt><dd>{durationLabel(metrics?.billedMs ?? null)}</dd></div>
+      <div><dt>Modeled attempt cost</dt><dd>{costLabel(metrics?.modeledCost ?? null, metrics?.costModel?.currency)}</dd></div>
+    </dl>}
+    {metrics?.unavailableReason && <p className="muted">{metrics.unavailableReason}</p>}
     {attempt.output && <FileDownload key={attempt.output.id} file={attempt.output} />}
   </section>;
 }
 
-export function RunNodeDetails({ snapshot, nodeId, close }: {
-  snapshot: RunSnapshot; nodeId: string; close: () => void;
+export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
+  snapshot: RunSnapshot; nodeId: string; close: () => void; refresh?: () => void;
 }) {
   const runId = snapshot.run.id;
   const node = snapshot.workflow.nodes.find(item => item.id === nodeId);
@@ -124,7 +133,7 @@ export function RunNodeDetails({ snapshot, nodeId, close }: {
       }
     });
     return () => controller.abort();
-  }, [runId, nodeId, state?.executionId, snapshot.revision, revision]);
+  }, [runId, nodeId, state?.executionId, snapshot, revision]);
 
   return <div className="page run-page" onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -138,7 +147,10 @@ export function RunNodeDetails({ snapshot, nodeId, close }: {
         <h1>Inspect block</h1>
         <p className="muted">Run {runId.slice(0, 8)} · Saved version v{snapshot.workflow.version.version} · {node?.title}</p>
       </div>
-      <Button ref={back} size="small" variant="outlined" onClick={close}>Back to run</Button>
+      <div className="run-facts">
+        {refresh && <Button size="small" variant="outlined" onClick={refresh}>Refresh measurements</Button>}
+        <Button ref={back} size="small" variant="outlined" onClick={close}>Back to run</Button>
+      </div>
     </header>
     <div className="run-details-grid">
       <section className="panel run-panel" aria-label="Block summary">

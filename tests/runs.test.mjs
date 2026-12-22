@@ -7,11 +7,12 @@ import { decodeNodeDetails, decodeRunSnapshot, isTerminal } from '../src/runs/mo
 import { createRun, fileRecord } from '../mock/runs.mjs'
 
 const origin = process.env.VCP_TEST_URL ?? 'http://127.0.0.1:5173'
-const fixture = name => new URL('../../Visual_Cloud_Frontend_Handoff_2026-12-07/fixtures/' + name, import.meta.url)
+const fixture = name => new URL('../fixtures/' + name, import.meta.url)
 const endpoint = path => origin + '/api/v1' + path
 const { scenarios, save_response, operations } = JSON.parse(await readFile(fixture('ui-scenarios.json'), 'utf8'))
 const examples = [
   ['input-valid.csv', 'expected-output.csv'],
+  ['input-repeat.csv', 'expected-repeat.csv'],
   ['input-empty-result.csv', 'expected-empty-output.csv'],
   ['input-invalid.csv', null],
 ]
@@ -132,7 +133,7 @@ describe('Run browser · mock API', () => {
     return page.getByRole('status', { name: 'Run status' }).getByText(status, { exact: true })
   }
 
-  test('A06/A07/A10 · terminal display, exact downloads and node details', { timeout: 40_000 }, async (t) => {
+  test('A06/A07/A10/A13 · terminal display, exact downloads and node details', { timeout: 40_000 }, async (t) => {
     const page = await browser.newPage({ acceptDownloads: true })
     t.after(() => page.close())
     page.setDefaultTimeout(10_000)
@@ -165,12 +166,15 @@ describe('Run browser · mock API', () => {
         }
         await results.getByText('This run did not publish a result file.').waitFor()
         assert.equal(await downloadButton.count(), 0)
-        await page.getByRole('button', { name: 'Validate · Failed' }).click()
+        const failedNode = page.getByRole('button', { name: 'Validate · Failed' })
+        assert.notEqual(await failedNode.evaluate(button => getComputedStyle(button).pointerEvents), 'none')
+        await failedNode.click()
         await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
         await page.getByRole('heading', { name: 'Execution decision' }).waitFor()
         await page.getByRole('heading', { name: 'Attempt 1', exact: true }).waitFor()
         await page.keyboard.press('Escape')
         await runStatus(page, 'Failed').waitFor()
+        await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Validate · Failed')
       }
     }
   })
@@ -208,6 +212,70 @@ describe('Run browser · mock API', () => {
     await page.reload()
     await runStatus(page, 'Succeeded').waitFor()
     assert.equal(streams, opened)
+  })
+
+  test('A14 · terminal Refresh keeps the selected block and displays late measurements and zero', async (t) => {
+    const page = await browser.newPage()
+    t.after(() => page.close())
+    page.setDefaultTimeout(5000)
+    await login(page.request)
+    const scenario = id => scenarios.find(item => item.id === id).response
+    const pending = scenario('run-metrics-pending')
+    const late = scenario('run-metrics-late')
+    const { node_id, execution_id, status } = pending.nodes[0]
+    const runId = pending.run.id
+    const path = endpoint('/runs/' + runId)
+    const baseAttempt = scenario('node-selection-fallback').attempts[0]
+    let snapshotReads = 0
+    let nodeReads = 0
+    let streams = 0
+    await page.route(path, route => {
+      snapshotReads++
+      const again = { ...pending, measurements: { ...pending.measurements, unavailable_reason: 'Cost is still pending' } }
+      return route.fulfill({ json: snapshotReads === 1 ? pending : snapshotReads === 2 ? again : late })
+    })
+    await page.route(path + '/events?*', route => {
+      streams++
+      return route.abort()
+    })
+    await page.route(path + '/nodes/' + node_id, route => route.fulfill({ json: {
+      run_id: runId, node_id, execution_id, status, status_reason: null, decisions: [],
+      operation: { code: 'validate', version: 1, parameters: { required_columns: ['price'] } },
+      attempts: [{ ...baseAttempt, status: 'SUCCEEDED', measurements: {
+        processing_ms: ++nodeReads > 1 ? 0 : null, actual_cpu_seconds: null,
+        peak_memory_bytes: nodeReads > 1 ? 0 : null, billed_ms: null,
+        modeled_cost: nodeReads > 1 ? '0.0000' : null,
+        cost_model: nodeReads > 1 ? late.measurements.cost_model : null,
+        unavailable_reason: 'Provider CPU telemetry is unavailable.',
+        recorded_at: late.measurements.recorded_at,
+      } }],
+    } }))
+    const metric = (label) => page.getByText(label, { exact: true }).locator('..').locator('dd')
+    await page.goto(origin + '/runs/' + runId)
+    await runStatus(page, 'Succeeded').waitFor()
+    await page.getByText('Cost measurement has not arrived yet').waitFor()
+    assert.equal(await metric('Modeled cost').textContent(), 'No data')
+    await page.getByRole('button', { name: 'Refresh measurements' }).click()
+    await page.getByText('Cost is still pending', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Validate · Succeeded' }).click()
+    await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+    await page.getByText('Provider CPU telemetry is unavailable.').waitFor()
+    assert.equal(await metric('Processing duration').textContent(), 'No data')
+    assert.equal(await metric('Peak memory').textContent(), 'No data')
+    await page.getByRole('button', { name: 'Refresh measurements' }).click()
+    await metric('Processing duration').getByText('0 s', { exact: true }).waitFor()
+    assert.equal(await metric('Peak memory').textContent(), '0 B')
+    assert.equal(await metric('Actual CPU time').textContent(), 'No data')
+    assert.equal(await metric('Modeled attempt cost').textContent(), '0.00 USD')
+    await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+    assert.equal(new URL(page.url()).pathname, '/runs/' + runId)
+    await page.keyboard.press('Escape')
+    await runStatus(page, 'Succeeded').waitFor()
+    assert.equal(await metric('Modeled cost').textContent(), '0.0014 USD')
+    assert.equal(await metric('Included worker idle cost').textContent(), '0.0002 USD')
+    assert.equal(snapshotReads, 3)
+    assert.equal(nodeReads, 2)
+    assert.equal(streams, 0)
   })
 
   test('A09 · owner-only snapshot, stream, node details and files', { timeout: 25_000 }, async (t) => {

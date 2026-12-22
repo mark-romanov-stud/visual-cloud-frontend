@@ -70,7 +70,11 @@
   font-size: 12px;
 }
 
-.run-graph .run-tile {
+.run-mobile-nodes {
+  display: none;
+}
+
+.run-tile {
   display: grid;
   justify-items: start;
   text-align: left;
@@ -83,6 +87,7 @@
   border: 1px solid #3b3b3d;
   border-left: 2px solid #626267;
   border-radius: 6px;
+  pointer-events: auto;
   cursor: pointer;
   font-size: 13px;
 }
@@ -92,8 +97,8 @@
   overflow-wrap: anywhere;
 }
 
-.run-graph .run-tile:focus-visible,
-.run-graph .run-tile:hover {
+.run-tile:focus-visible,
+.run-tile:hover {
   outline: 2px solid #e0e0e4;
   outline-offset: 2px;
 }
@@ -115,9 +120,9 @@
 .run-status--succeeded { color: #a7e2ba; background: #24372d; }
 .run-status--failed { color: #ffb1ad; background: #442d30; }
 .run-status--cancelling { color: #ffdc97; background: #392f20; }
-.run-graph .run-tile--running { border-left-color: #82b4f1; }
-.run-graph .run-tile--succeeded { border-left-color: #8bc7a1; }
-.run-graph .run-tile--failed { border-left-color: #f09691; }
+.run-tile--running { border-left-color: #82b4f1; }
+.run-tile--succeeded { border-left-color: #8bc7a1; }
+.run-tile--failed { border-left-color: #f09691; }
 
 .run-graph .react-flow__controls-button {
   width: 28px;
@@ -263,5 +268,36 @@
 
 @media (max-width: 760px) {
   .run-details-grid { grid-template-columns: minmax(0, 1fr); }
-  .run-heading .MuiButton-root, .run-file-row .MuiButton-root { min-height: 44px; }
+}
+
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 760px) {
+  .run-page .MuiButton-root,
+  .run-cancel-actions .MuiButton-root,
+  .run-graph .react-flow__controls-button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .run-graph .react-flow__controls-button:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+@media (max-width: 560px) {
+  .run-graph { display: none; }
+
+  .run-mobile-nodes {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+  }
+
+  .run-mobile-nodes .run-tile {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    width: 100%;
+    min-height: var(--touch-target);
+  }
 }
