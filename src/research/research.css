@@ -1,0 +1,36 @@
+.research-page label { display: inline-flex; gap: 8px; align-items: center; }
+.research-context, .research-table { padding: 10px 12px; }
+.research-context { display: grid; gap: 6px; }
+.research-table { overflow-x: auto; }
+.research-table .run-table { min-width: 700px; }
+.research-trials { min-width: 0; padding: 10px 12px; }
+.research-trial-table { padding-inline: 0; }
+.research-trial-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+}
+.research-trial-fields dt { font-weight: 600; }
+.research-trial-fields dd { margin: 0; overflow-wrap: anywhere; }
+
+.research-scroll-hint { display: none; margin: 0 0 8px; color: var(--muted, #aaa); font-size: .875rem; }
+.research-mode-cards { display: none; }
+.research-mode-card { padding: 14px; border-bottom: 1px solid var(--border, #333); }
+.research-mode-card:last-child { border-bottom: 0; }
+.research-mode-card h2 { margin: 0 0 10px; font-size: 1rem; }
+.research-mode-card dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.research-mode-card dt { color: var(--muted, #aaa); font-size: .8rem; }
+.research-mode-card dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.research-mode-card small { color: var(--muted, #aaa); white-space: nowrap; }
+
+@media (max-width: 700px) {
+  .research-page .page-header { align-items: flex-start; }
+  .research-page .page-header label { display: grid; gap: 4px; }
+  .research-scroll-hint { display: none; }
+  .research-mode-cards { display: block; }
+  .research-page .research-table > .run-table { display: none; }
+}
+
+@media (pointer: coarse), (any-pointer: coarse) {
+  .research-page select, .research-page button { min-height: var(--touch-target, 44px); }
+}
