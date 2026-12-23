@@ -12,7 +12,7 @@ The workspace is designed for repeatable file-processing tasks. A workflow descr
 
 ## Execute and monitor
 
-1. Choose a CSV file or a bundled sample in the separate interactive demo.
+1. Choose a CSV file or a bundled sample in the interactive demo.
 2. Review file validation and the available forecast estimates.
 3. Select a priority (balanced, fastest or cheapest) and launch the workflow when eligible.
 4. Observe the overall status and individual operation states. Open a block to inspect its details.

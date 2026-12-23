@@ -2,7 +2,7 @@
 
 Visual Cloud Platform is a browser-based workspace for creating and running reusable file-processing workflows. Instead of writing a separate script for every input, users assemble a graph of operations, save a version of that graph, select a file and an execution priority, and monitor the resulting run.
 
-This repository contains the React frontend, a development mock, API contracts and automated tests. The connected application supports sequential CSV workflows; the demonstration also illustrates workflow management, registration, history and research views.
+This branch extends the main React frontend with a self-contained Interactive Demo, API contracts and automated tests. The connected application supports sequential CSV workflows; the demonstration also illustrates workflow management, registration, history and research views.
 
 ## Features
 
@@ -21,32 +21,33 @@ Desktop and tablet support workflow authoring. The phone layout focuses on openi
 
 Requirements: Node.js 24+ and npm.
 
-For a connected environment, copy the example environment file and configure the public API origins according to [local API setup](docs/LOCAL-STACK.md):
-
 ```sh
 npm ci
-cp .env.example .env.local
-npm run dev -- --port 5173 --strictPort
+npm run dev:static-demo
 ```
 
-For frontend development independently of backend services, start the local HTTP mock:
+Open the URL printed by Vite and select **Enter demo**. No account, backend or external credentials are required. The demonstration uses synthetic visitor data and processes CSV within the browser. Do not upload confidential files.
+
+To run the production demonstration locally:
 
 ```sh
-npm run dev:mock -- --port 5174 --strictPort
+npm run build:static-demo
+npm run preview:static-demo
 ```
 
-Open the URL printed by Vite. The local mock accepts the synthetic test account described in [local API setup](docs/LOCAL-STACK.md); no actual credentials or cloud services are required.
-
-The separately published **demo** branch provides the self-contained Interactive Demo, including the static browser sandbox and Netlify deployment configuration. It builds on the same frontend and contracts.
+The build produces `dist-static-demo/`, suitable for static hosting. The [deployment guide](docs/DEMO.md) covers Netlify and the optional Node.js demo.
 
 ## Development and API integration
 
 | Command | Purpose |
 | --- | --- |
+| `npm run dev:static-demo` | Browser-only demo during development |
 | `npm run dev:mock -- --port 5174 --strictPort` | Development server with local HTTP mock |
 | `npm run dev -- --port 5173 --strictPort` | Frontend connected to the HTTP API |
 | `npm run check` | TypeScript verification |
 | `npm run build` | Production HTTP application |
+| `npm run build:static-demo` | Static browser demonstration |
+| `npm run build:demo` | Production bundle for the optional Node.js demo |
 
 For a connected environment, copy [`.env.example`](.env.example) to `.env.local` and follow the [local API setup](docs/LOCAL-STACK.md). Never store credentials in Vite environment variables; client-side variables are embedded in the bundle.
 
@@ -54,11 +55,12 @@ For a connected environment, copy [`.env.example`](.env.example) to `.env.local`
 
 ```sh
 npm run check
-npm run build
+npm run build:static-demo
 npx playwright install chromium
+npm run test:static-demo
 ```
 
-For component and full frontend regression commands, see [testing and acceptance](docs/ACCEPTANCE.md). The repository includes isolated component tests, domain and contract checks, and browser workflows. Production demo smoke tests are available on the separate demo branch.
+The static test runs without backend services. For component and full frontend regression tests, see [testing and acceptance](docs/ACCEPTANCE.md). The repository includes isolated component tests, domain and contract checks, browser workflows, and production demo smoke tests.
 
 ## Documentation
 
@@ -67,6 +69,7 @@ For component and full frontend regression commands, see [testing and acceptance
 - [API integration and data contracts](docs/API.md)
 - [Design system and adaptive layouts](docs/DESIGN.md)
 - [Testing and acceptance criteria](docs/ACCEPTANCE.md)
+- [Demo deployment](docs/DEMO.md)
 - [Local API environment](docs/LOCAL-STACK.md)
 - [Test data and research provenance](fixtures/README.md)
 

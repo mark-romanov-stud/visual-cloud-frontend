@@ -1,6 +1,6 @@
 # Verification and acceptance
 
-This specification defines the observable behavior of the frontend, the automated checks used to verify it, and the remaining limitations. Verification covers the connected CSV workflow and the separate demo branch. The latter simulates service responses and execution state; it is not evidence of live cloud execution.
+This specification defines the observable behavior of the frontend, the automated checks used to verify it, and the remaining limitations. Verification covers the connected CSV workflow and the self-contained demonstration. The latter simulates service responses and execution state; it is not evidence of live cloud execution.
 
 ## Functional acceptance
 
@@ -46,9 +46,9 @@ Local verification on 22–23 December 2026 used Chromium and Node.js 26.
 | Isolated component mounts | 3 / 3 passed |
 | Domain and contract checks | 3 / 3 passed |
 | Browser regression | 32 / 32 passed |
-| Production Node demo smoke (demo branch) | 1 / 1 passed |
-| Production static demo smoke (demo branch) | 1 / 1 passed |
-| TypeScript and production HTTP build | Passed |
+| Production Node demo smoke | 1 / 1 passed |
+| Production static demo smoke | 1 / 1 passed |
+| TypeScript and three production builds | Passed |
 | Additional visual demo walkthroughs | 2 / 2 passed; 25 screenshots |
 
 The 38 regression checks include mock scenarios and HTTP capability checks; not every scenario was executed against a live backend. The static production smoke uses a file-only server and observed no outgoing API requests, external HTTP requests or page errors. Two inputs processed by the same version produced exact fixture bytes. The local API verification separately confirmed successful CSV results with valid, repeat and empty-result fixtures.
@@ -61,10 +61,16 @@ Install dependencies and Chromium once:
 npm ci
 npx playwright install chromium
 npm run check
-npm run build
+npm run build:static-demo
+npm run test:static-demo
 ```
 
-Production demo tests are available on the separate demo branch.
+For the Node production demo:
+
+```sh
+npm run build:demo
+npm run test:demo
+```
 
 Start the development mock in a separate terminal:
 

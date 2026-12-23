@@ -1,6 +1,6 @@
 # Frontend architecture
 
-The frontend is a single-page application with feature-owned UI modules, a shared transport interface and validated data contracts. The same views use the real HTTP API or a local development mock without duplicating application screens. The separate demo branch extends the transport boundary for browser-only hosting.
+The frontend is a single-page application with feature-owned UI modules, a shared transport interface and validated data contracts. The same views run against the real HTTP API or a self-contained demonstration without duplicating application screens.
 
 ## Architecture overview
 
@@ -20,8 +20,12 @@ flowchart TD
   API --> C[Public contracts and runtime decoders]
   API --> T[Transport interface]
   T --> HTTP[HTTP, XHR, SSE]
+  T --> Local[Browser demo transport]
   HTTP --> Service[Backend gateway / services]
-  HTTP --> Mock[Local development mock]
+  HTTP --> Mock[Local HTTP or Node demo]
+  Mock --> Engine[Portable mock engine]
+  Local --> Engine
+  Local --> DB[IndexedDB browser storage]
 ```
 
 ## Source structure
@@ -35,7 +39,7 @@ flowchart TD
 | `src/history/`, `src/research/`, `src/registration/` | History, comparisons and registration views; capability-gated where service support is absent. |
 | `src/api.ts`, `src/api/` | API facade, response decoding, errors and transport contracts. |
 | `src/contracts/` | Public wire types; proposed demo extensions remain separate. |
-| `mock/` | Development-only HTTP middleware and deterministic test fixtures. |
+| `src/demo/`, `mock/`, `demo/` | Browser transport, portable mock engine, optional same-origin Node demo. |
 | `tests/` | Isolated component, domain, contract and browser regression tests. |
 
 ## State and data boundaries
@@ -44,7 +48,7 @@ Workflow IDs, version IDs and run IDs are distinct. A saved version is immutable
 
 Save, upload and launch use request keys to recover ambiguous responses before submitting duplicate requests. Run status is reconciled from snapshots and an event stream. Authentication errors invalidate the session centrally, while individual screens handle field, operation and transport errors with appropriate loading and recovery states.
 
-The HTTP transport communicates with public service routes. In development mock mode, the same contracts are served by local middleware. Mode selection happens at startup; a failed network request never silently switches the connected application into mock mode. The separate demo branch adds a portable browser adapter. See [API boundaries](API.md).
+The normal HTTP transport communicates with public service routes. In static demo mode, the API facade instead delegates to a browser adapter backed by the portable mock engine and disposable IndexedDB state. The adapter is selected at build time; a failed network request never silently switches the connected application into mock mode. The Node demo uses the same engine behind a local HTTP and SSE interface. See [API boundaries](API.md) and [demo deployment](DEMO.md).
 
 ## Loading strategy
 
