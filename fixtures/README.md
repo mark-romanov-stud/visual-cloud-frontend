@@ -1,6 +1,8 @@
-# Local mock fixtures
+# Test data and research provenance
 
-These nine files were copied from `../Visual_Cloud_Frontend_Handoff_2026-12-16/fixtures/` on 2026-12-22 so the frontend mock and its tests can run without the sibling handoff checkout. CSV files are synthetic test input/output. `ui-scenarios.json` contains synthetic UI scenarios. `be11-csv-observed.json` contains the static aggregate BE-11 CSV observation only; it is not live research data. No BE-13 material or credentials are included.
+The repository includes four synthetic CSV inputs, three expected CSV outputs, synthetic UI scenarios and a static export of observed CSV research aggregates. The test inputs exercise successful processing, repeat execution with a different input, empty results and invalid input. Expected output bytes are used as independent test references.
+
+The research export is the BE-11 aggregate evaluation and calibration dataset; it is not live research data and does not contain individual experimental trial records. UI scenario detail records are synthetic. No real credentials or personal data are required.
 
 SHA-256 (copied bytes; verified against the source files):
 

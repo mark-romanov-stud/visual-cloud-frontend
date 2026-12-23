@@ -1,42 +1,65 @@
 # Frontend architecture
 
-This repository runs independently in deterministic mock mode. Mock scenarios are synthetic and stored in repository-local fixtures. BE-11 observed aggregates are a separately labeled static export. Live HTTP mode is optional and requires separately configured sibling services; credentials must never be placed in `VITE_*` settings.
+The frontend is a single-page application with feature-owned UI modules, a shared transport interface and validated data contracts. The same views use the real HTTP API or a local development mock without duplicating application screens. The separate demo branch extends the transport boundary for browser-only hosting.
 
-## User flow and boundaries
+## Architecture overview
 
 ```mermaid
 flowchart TD
-  Browser[Browser] --> Main[src/main.tsx: session, routes, navigation]
-  Main --> API[src/api.ts: origin selection, fetch, errors]
-  API --> Contracts[src/contracts: public wire types]
-  Main --> Workflows[workflows: list, graph editor, saved versions]
-  Workflows --> WorkflowAPI[src/workflows/api.ts]
-  Main --> Launch[launch: CSV upload, preflight, forecast, submit]
-  Launch --> LaunchAPI[src/launch/api.ts]
-  Main --> Runs[runs: snapshot, SSE, details, artifacts]
-  Runs --> RunBoundary[src/api.ts and src/contracts/runs.ts]
-  Main -. mock/dev only .-> History[history]
-  Main -. mock/dev only .-> Research[research]
-  Main --> Registration[registration: mock layout only]
-  WorkflowAPI --> API
-  LaunchAPI --> API
-  RunBoundary --> API
-  API --> Mock[Local Vite mock and fixtures]
-  API --> HTTP[Optional public service origins]
+  Browser[Browser] --> Shell[Application shell and session]
+  Shell --> Auth[Authentication]
+  Shell --> W[Workspace and graph editor]
+  Shell --> L[Input, forecast and launch]
+  Shell --> R[Run status and results]
+  Shell --> H[History and research]
+  Auth --> API[API facade]
+  W --> API
+  L --> API
+  R --> API
+  H --> API
+  API --> C[Public contracts and runtime decoders]
+  API --> T[Transport interface]
+  T --> HTTP[HTTP, XHR, SSE]
+  HTTP --> Service[Backend gateway / services]
+  HTTP --> Mock[Local development mock]
 ```
 
-`main.tsx` owns session lifecycle, guarded navigation, and the application shell. Feature modules own screen state and call their API boundary. `src/contracts/` defines public wire types. Runtime decoders stay at feature boundaries, with separate UI models where names or semantics differ. Mock-only proposal types are separate from confirmed HTTP contracts. History, Research, and Registration load only in development mock mode.
+## Source structure
 
-The saved workflow path goes from the list to an exact workflow version, then through CSV selection, preflight, forecast, submission, snapshot and SSE updates, node details, and download for that run. Workflow and version IDs differ. Research shows synthetic examples and a separate static BE-11 export of observed CSV aggregates with modeled tariffs. IMAGE and BE-13 are deferred.
+| Module | Responsibility |
+| --- | --- |
+| `src/main.tsx` | Session lifecycle, navigation, guarded routes and application shell. |
+| `src/workflows/` | Workflow list, graph editing, validation, version selection and workflow API. |
+| `src/launch/` | Input selection and validation, forecast, execution intent. |
+| `src/runs/` | Snapshot reconciliation, live status, metrics, details and artifacts. |
+| `src/history/`, `src/research/`, `src/registration/` | History, comparisons and registration views; capability-gated where service support is absent. |
+| `src/api.ts`, `src/api/` | API facade, response decoding, errors and transport contracts. |
+| `src/contracts/` | Public wire types; proposed demo extensions remain separate. |
+| `mock/` | Development-only HTTP middleware and deterministic test fixtures. |
+| `tests/` | Isolated component, domain, contract and browser regression tests. |
 
-## UI stack
+## State and data boundaries
 
-- React 19 provides the component and state model; Vite 8 serves development and builds the browser bundle.
-- MUI provides form and interaction primitives; project CSS defines visual styling and responsive treatment.
-- React Flow (`@xyflow/react`) renders and edits workflow graphs, including node and edge interactions.
+Workflow IDs, version IDs and run IDs are distinct. A saved version is immutable; each run references a version and an input. Transient editor state remains separate from the persisted graph so save conflicts do not silently overwrite a draft. Server payloads are decoded before entering the view model; nullable metrics are not converted into zero.
 
-These describe the current implementation and its library rationale, not requirements for backend services.
+Save, upload and launch use request keys to recover ambiguous responses before submitting duplicate requests. Run status is reconciled from snapshots and an event stream. Authentication errors invalidate the session centrally, while individual screens handle field, operation and transport errors with appropriate loading and recovery states.
 
-## Evidence and limits
+The HTTP transport communicates with public service routes. In development mock mode, the same contracts are served by local middleware. Mode selection happens at startup; a failed network request never silently switches the connected application into mock mode. The separate demo branch adds a portable browser adapter. See [API boundaries](API.md).
 
-See [acceptance evidence](ACCEPTANCE.md), [mock verification instructions](../README.md). The [design package](DESIGN.md) includes the local tablet generator and previews. Audit coverage is limited to tested viewport, keyboard and flow checks.
+## Loading strategy
+
+The graph editor and run monitoring views load on demand, so the shared graph-rendering code does not need to be loaded when signing in or opening the workflow list. Route-level loading states keep navigation available while these modules load.
+
+## Technology choices
+
+| Technology | Rationale |
+| --- | --- |
+| React | Reusable declarative components for workflow screens, state transitions and conditional views. |
+| TypeScript | Typed parameters, graph data and public service contracts; static verification before builds. |
+| Vite | Fast development startup and reproducible SPA bundles with separate build modes. |
+| Material UI | Accessible interaction and form primitives, with a consistent project-specific theme. |
+| React Flow | Graph rendering, node/edge interaction and viewport controls without implementing a graph canvas from scratch. |
+| Playwright | Browser-level verification of interactions, route transitions, file downloads, responsive layouts and demo behavior. |
+| Node test runner | Lightweight domain, contract and orchestration assertions. |
+
+The primary user journeys and failure branches are documented in [Usage](USAGE.md). The [verification specification](ACCEPTANCE.md) connects these boundaries to testable behavior.

@@ -1,12 +1,25 @@
-# Design and device variants
+# Product design and adaptive layouts
 
-[Visual Cloud Platform in Figma](https://www.figma.com/design/pQCJQJJGDuXXJqZWyRER9I/Visual-Cloud-Platform-%E2%80%94-Product-Design) is the existing online design reference; external viewer access and the import of newly generated tablet frames are not verified. Local native generator and visual previews are included as evidence below. They preserve the Graphite visual system and reusable components rather than implying a public Figma update.
+The interface uses a Graphite visual system: restrained neutral surfaces, consistent typographic hierarchy, and status colours paired with readable labels or icons. The layout prioritizes workflow authoring, execution decisions and observable results.
 
-- [Desktop mockups](design/desktop-contact-sheet.png) — 1440×900
-- [Phone mockups](design/mobile-contact-sheet.png) — 390×844, 360×800
-- [Tablet mockups](design/tablet-contact-sheet.png) — 820×1180 and 1180×820
-- [Native Figma generator](design/native-figma-generator.zip) — English self-contained plugin kit, screen index and import instructions (82 frames; 10 component sets, 83 variants, 37 local variables; 26 local structural checks).
+## Device variants
 
-To import the local generator, unzip, open a **new empty** Figma Desktop design file, choose Plugins → Development → Import plugin from manifest and select manifest.json, then run the generator. It creates two pages (Workspace & prototype and Components); verify font layout and prototype behavior in the live editor and grant read access before submitting a Figma link. The local generator test is not a live Figma verification. If online sharing is unavailable, export a PDF from the actual imported design file.
+| Device | Layout |
+| --- | --- |
+| Desktop | Full workflow editor with navigation, operation palette, graph and properties inspector. |
+| Tablet | Adapted editor and touch controls in portrait and landscape layouts. |
+| Phone | Compact navigation and a saved-workflow flow for file selection, forecast, execution and result inspection. |
 
-The phone design is a saved-workflow flow, not full mobile graph authoring. Tablet editor, navigation and touch controls are adapted. See [acceptance evidence](ACCEPTANCE.md).
+The same colours, type scale and interaction patterns are used across device variants. Loading, error, empty and completion states are included in the mockups.
+
+## Design resources
+
+- [Figma product design](https://www.figma.com/design/pQCJQJJGDuXXJqZWyRER9I/Visual-Cloud-Platform-%E2%80%94-Product-Design)
+- [Desktop mockups](design/desktop-contact-sheet.png) (1440 × 900)
+- [Phone mockups](design/mobile-contact-sheet.png) (390 × 844 and 360 × 800)
+- [Tablet mockups](design/tablet-contact-sheet.png) (820 × 1180 and 1180 × 820)
+- [Native Figma design package](design/native-figma-generator.zip): organized editable frame generator; 82 frames, 10 component sets, 83 variants and 37 local variables, plus 25 separate implementation evidence screenshots.
+
+The online design reference and repository package are separate artifacts. The repository package includes tablet layouts; their import into the existing online file has not been verified. To open the editable package, extract it, start a blank Figma Desktop design file, import the supplied manifest under the Development plugin menu and run it. The resulting local design should be visually checked in Figma before sharing.
+
+See [verification and acceptance](ACCEPTANCE.md) for responsive evidence and accessibility limitations.

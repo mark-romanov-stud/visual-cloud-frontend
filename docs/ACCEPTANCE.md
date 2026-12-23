@@ -1,21 +1,92 @@
-# Acceptance evidence — CSV / BE-11
+# Verification and acceptance
 
-Scope: the frontend slice using backend 46a6bd5 and executors 5d9165a, plus the separately labeled BE-11 static CSV research export. The implementation and evidence were prepared between 21 and 22 December 2026; the Git commits organize the current snapshot and do not claim to reconstruct earlier commit dates.
+This specification defines the observable behavior of the frontend, the automated checks used to verify it, and the remaining limitations. Verification covers the connected CSV workflow and the separate demo branch. The latter simulates service responses and execution state; it is not evidence of live cloud execution.
 
-| Area | Verified evidence |
-|---|---|
-| CSV core | Local HTTP E2E: session, save/reopen exact version, upload, three forecast priorities, idempotent run, snapshot/SSE and download. Three successful CSV outputs exactly matched reference bytes; invalid input failed and dependants were skipped. |
-| Save recovery and auth | Mock lost-response recovery and real two-tab conflict preserved the draft; two-account isolation and session cleanup were verified in the local CSV scope. |
-| BE-11 | Static observed CSV comparison separated assessment (24 conditions/240 runs) from calibration (6 conditions/30 runs); time and cost sample sizes are separate; synthetic trial details are labeled. No real CSV individual trial records are supplied. |
-| Component tests | Three isolated mounts: RunStatus, FileDownload, AdvancedInputPreview; 3/3 passed in Chromium. [Tests](../tests/components.test.mjs). |
-| Standalone mock | Separate temporary copy without sibling repositories ran using installed dependencies; build/typecheck and one CSV graph-save/reopen E2E passed. Fresh npm install was not separately tested. |
-| Adaptive | Before/after browser matrices each covered 56 captures (8 screens × 7 sizes). After fixes: no root overflow or JavaScript errors; nav available; measured touch targets >=44×44 except the external React Flow attribution link on tablet. Contrast heuristic checked 1456 pairs with no failures. |
-| Design | Local generator includes 82 frames, including 13 tablet frames; 26 structural checks, no text-bound warnings. Online Figma import is unverified. |
+## Functional acceptance
 
-The responsive evaluation used synthetic browser fixtures and observed browser checks, not a usability study or full WCAG certification. Native zoom, physical devices, screen reader and formal cross-browser/accessibility testing remain open. No public backend/production deployment was verified.
+| Scenario | Expected result | Verification |
+| --- | --- | --- |
+| Sign in and session restoration | A valid session opens the workspace; authentication errors are visible and expired sessions are handled centrally. | Browser tests: `tests/auth.test.mjs` |
+| Create and reopen a workflow | Valid operations and edges are saved and restored from the corresponding immutable version. Invalid graphs cannot be saved. | `tests/workflows.test.mjs` |
+| Update and recover a workflow | An ambiguous save response is recovered without duplicating a version; conflicts preserve the user's draft. | `tests/workflows.test.mjs`; local HTTP verification |
+| Upload and forecast | File status, validation feedback and available priorities are visible. A new input invalidates the previous estimate. | `tests/launch.test.mjs` |
+| Launch and observe a run | The accepted run is displayed by its exact identifier, status updates reconcile with the snapshot, and block details are inspectable. | `tests/runs.test.mjs` |
+| Download and reuse | Compatible inputs produce their reference CSV outputs, including an empty result. The same saved version can be reused without duplicating the workflow. | Connected local API and production demo tests |
+| Error recovery | Failures remain inspectable; controls expose waiting and error states. An interrupted browser-demo run is restored as a recoverable failure. | Run, workflow and static demo tests |
+| History and workspace management | A demo visitor can inspect previous runs, create or rename workflows and navigate to the correct result. | History, workflow management and static demo tests |
+| Research | Calibration and evaluation are distinguishable; time and cost values retain their own sample counts. Synthetic details are labeled. | `tests/research.test.mjs` and the [research fixture](../fixtures/README.md) |
 
-## Reproduce
+## Requirements traceability
 
-From repository root, `npm ci`, `npm run check`, `npm run build`, start `npm run dev:mock -- --port 5174 --strictPort`. With Chromium installed, run the three component tests and CSV E2E from README. The adaptive matrix covers desktop, tablet, phone, both orientations and a reduced CSS viewport; native browser zoom was not tested. Full frontend regression on 22 December 2026 after the test selector and TS runtime import fixes: 38/38 passed, zero skipped; Node 26 and installed Chrome, isolated Vite mock plus HTTP capability gates. Typecheck and production build also passed. This is not a full real-backend regression or multi-browser certification.
+| Frontend requirement | Implementation and evidence |
+| --- | --- |
+| Modern SPA and bundler | React, TypeScript, Vite; production builds in all supported modes. |
+| Architecture diagram, user flow and rationale | [Architecture](ARCHITECTURE.md), [usage and flow](USAGE.md). |
+| Component-based pages and API service layer | Feature directories in [src](../src/), API facade and transport contracts. |
+| Form validation, error handling and loading states | Login, editor, launch and run views; central API-error decoding and session invalidation. An unexpected-render error boundary is a possible further hardening step. |
+| At least three component tests | `tests/components.test.mjs`: RunStatus, FileDownload and AdvancedInputPreview; independently mounted without live API requests. |
+| End-to-end tests | CSV workflow, repeat execution and result retrieval; production demo smoke tests. |
 
-IMAGE/BE-13 and missing live endpoints for registration, research, history, cancel and workflow management are not represented as delivered production capabilities. See [API boundaries](API.md).
+| Adaptive UI requirement | Verification and limitations |
+| --- | --- |
+| Desktop, tablet, phone and orientation changes | Tested desktop, portrait/landscape tablet, portrait/landscape phone and two narrower viewport cases. |
+| Responsive layout and navigation | 56 screen/viewport combinations; no root horizontal overflow or JavaScript errors observed. Full overlap and all-state coverage are not established. |
+| Browser zoom | A reduced CSS viewport approximated 200% reflow; native browser zoom remains to be verified. |
+| Touch targets of at least 44 px | Tested controls meet 44 × 44 px except the React Flow attribution link on tablet (53 × 12 px). |
+| WCAG 2.1 AA text contrast | 1,456 heuristic text/background comparisons reported no violations of the measured thresholds. This is not exhaustive contrast testing or WCAG certification. |
+| Consistent colour and typography | Shared Graphite styles and reusable components across layouts. |
+| Mockups for three device variants | 82 local editable design frames, including 13 tablet frames; 10 component sets and 83 variants. [Design package](DESIGN.md). |
+
+## Verification results
+
+Local verification on 22–23 December 2026 used Chromium and Node.js 26.
+
+| Test group | Result |
+| --- | --- |
+| Isolated component mounts | 3 / 3 passed |
+| Domain and contract checks | 3 / 3 passed |
+| Browser regression | 32 / 32 passed |
+| Production Node demo smoke (demo branch) | 1 / 1 passed |
+| Production static demo smoke (demo branch) | 1 / 1 passed |
+| TypeScript and production HTTP build | Passed |
+| Additional visual demo walkthroughs | 2 / 2 passed; 25 screenshots |
+
+The 38 regression checks include mock scenarios and HTTP capability checks; not every scenario was executed against a live backend. The static production smoke uses a file-only server and observed no outgoing API requests, external HTTP requests or page errors. Two inputs processed by the same version produced exact fixture bytes. The local API verification separately confirmed successful CSV results with valid, repeat and empty-result fixtures.
+
+## Reproduce the checks
+
+Install dependencies and Chromium once:
+
+```sh
+npm ci
+npx playwright install chromium
+npm run check
+npm run build
+```
+
+Production demo tests are available on the separate demo branch.
+
+Start the development mock in a separate terminal:
+
+```sh
+npm run dev:mock -- --port 5174 --strictPort
+```
+
+Then run the isolated components and a browser workflow:
+
+```sh
+VCP_TEST_URL=http://127.0.0.1:5174 node --test tests/components.test.mjs
+VCP_TEST_URL=http://127.0.0.1:5174 node --test --test-name-pattern='a four-block graph saves and reopens' tests/workflows.test.mjs
+```
+
+For the full regression, also start the [local HTTP environment](LOCAL-STACK.md) on port 5173:
+
+```sh
+VCP_TEST_URL=http://127.0.0.1:5174 VCP_HTTP_TEST_URL=http://127.0.0.1:5173 node --test --test-concurrency=1 tests/*.test.mjs
+```
+
+An installed Chromium-compatible browser can be selected with `VCP_CHROMIUM_EXECUTABLE`.
+
+## Verification boundaries
+
+Live research detail, history listing, cancellation, registration, extended file types and workflow management depend on further service contracts. The demonstration provides explicitly simulated examples where appropriate. Native browser zoom, a comprehensive accessibility audit, physical device testing, other browser engines and a public-hosted verification remain outside the established results. No public deployment or hosted CI run is claimed.

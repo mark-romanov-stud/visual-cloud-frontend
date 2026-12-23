@@ -1,0 +1,40 @@
+name: Frontend verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Component and workflow checks
+        env:
+          VCP_TEST_URL: http://127.0.0.1:5174
+        run: |
+          npm run dev:mock -- --port 5174 --strictPort > mock.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS "$VCP_TEST_URL" >/dev/null; then break; fi
+            sleep 1
+          done
+          node --test tests/components.test.mjs
+          node --test --test-name-pattern='a four-block graph saves and reopens' tests/workflows.test.mjs

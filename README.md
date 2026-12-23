@@ -1,74 +1,73 @@
-# Visual Cloud Platform — Frontend
+# Visual Cloud Platform
 
-A React and TypeScript single-page application for building and executing data-processing workflows. The current delivery covers CSV workflows and the static BE-11 research comparison. Image execution and BE-13 are deferred.
+Visual Cloud Platform is a browser-based workspace for creating and running reusable file-processing workflows. Instead of writing a separate script for every input, users assemble a graph of operations, save a version of that graph, select a file and an execution priority, and monitor the resulting run.
 
-## Quick start (standalone demonstration)
+This repository contains the React frontend, a development mock, API contracts and automated tests. The connected application supports sequential CSV workflows; the demonstration also illustrates workflow management, registration, history and research views.
 
-Requirements: Node.js 24+ and npm. Run from the repository root.
+## Features
+
+| Area | Capability |
+| --- | --- |
+| Workspace | Create, edit, save and reopen versioned workflows. |
+| Workflow editor | Compose operations (validation, filtering, transformation, export) and configure their parameters. |
+| Execution | Select a file, check input compatibility, compare forecast priorities and start a run. |
+| Monitoring | Track run and block status, inspect metrics and errors, and download available results. |
+| Reuse | Process another input through the same saved workflow version. |
+| Research | Review the published CSV experiment aggregates; illustrative individual runs are labeled as synthetic. |
+
+Desktop and tablet support workflow authoring. The phone layout focuses on opening and executing saved workflows, monitoring results and navigation. See the [usage guide](docs/USAGE.md) and [design documentation](docs/DESIGN.md).
+
+## Quick start
+
+Requirements: Node.js 24+ and npm.
+
+For a connected environment, copy the example environment file and configure the public API origins according to [local API setup](docs/LOCAL-STACK.md):
 
 ```sh
 npm ci
-npm run check
-npm run dev:mock -- --port 5174 --strictPort
-```
-
-Open [http://127.0.0.1:5174](http://127.0.0.1:5174). Sign in with the synthetic demo account `demo@example.test` / `demo-password` (mock mode only). The mock server uses [local fixtures](fixtures/README.md); processes, sessions and files are stored in memory. No backend services or cloud credentials are required.
-
-## Application features
-
-- Authentication and session management; workflow list, graph editor, versioned Save and reopen.
-- CSV upload and validation, three forecast priorities, run submission, live status updates, metrics and download.
-- Responsive desktop, tablet and phone layouts. Mobile supports saved-workflow execution, not full graph authoring.
-- BE-11 aggregate research comparison and explicitly labeled mock demonstrations of future capabilities.
-
-## Testing
-
-Install Chromium before browser tests: `npx playwright install chromium`. Alternatively, set `VCP_CHROMIUM_EXECUTABLE` to an installed Chromium-compatible browser.
-
-With mock mode running on port 5174:
-
-```sh
-VCP_TEST_URL=http://127.0.0.1:5174 node --test tests/components.test.mjs
-VCP_TEST_URL=http://127.0.0.1:5174 node --test --test-name-pattern='a four-block graph saves and reopens' tests/workflows.test.mjs
-npm run check
-npm run build
-```
-
-For the complete regression, also start HTTP mode on port 5173 with the optional local API stack (see below), then:
-
-```sh
-VCP_TEST_URL=http://127.0.0.1:5174 VCP_HTTP_TEST_URL=http://127.0.0.1:5173 node --test --test-concurrency=1 tests/*.test.mjs
-```
-
-The verified full regression includes 38 checks: 3 component tests, 3 domain/contract tests and 32 browser checks. See [acceptance evidence and limitations](docs/ACCEPTANCE.md). The suite includes mock and HTTP capability checks; it is not a full live-backend regression.
-
-## Real API mode (optional)
-
-Copy [`.env.example`](.env.example) to `.env.local` and configure the public origins. Start the compatible [local API stack](docs/LOCAL-STACK.md) before launching:
-
-```sh
+cp .env.example .env.local
 npm run dev -- --port 5173 --strictPort
 ```
 
-| Variable | Local service |
+For frontend development independently of backend services, start the local HTTP mock:
+
+```sh
+npm run dev:mock -- --port 5174 --strictPort
+```
+
+Open the URL printed by Vite. The local mock accepts the synthetic test account described in [local API setup](docs/LOCAL-STACK.md); no actual credentials or cloud services are required.
+
+The separately published **demo** branch provides the self-contained Interactive Demo, including the static browser sandbox and Netlify deployment configuration. It builds on the same frontend and contracts.
+
+## Development and API integration
+
+| Command | Purpose |
 | --- | --- |
-| `VITE_AUTH_ORIGIN` | `http://127.0.0.1:3000` |
-| `VITE_WORKFLOWS_ORIGIN` | `http://127.0.0.1:3002` |
-| `VITE_UPLOADS_ORIGIN` | `http://127.0.0.1:3003` |
-| `VITE_RUNS_ORIGIN` | `http://127.0.0.1:3004` |
+| `npm run dev:mock -- --port 5174 --strictPort` | Development server with local HTTP mock |
+| `npm run dev -- --port 5173 --strictPort` | Frontend connected to the HTTP API |
+| `npm run check` | TypeScript verification |
+| `npm run build` | Production HTTP application |
 
-Keep service addresses and the UI on `127.0.0.1`; configure the backend's `APP_ORIGIN` to the exact UI origin. Do not put credentials in `VITE_*` variables, because they are embedded in client code. Restart Vite after changing environment variables.
+For a connected environment, copy [`.env.example`](.env.example) to `.env.local` and follow the [local API setup](docs/LOCAL-STACK.md). Never store credentials in Vite environment variables; client-side variables are embedded in the bundle.
 
-`npm run build` creates the production bundle. `npm run preview` serves the build; the mock middleware is available only in the development server. For a shared HTTPS origin, set the four origins to empty strings before building and route `/api/v1` through the public gateway. See [API boundaries](docs/API.md) and [local stack](docs/LOCAL-STACK.md). No public deployment has been verified.
+## Tests
+
+```sh
+npm run check
+npm run build
+npx playwright install chromium
+```
+
+For component and full frontend regression commands, see [testing and acceptance](docs/ACCEPTANCE.md). The repository includes isolated component tests, domain and contract checks, and browser workflows. Production demo smoke tests are available on the separate demo branch.
 
 ## Documentation
 
-| Document | Contents |
-| --- | --- |
-| [Architecture](docs/ARCHITECTURE.md) | Technology choices, module boundaries and user flow |
-| [API](docs/API.md) | Public endpoints, DTOs and capability gates |
-| [Design](docs/DESIGN.md) | Figma reference, device mockups and reusable components |
-| [Acceptance](docs/ACCEPTANCE.md) | Test results, adaptive UI evidence and scope limitations |
-| [Local stack](docs/LOCAL-STACK.md) | Optional live API environment and deployment considerations |
-| [Fixture provenance](fixtures/README.md) | Synthetic fixtures and static BE-11 data |
-| [Public contracts](src/contracts/README.md) | Source revisions and wire types |
+- [Usage and user journeys](docs/USAGE.md)
+- [Architecture and technology choices](docs/ARCHITECTURE.md)
+- [API integration and data contracts](docs/API.md)
+- [Design system and adaptive layouts](docs/DESIGN.md)
+- [Testing and acceptance criteria](docs/ACCEPTANCE.md)
+- [Local API environment](docs/LOCAL-STACK.md)
+- [Test data and research provenance](fixtures/README.md)
+
+The [acceptance specification](docs/ACCEPTANCE.md#requirements-traceability) maps frontend and adaptive UI requirements to implementation and verification evidence.
