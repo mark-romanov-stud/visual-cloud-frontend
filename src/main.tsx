@@ -3,7 +3,7 @@ import type { FormEvent, MouseEvent, PropsWithChildren } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
 import { Workflow, LogOut, List, ChartNoAxesColumnIncreasing, History as HistoryIcon } from 'lucide-react'
-import { ApiError, api, isMock, record, text } from './api'
+import { ApiError, api, isDemo, isMock, record, text } from './api'
 import type { SessionResponse } from './contracts/http'
 import { WorkflowList } from './workflows/WorkflowList'
 import { Launch } from './launch'
@@ -11,9 +11,9 @@ import './style.css'
 
 const WorkflowEditor = lazy(() => import('./workflows/WorkflowEditor').then(module => ({ default: module.WorkflowEditor })))
 const RunView = lazy(() => import('./runs').then(module => ({ default: module.RunView })))
-const Research = import.meta.env.DEV && isMock ? lazy(() => import('./research')) : null
-const History = import.meta.env.DEV && isMock ? lazy(() => import('./history')) : null
-const Registration = import.meta.env.DEV && isMock ? lazy(() => import('./registration')) : null
+const Research = isMock && (import.meta.env.DEV || isDemo) ? lazy(() => import('./research')) : null
+const History = isMock && (import.meta.env.DEV || isDemo) ? lazy(() => import('./history')) : null
+const Registration = isMock && (import.meta.env.DEV || isDemo) ? lazy(() => import('./registration')) : null
 
 type Session = Pick<SessionResponse, 'user'>
 type SignInState = { status: 'loading' | 'guest'; notice?: string }
@@ -67,13 +67,17 @@ function SignIn({ notice, onSuccess }: { notice?: string; onSuccess: (session: S
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<ApiError | null>(null)
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    void signIn(email, password)
+  }
+
+  async function signIn(loginEmail: string, loginPassword: string) {
     if (submitting) return
     setSubmitting(true)
     setFailure(null)
     try {
-      const next = await api.request('auth', '/auth/login', decodeSession, api.json({ email, password }))
+      const next = await api.request('auth', '/auth/login', decodeSession, api.json({ email: loginEmail, password: loginPassword }))
       onSuccess(next)
     } catch (error) {
       setFailure(error instanceof ApiError ? error : new ApiError(0, 'NETWORK_ERROR', 'Could not sign in.'))
@@ -84,10 +88,16 @@ function SignIn({ notice, onSuccess }: { notice?: string; onSuccess: (session: S
 
   const invalid = failure?.code === 'INVALID_CREDENTIALS'
   return <main className="login">
-    <header className="login-brand"><Brand />{isMock && <span className="mode">Local demo</span>}</header>
+    <header className="login-brand"><Brand />{isMock && <span className="mode">{isDemo ? 'Interactive demo' : 'Local demo'}</span>}</header>
     <form className="login-form" onSubmit={submit} aria-busy={submitting}>
       <h1>Sign in</h1>
       {notice && <p className="muted" role="status">{notice}</p>}
+      {isDemo && <>
+        <p className="muted">Try a temporary sandbox with sample data. No live services are connected. Use fictional data only; your workspace is discarded after sign-out or session expiry (60 minutes).</p>
+        <button className="primary" type="button" disabled={submitting}
+          onClick={() => void signIn('demo@example.test', 'demo-password')}>Enter demo</button>
+        <p className="muted">Or use demo@example.test / demo-password.</p>
+      </>}
       <label htmlFor="email">Email</label>
       <input id="email" type="email" autoComplete="username" required
         value={email} onChange={(event) => setEmail(event.currentTarget.value)}
@@ -196,7 +206,7 @@ function Workspace({ session, path, signOut }: {
     </aside>
     <div className="workspace-main">
       <header className="topbar"><span>Workspace</span>
-        {isMock && <span className="mode">Local demo</span>}</header>
+        {isMock && <span className="mode">{isDemo ? 'Interactive demo' : 'Local demo'}</span>}</header>
       {error && <p className="session-error error" role="alert">{error}</p>}
       <main id="main-content" tabIndex={-1} key={path}>{content}</main>
     </div>

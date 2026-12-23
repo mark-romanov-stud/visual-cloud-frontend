@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { isDemo } from '../api'
 import type { RegistrationLayoutField } from '../contracts/proposed'
 
 const fieldIds = {
@@ -30,7 +31,7 @@ export default function Registration({ brand, signIn }: { brand: ReactNode; sign
   }
 
   return <main className="login">
-    <header className="login-brand">{brand}<span className="mode">Local demo</span></header>
+    <header className="login-brand">{brand}<span className="mode">{isDemo ? 'Interactive demo' : 'Local demo'}</span></header>
     {preview
       ? <section className="login-form">
         <h1 ref={heading} tabIndex={-1}>Demo workspace</h1>

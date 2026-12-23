@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+const randomUUID = () => globalThis.crypto.randomUUID()
 
 export const now = () => new Date().toISOString()
 

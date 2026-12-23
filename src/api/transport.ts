@@ -15,7 +15,7 @@ export interface RunEventSource {
   addEventListener(type: 'run_snapshot' | 'resync', listener: (event: MessageEvent<string>) => void): void
 }
 
-/** Transport responses follow the public wire contract. */
+/** Responses follow the same public wire contract in HTTP and the browser sandbox. */
 export interface Transport {
   request(service: Service, path: string, init?: RequestInit): Promise<Response>
   upload(service: Service, path: string, formData: FormData, options: TransportUploadOptions): Promise<Response>

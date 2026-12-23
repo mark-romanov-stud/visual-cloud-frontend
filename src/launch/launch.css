@@ -127,6 +127,28 @@
   margin-top: 6px;
 }
 
+.launch-demo-samples {
+  padding: 8px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.launch-demo-samples .launch-inline {
+  flex-wrap: wrap;
+}
+
+.launch-demo-samples a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .launch-demo-samples a { min-height: 44px; }
+}
+
 .launch-inline progress {
   max-width: min(220px, 60%);
   height: 5px;

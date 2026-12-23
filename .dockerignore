@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-demo
+.git
+.codex
+.design
+AGENTS.md
+.env*
+docs
+playwright-report
+test-results

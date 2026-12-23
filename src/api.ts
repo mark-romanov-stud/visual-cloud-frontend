@@ -55,7 +55,9 @@ export class ApiError extends Error {
   }
 }
 
-export const isMock = import.meta.env.MODE === 'mock'
+export const isStaticDemo = import.meta.env.MODE === 'static-demo'
+export const isDemo = import.meta.env.MODE === 'demo' || isStaticDemo
+export const isMock = import.meta.env.MODE === 'mock' || isDemo
 const origins: Record<Service, string> = {
   auth: import.meta.env.VITE_AUTH_ORIGIN ?? 'http://127.0.0.1:3000',
   workflows: import.meta.env.VITE_WORKFLOWS_ORIGIN ?? 'http://127.0.0.1:3002',
@@ -132,8 +134,18 @@ const httpTransport = createHttpTransport(url, message =>
   new ApiError(0, 'NETWORK_ERROR', message, [], undefined, undefined, true),
 )
 
+let transportReady: Transport | null = isStaticDemo ? null : httpTransport
+let pendingTransport: Promise<Transport> | null = null
+
 function getTransport(): Promise<Transport> {
-  return Promise.resolve(httpTransport)
+  if (transportReady) return Promise.resolve(transportReady)
+  // Vite eliminates this import in the other modes. The browser engine is never a fallback for HTTP.
+  if (!isStaticDemo) return Promise.resolve(httpTransport)
+  pendingTransport ??= import('./demo/transport').then(module => module.createBrowserTransport()).then(
+    transport => transportReady = transport,
+    error => { pendingTransport = null; throw error },
+  )
+  return pendingTransport
 }
 
 async function fetchResponse(service: Service, path: string, init?: RequestInit) {
@@ -182,7 +194,9 @@ export const api = {
     return decodeResponse(decode, body)
   },
   eventSource(path: string): RunEventSource {
-    return httpTransport.eventSource(path)
+    // All run streams attach after an initial API read; by then the lazy static engine is loaded.
+    if (!transportReady) throw new Error('The browser demo transport is not ready.')
+    return transportReady.eventSource(path)
   },
   async download(path: string, signal?: AbortSignal) {
     const response = await fetchResponse('uploads', path, { signal })

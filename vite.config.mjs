@@ -1,6 +1,10 @@
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import { createMockMiddleware } from './mock/server.mjs'
+
+const demoSamples = ['input-valid.csv', 'input-repeat.csv', 'input-empty-result.csv', 'input-invalid.csv']
+const demoSample = name => readFileSync(new URL('./fixtures/' + name, import.meta.url))
 
 export default defineConfig(({ mode }) => ({
   esbuild: { jsx: 'automatic' },
@@ -32,6 +36,23 @@ export default defineConfig(({ mode }) => ({
     name: 'visual-cloud-mock-api',
     configureServer(server) {
       server.middlewares.use(createMockMiddleware())
+    },
+  }] : mode === 'static-demo' ? [{
+    name: 'visual-cloud-static-demo-assets',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const name = request.url?.split('?')[0]?.replace(/^\/demo-files\//, '')
+        if (request.method !== 'GET' || !request.url?.startsWith('/demo-files/') || !demoSamples.includes(name)) return next()
+        response.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8' })
+        response.end(demoSample(name))
+      })
+    },
+    generateBundle() {
+      for (const name of demoSamples) {
+        this.emitFile({ type: 'asset', fileName: 'demo-files/' + name,
+          source: demoSample(name) })
+      }
+      this.emitFile({ type: 'asset', fileName: '_redirects', source: '/* /index.html 200\n' })
     },
   }] : [],
 }))

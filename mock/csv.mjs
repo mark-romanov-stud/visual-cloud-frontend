@@ -41,7 +41,8 @@ export function readCsv(bytes) {
 export function writeCsv({ columns, rows, delimiter }) {
   const escape = field => field.includes(delimiter) || /["\r\n]/.test(field)
     ? '"' + field.replaceAll('"', '""') + '"' : field
-  return Buffer.from([columns, ...rows].map(row => row.map(escape).join(delimiter)).join('\n') + '\n')
+  const text = [columns, ...rows].map(row => row.map(escape).join(delimiter)).join('\n') + '\n'
+  return typeof Buffer !== 'undefined' ? Buffer.from(text) : new TextEncoder().encode(text)
 }
 
 export function applyOperation(code, parameters, data) {

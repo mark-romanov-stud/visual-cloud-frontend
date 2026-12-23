@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+const randomUUID = () => globalThis.crypto.randomUUID()
 import { applyOperation, readCsv, writeCsv } from './csv.mjs'
 import { now } from './workflows.mjs'
 

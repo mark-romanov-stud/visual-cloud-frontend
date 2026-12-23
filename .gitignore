@@ -1,9 +1,12 @@
 node_modules/
 dist/
+dist-demo/
+dist-static-demo/
 playwright-report/
 test-results/
 .env*
 !.env.example
+!.env.demo.example
 
 # Local development workspace (not publication content)
 /AGENTS.md

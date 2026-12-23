@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: visual-cloud-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: HOST
+        value: 0.0.0.0

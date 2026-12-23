@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
-import { ApiError, isMock } from '../api';
+import { ApiError, isDemo, isMock } from '../api';
+import sampleA from '../../fixtures/input-valid.csv?raw';
+import sampleB from '../../fixtures/input-repeat.csv?raw';
 import { getWorkflow, getWorkflowVersion } from '../workflows/api';
 import type { WorkflowVersion } from '../workflows/api';
 import {
@@ -51,7 +53,8 @@ type RunState =
   | { kind: 'uncertain'; intent: RunIntent; recovery: Recovery; problem: Problem }
   | { kind: 'failed'; problem: Problem };
 
-const maxUploadBytes = 10 * 1024 * 1024;
+const maxUploadBytes = isDemo ? 256 * 1024 : 10 * 1024 * 1024;
+const uploadLimitLabel = isDemo ? '256 KiB (262,144 bytes)' : '10 MiB (10,485,760 bytes)';
 
 const priorityLabels: Record<Priority, string> = {
   BALANCED: 'Balanced · Recommended',
@@ -264,7 +267,7 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
       setUpload({
         kind: 'failed', intent,
         problem: { message: file.size > maxUploadBytes
-          ? 'Choose a CSV up to 10 MiB (10,485,760 bytes), inclusive.'
+          ? `Choose a CSV up to ${uploadLimitLabel}, inclusive.`
           : 'Choose a file with the .csv extension.' },
       });
       return;
@@ -409,7 +412,20 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
             </section>
             <section className="panel launch-panel" aria-labelledby={inputId}>
               <h2 id={inputId}>Input file</h2>
-              <p className="muted">CSV · maximum 10 MiB (10,485,760 bytes), inclusive</p>
+              <p className="muted">CSV · maximum {uploadLimitLabel}, inclusive</p>
+              {isDemo && <div className="launch-demo-samples">
+                <p className="muted">Try either sample with the same workflow. Demo sessions are limited to eight runs.</p>
+                <div className="launch-inline">
+                  <button type="button" className="launch-button" disabled={locked}
+                    onClick={() => chooseFile(new File([sampleA], 'input-valid.csv', { type: 'text/csv' }))}>Use sample CSV A</button>
+                  <a className="launch-link" href="/demo-files/input-valid.csv" download>Download A</a>
+                </div>
+                <div className="launch-inline">
+                  <button type="button" className="launch-button" disabled={locked}
+                    onClick={() => chooseFile(new File([sampleB], 'input-repeat.csv', { type: 'text/csv' }))}>Use sample CSV B</button>
+                  <a className="launch-link" href="/demo-files/input-repeat.csv" download>Download B</a>
+                </div>
+              </div>}
               <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={(event) => {
                 const file = event.currentTarget.files?.item(0);
                 event.currentTarget.value = '';

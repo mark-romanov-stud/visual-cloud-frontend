@@ -1,0 +1,8 @@
+[build]
+  command = "npm run build:static-demo"
+  publish = "dist-static-demo"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# The generated _redirects file provides SPA history fallback for CI and drag-and-drop deploys.
