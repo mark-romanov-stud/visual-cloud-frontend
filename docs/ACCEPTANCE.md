@@ -35,7 +35,7 @@ This specification defines the observable behavior of the frontend, the automate
 | Touch targets of at least 44 px | Tested controls meet 44 × 44 px except the React Flow attribution link on tablet (53 × 12 px). |
 | WCAG 2.1 AA text contrast | 1,456 heuristic text/background comparisons reported no violations of the measured thresholds. This is not exhaustive contrast testing or WCAG certification. |
 | Consistent colour and typography | Shared Graphite styles and reusable components across layouts. |
-| Mockups for three device variants | 82 local editable design frames, including 13 tablet frames; 10 component sets and 83 variants. [Design package](DESIGN.md). |
+| Mockups for three device variants | 82 editable design frames verified in Figma, including 13 tablet frames; 10 component sets and 83 variants. External reviewer access must still be checked. [Design package](DESIGN.md). |
 
 ## Verification results
 
