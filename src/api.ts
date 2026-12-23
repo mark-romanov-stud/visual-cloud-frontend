@@ -1,4 +1,6 @@
-export type Service = 'auth' | 'workflows' | 'uploads' | 'runs'
+import type { RunEventSource, Service, Transport } from './api/transport'
+import { createHttpTransport } from './api/http-transport'
+export type { Service } from './api/transport'
 type Decoder<T> = (value: unknown) => T
 
 export function record(value: unknown, label = 'response'): Record<string, unknown> {
@@ -126,10 +128,20 @@ function parseResponse(raw: string): unknown {
   }
 }
 
+const httpTransport = createHttpTransport(url, message =>
+  new ApiError(0, 'NETWORK_ERROR', message, [], undefined, undefined, true),
+)
+
+function getTransport(): Promise<Transport> {
+  return Promise.resolve(httpTransport)
+}
+
 async function fetchResponse(service: Service, path: string, init?: RequestInit) {
   const signal = activeSignal(init?.signal)
   try {
-    return await fetch(url(service, path), { ...init, credentials: 'include', signal })
+    const transport = await getTransport()
+    if (signal.aborted) throw signal.reason
+    return await transport.request(service, path, { ...init, signal })
   } catch (error) {
     if (signal.aborted) throw error
     throw new ApiError(0, 'NETWORK_ERROR', 'Could not connect to the service.', [], undefined, undefined, true)
@@ -152,45 +164,25 @@ export const api = {
     if (!response.ok) throw apiError(response.status, body)
     return decodeResponse(decode, body)
   },
-  upload<T>(service: Service, path: string, decode: Decoder<T>, formData: FormData,
+  async upload<T>(service: Service, path: string, decode: Decoder<T>, formData: FormData,
     options?: { signal?: AbortSignal; onProgress?: (loaded: number, total: number | null) => void }) {
     const signal = activeSignal(options?.signal)
-    return new Promise<T>((resolve, reject) => {
-      if (signal.aborted) {
-        reject(signal.reason)
-        return
-      }
-      const request = new XMLHttpRequest()
-      const abort = () => request.abort()
-      request.open('POST', url(service, path))
-      request.withCredentials = true
-      request.timeout = 120_000
-      signal.addEventListener('abort', abort, { once: true })
-      request.addEventListener('loadend', () => signal.removeEventListener('abort', abort), { once: true })
-      request.upload.addEventListener('progress', (event) => options?.onProgress?.(
-        event.loaded, event.lengthComputable ? event.total : null,
-      ))
-      request.addEventListener('load', () => {
-        const body = parseResponse(request.responseText)
-        try {
-          if (request.status < 200 || request.status >= 300) throw apiError(request.status, body)
-          resolve(decodeResponse(decode, body))
-        } catch (error) {
-          reject(error)
-        }
-      })
-      request.addEventListener('error', () => reject(
-        new ApiError(0, 'NETWORK_ERROR', 'Could not connect to the upload service.', [], undefined, undefined, true),
-      ))
-      request.addEventListener('timeout', () => reject(
-        new ApiError(0, 'NETWORK_ERROR', 'The upload response timed out.', [], undefined, undefined, true),
-      ))
-      request.addEventListener('abort', () => reject(signal.reason ?? new DOMException('Aborted', 'AbortError')))
-      request.send(formData)
-    })
+    let response: Response
+    try {
+      if (signal.aborted) throw signal.reason
+      const transport = await getTransport()
+      if (signal.aborted) throw signal.reason
+      response = await transport.upload(service, path, formData, { signal, onProgress: options?.onProgress })
+    } catch (error) {
+      if (signal.aborted || error instanceof ApiError) throw error
+      throw new ApiError(0, 'NETWORK_ERROR', 'Could not connect to the upload service.', [], undefined, undefined, true)
+    }
+    const body = parseResponse(await response.text())
+    if (!response.ok) throw apiError(response.status, body)
+    return decodeResponse(decode, body)
   },
-  eventSource(path: string) {
-    return new EventSource(url('runs', path), { withCredentials: true })
+  eventSource(path: string): RunEventSource {
+    return httpTransport.eventSource(path)
   },
   async download(path: string, signal?: AbortSignal) {
     const response = await fetchResponse('uploads', path, { signal })

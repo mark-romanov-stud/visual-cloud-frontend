@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
+import { EVENT_SOURCE_CLOSED, type RunEventSource } from '../api/transport';
 import { decodeRunSnapshot, isTerminal, type RunSnapshot } from './model';
 
 type RunRead = {
@@ -19,7 +20,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
     const route = `/runs/${encodeURIComponent(runId)}`;
     const controller = new AbortController();
     const { signal } = controller;
-    let stream: EventSource | null = null;
+    let stream: RunEventSource | null = null;
     let current: RunSnapshot | null = null;
     let replayFallback: RunSnapshot | null = null;
     let retryTimer: number | undefined;
@@ -122,7 +123,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
         const snapshot = await read();
         // Let SSE replay missing revisions on reconnect. The GET verifies access.
         // A run already terminal when the server closed its stream can be recovered directly.
-        if (stream?.readyState === EventSource.CLOSED && isTerminal(snapshot.run.status)) {
+        if (stream?.readyState === EVENT_SOURCE_CLOSED && isTerminal(snapshot.run.status)) {
           accept(snapshot);
         }
       } catch (error) {
@@ -134,7 +135,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
 
     function openStream(afterRevision: number) {
       closeStream();
-      let source: EventSource;
+      let source: RunEventSource;
       try {
         source = api.eventSource(`${route}/events?after_revision=${afterRevision}`);
       } catch {
@@ -186,7 +187,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
         }
         setState(previous => ({ ...previous, stale: true }));
         void probeAccess();
-        if (source.readyState === EventSource.CLOSED) scheduleReconnect();
+        if (source.readyState === EVENT_SOURCE_CLOSED) scheduleReconnect();
       };
     }
 

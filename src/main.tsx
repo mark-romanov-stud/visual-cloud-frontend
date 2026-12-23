@@ -5,11 +5,12 @@ import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
 import { Workflow, LogOut, List, ChartNoAxesColumnIncreasing, History as HistoryIcon } from 'lucide-react'
 import { ApiError, api, isMock, record, text } from './api'
 import type { SessionResponse } from './contracts/http'
-import { WorkflowList, WorkflowEditor } from './workflows'
+import { WorkflowList } from './workflows/WorkflowList'
 import { Launch } from './launch'
-import { RunView } from './runs'
 import './style.css'
 
+const WorkflowEditor = lazy(() => import('./workflows/WorkflowEditor').then(module => ({ default: module.WorkflowEditor })))
+const RunView = lazy(() => import('./runs').then(module => ({ default: module.RunView })))
 const Research = import.meta.env.DEV && isMock ? lazy(() => import('./research')) : null
 const History = import.meta.env.DEV && isMock ? lazy(() => import('./history')) : null
 const Registration = import.meta.env.DEV && isMock ? lazy(() => import('./registration')) : null
@@ -138,9 +139,13 @@ function Workspace({ session, path, signOut }: {
 
   let content
   if (path === '/' || path === '/workflows') content = <WorkflowList navigate={move} />
-  else if (path === '/workflows/new' || edit) content = <WorkflowEditor workflowId={edit?.[1]} navigate={move} />
+  else if (path === '/workflows/new' || edit) content = <Suspense fallback={<p role="status">Loading editor…</p>}>
+    <WorkflowEditor workflowId={edit?.[1]} navigate={move} />
+  </Suspense>
   else if (launch) content = <Launch workflowId={launch[1]} versionId={launch[2]} navigate={move} openAcceptedRun={openAcceptedRun} />
-  else if (run) content = <RunView runId={run[1]} navigate={move} replayFromStart={run[1] === acceptedRunId} />
+  else if (run) content = <Suspense fallback={<p role="status">Loading run…</p>}>
+    <RunView runId={run[1]} navigate={move} replayFromStart={run[1] === acceptedRunId} />
+  </Suspense>
   else if (History && historyView) content = <Suspense fallback={<p role="status">Loading run history…</p>}>
     <History userId={session.user.id} navigate={move} />
   </Suspense>
