@@ -1,0 +1,16 @@
+# Verified false positives: Figma screen identifiers and a synthetic request UUID.
+bd8f8efafe0c274b969c5626c8bbe10b73c242ba:docs/design/native-figma-generator.zip!screens.json:generic-api-key:171
+bd8f8efafe0c274b969c5626c8bbe10b73c242ba:docs/design/native-figma-generator.zip!screens.json:generic-api-key:189
+bd8f8efafe0c274b969c5626c8bbe10b73c242ba:docs/design/native-figma-generator.zip!screens.json:generic-api-key:27
+bd8f8efafe0c274b969c5626c8bbe10b73c242ba:docs/design/native-figma-generator.zip!screens.json:generic-api-key:279
+bd8f8efafe0c274b969c5626c8bbe10b73c242ba:docs/design/native-figma-generator.zip!screens.json:generic-api-key:453
+bd8f8efafe0c274b969c5626c8bbe10b73c242ba:docs/design/native-figma-generator.zip!screens.json:generic-api-key:459
+bd8f8efafe0c274b969c5626c8bbe10b73c242ba:docs/design/native-figma-generator.zip!screens.json:generic-api-key:465
+e56f25d34579627967079686d657517348b5ab60:docs/design/native-figma-generator.zip!screens.json:generic-api-key:171
+e56f25d34579627967079686d657517348b5ab60:docs/design/native-figma-generator.zip!screens.json:generic-api-key:189
+e56f25d34579627967079686d657517348b5ab60:docs/design/native-figma-generator.zip!screens.json:generic-api-key:27
+e56f25d34579627967079686d657517348b5ab60:docs/design/native-figma-generator.zip!screens.json:generic-api-key:279
+e56f25d34579627967079686d657517348b5ab60:docs/design/native-figma-generator.zip!screens.json:generic-api-key:453
+e56f25d34579627967079686d657517348b5ab60:docs/design/native-figma-generator.zip!screens.json:generic-api-key:459
+e56f25d34579627967079686d657517348b5ab60:docs/design/native-figma-generator.zip!screens.json:generic-api-key:465
+fd55ecd66ca36a71033d8be48ec42839edd1a557:fixtures/ui-scenarios.json:generic-api-key:488
