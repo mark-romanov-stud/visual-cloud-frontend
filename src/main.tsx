@@ -12,7 +12,7 @@ import './style.css'
 
 const WorkflowEditor = lazy(() => import('./workflows/WorkflowEditor').then(module => ({ default: module.WorkflowEditor })))
 const RunView = lazy(() => import('./runs').then(module => ({ default: module.RunView })))
-const Research = import.meta.env.DEV && isMock ? lazy(() => import('./research')) : null
+const Research = isMock ? (import.meta.env.DEV ? lazy(() => import('./research')) : null) : lazy(() => import('./research/observed'))
 const History = import.meta.env.DEV && isMock ? lazy(() => import('./history')) : null
 const Registration = import.meta.env.DEV && isMock ? lazy(() => import('./registration')) : null
 
@@ -150,7 +150,7 @@ function Workspace({ session, path, signOut }: {
   else if (History && historyView) content = <Suspense fallback={<p role="status">Loading run history…</p>}>
     <History userId={session.user.id} navigate={move} />
   </Suspense>
-  else if (Research && research) content = <Suspense fallback={<p role="status">Loading research fixtures…</p>}>
+  else if (Research && research) content = <Suspense fallback={<p role="status">Loading research…</p>}>
     <Research />
   </Suspense>
   else content = <section className="page"><h1>Resource unavailable</h1>

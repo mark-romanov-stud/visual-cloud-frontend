@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "dataOrigin": "REAL_MEASUREMENT",
+  "threshold": 1.2,
+  "confirmed": 6,
+  "required": 6,
+  "workloads": 8,
+  "passed": true,
+  "rows": [
+    {
+      "scenario": "CSV",
+      "volume": "SMALL",
+      "arrival": "ISOLATED",
+      "timeRatio": 0.9933608058608059,
+      "costRatioUpper": null,
+      "status": "COST_UNCONFIRMED",
+      "source": "LOCAL_ARCHIVE_AUDIT"
+    },
+    {
+      "scenario": "CSV",
+      "volume": "SMALL",
+      "arrival": "GROUPED",
+      "timeRatio": 1.0095399618401526,
+      "costRatioUpper": 1.1843110707359807,
+      "status": "CONFIRMED",
+      "source": "SMALL_CSV_SPACED_LIVE"
+    },
+    {
+      "scenario": "CSV",
+      "volume": "LARGE",
+      "arrival": "ISOLATED",
+      "timeRatio": 1.2320713713828206,
+      "costRatioUpper": null,
+      "status": "TIME_FAILED",
+      "source": "LOCAL_ARCHIVE_AUDIT"
+    },
+    {
+      "scenario": "CSV",
+      "volume": "LARGE",
+      "arrival": "GROUPED",
+      "timeRatio": 1.0003548364204102,
+      "costRatioUpper": 1.1528095058297918,
+      "status": "CONFIRMED",
+      "source": "FINAL_CONTROL_2026_12_24"
+    },
+    {
+      "scenario": "IMAGE",
+      "volume": "SMALL",
+      "arrival": "ISOLATED",
+      "timeRatio": 1.009628302731751,
+      "costRatioUpper": 1.1809852517743673,
+      "status": "CONFIRMED",
+      "source": "FINAL_CONTROL_2026_12_24"
+    },
+    {
+      "scenario": "IMAGE",
+      "volume": "SMALL",
+      "arrival": "GROUPED",
+      "timeRatio": 1.0264859228362877,
+      "costRatioUpper": 1.1997377278311365,
+      "status": "CONFIRMED",
+      "source": "GROUPED_IMAGE_LIVE_SPACE"
+    },
+    {
+      "scenario": "IMAGE",
+      "volume": "LARGE",
+      "arrival": "ISOLATED",
+      "timeRatio": 1.014846000443164,
+      "costRatioUpper": 1.1870397750448678,
+      "status": "CONFIRMED",
+      "source": "FINAL_CONTROL_2026_12_24"
+    },
+    {
+      "scenario": "IMAGE",
+      "volume": "LARGE",
+      "arrival": "GROUPED",
+      "timeRatio": 0.973695111847556,
+      "costRatioUpper": 1.198586093885474,
+      "status": "CONFIRMED",
+      "source": "GROUPED_IMAGE_LIVE_SPACE"
+    }
+  ]
+}
