@@ -5,6 +5,7 @@ import {
   Background, Controls, Handle, Position, ReactFlow, type Node, type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { imageDescription } from '../contracts/capabilities';
 import { api, isMock } from '../api';
 import { RunArtifacts } from './artifacts';
 import { RunNodeDetails } from './details';
@@ -289,7 +290,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
     <div className="run-facts">
       <div role="status" aria-label="Run status"><RunStatus value={displayStatus} /></div>
       <span>{readablePriority(snapshot.run.priority)} priority</span>
-      <span title={snapshot.input.name}>{snapshot.input.name} · {sizeLabel(snapshot.input.bytes)}</span>
+      <span title={snapshot.input.name}>{snapshot.input.name} · {sizeLabel(snapshot.input.bytes)}{snapshot.input.image && ` · ${imageDescription(snapshot.input.image)}`}</span>
     </div>
     {stale && <div className="run-warning run-offline" role="status">
       Connection interrupted. Last observed <time dateTime={snapshot.observedAt}>{dateLabel(snapshot.observedAt)}</time>.

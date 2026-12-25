@@ -1,12 +1,14 @@
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { isMock } from '../api'
-import { pickCsvAndOpenLaunch } from '../launch/file-picker'
+import type { InputCapabilities } from '../contracts/capabilities'
+import { pickFileAndOpenLaunch } from '../launch/file-picker'
 import { launchPath, listWorkflows, updateMockWorkflow, type Workflow } from './api'
 import './workflows.css'
 
 interface Props {
   navigate: (path: string) => void
+  capabilities: InputCapabilities
 }
 
 const displayDate = new Intl.DateTimeFormat('en', {
@@ -20,7 +22,7 @@ function createdDate(value: string) {
   return Number.isNaN(date.valueOf()) ? '—' : displayDate.format(date)
 }
 
-export function WorkflowList({ navigate }: Props) {
+export function WorkflowList({ navigate, capabilities }: Props) {
   const [items, setItems] = useState<Workflow[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [error, setError] = useState(false)
@@ -176,7 +178,7 @@ export function WorkflowList({ navigate }: Props) {
                           <Button
                             size="small"
                             variant="text"
-                            onClick={() => pickCsvAndOpenLaunch(workflow.id, version.id, navigate)}
+                            onClick={() => pickFileAndOpenLaunch(workflow.id, version.id, navigate, capabilities)}
                             aria-label={`Run ${workflow.name} with new file`}
                           >Run with new file…</Button>
                         )}
@@ -222,7 +224,7 @@ export function WorkflowList({ navigate }: Props) {
       {!loading && !error && items.length === 0 && cursor === null && (
         <div className="panel wf-state">
           <strong>No workflows yet</strong>
-          <p className="muted">Create a workflow to start processing CSV files.</p>
+          <p className="muted">Create a workflow to start processing {capabilities.kinds.includes('IMAGE') ? 'CSV or image' : 'CSV'} files.</p>
           <Button className="wf-authoring" size="small" variant="contained" onClick={create}>Create workflow</Button>
         </div>
       )}

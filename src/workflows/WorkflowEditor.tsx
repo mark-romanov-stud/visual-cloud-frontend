@@ -3,16 +3,17 @@ import {
   Background, Controls, EdgeChangeset, Handle, NodeChangeset, Position, ReactFlow,
   type Connection, type Edge, type NodeProps, type OnEdgesChange, type OnNodesChange,
 } from '@xyflow/react'
-import { ArrowLeftRight, FileDown, Filter, ShieldCheck, Workflow } from 'lucide-react'
+import { ArrowLeftRight, FileDown, Filter, Scan, ShieldCheck, Workflow } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { ApiError } from '../api'
+import type { InputCapabilities, InputKind } from '../contracts/capabilities'
 import {
   getOperations, getWorkflow, getWorkflowVersion, launchPath, lookupSave, saveWorkflow,
-  type Operation, type SaveResponse,
+  type Operation, type SaveResponse, workflowInputKind,
 } from './api'
 import {
   comparisonOptions, connectionError, defaultsFor, delimiterOptions, edgeId,
-  fromCanonical, graphPayload, supportsOperation, validateDraft, type Block, type Diagnostic,
+  fromCanonical, graphPayload, imageFormatOptions, supportsOperation, validateDraft, type Block, type Diagnostic,
 } from './graph'
 import '@xyflow/react/dist/style.css'
 import './workflows.css'
@@ -20,6 +21,7 @@ import './workflows.css'
 interface Props {
   workflowId?: string
   navigate: (path: string) => void
+  capabilities: InputCapabilities
 }
 
 interface PendingSave {
@@ -38,6 +40,7 @@ const operationIcons = new Map([
   ['filter', Filter],
   ['transform', ArrowLeftRight],
   ['export', FileDown],
+  ['resize', Scan],
 ])
 
 function OperationBlock({ data, selected }: NodeProps<Block>) {
@@ -49,7 +52,7 @@ function OperationBlock({ data, selected }: NodeProps<Block>) {
         <Icon size={16} aria-hidden="true" />
         <strong>{data.title || 'Unnamed block'}</strong>
       </div>
-      <small className="muted">{data.operation?.title ?? 'Unavailable operation'} · CSV</small>
+      <small className="muted">{data.operation?.title ?? 'Unavailable operation'} · {data.operation?.input_kind ?? 'Unknown input'}</small>
       {data.invalid && <span className="wf-block-status">Needs attention</span>}
       <Handle type="source" position={Position.Right} />
     </div>
@@ -102,6 +105,27 @@ function BlockParameters({ node, update, errors, disabled }: {
     )
   }
 
+  if (operation?.input_kind === 'IMAGE') {
+    if (operation.code === 'resize') return <>
+      {textInput('Maximum width (px)', 'max_width')}
+      {textInput('Maximum height (px)', 'max_height')}
+      <p className="muted">Fits inside the bounds without enlarging or cropping. Produces PNG.</p>
+    </>
+    if (operation.code === 'export') {
+      const error = fieldDiagnostic(errors, 'format')
+      return <>
+        <Field label="Output format" error={error}>
+          <select aria-invalid={Boolean(error)} disabled={disabled} value={asFieldValue(parameters.format)}
+            onChange={(event) => update('format', event.target.value)}>
+            {imageFormatOptions(operation).map(format => <option key={format} value={format}>{format}</option>)}
+          </select>
+        </Field>
+        {parameters.format === 'JPEG' && textInput('Quality', 'quality')}
+        <p className="muted">JPEG requires quality 1–100 and at most 65,500 px per side. PNG is lossless.</p>
+      </>
+    }
+    return <p className="muted">This image operation cannot be edited.</p>
+  }
   switch (operation?.code) {
     case 'validate': {
       const error = fieldDiagnostic(errors, 'required_columns')
@@ -184,7 +208,9 @@ function isUnknownOutcome(error: unknown): boolean {
   return !(error instanceof ApiError) || error.status === 0 || error.status === 408 || error.status >= 500
 }
 
-export function WorkflowEditor({ workflowId, navigate }: Props) {
+export function WorkflowEditor({ workflowId, navigate, capabilities }: Props) {
+  const [kind, setKind] = useState<InputKind>('CSV')
+  const imageEnabled = capabilities.kinds.includes('IMAGE')
   const [operations, setOperations] = useState<Operation[]>([])
   const [knownOperations, setKnownOperations] = useState(new Map<string, Operation>())
   const [nodes, setNodes] = useState<Block[]>([])
@@ -217,7 +243,7 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
       setLoadError('')
       try {
         const [catalog, workflow] = await Promise.all([
-          getOperations(controller.signal),
+          Promise.all([getOperations(controller.signal), ...(imageEnabled ? [getOperations(controller.signal, 'IMAGE')] : [])]).then(items => items.flat()),
           workflowId ? getWorkflow(workflowId, controller.signal) : Promise.resolve(null),
         ])
         const version = workflow?.latest_version
@@ -225,6 +251,14 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
           : null
         if (controller.signal.aborted) return
         if (version && version.workflow_id !== workflowId) throw new Error('Invalid workflow ownership.')
+        if (version) {
+          const inputKind = workflowInputKind(version)
+          if (!inputKind || (inputKind === 'IMAGE' && !imageEnabled)) {
+            setLoadError('The saved workflow requires an input type that is not available in this session.')
+            return
+          }
+          setKind(inputKind)
+        }
         const allOperations = new Map([...catalog, ...(version?.operations ?? [])].map((operation) => [operation.id, operation]))
         setKnownOperations(allOperations)
         setOperations(catalog.filter(supportsOperation))
@@ -244,7 +278,7 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
     }
     void load()
     return () => controller.abort()
-  }, [loadCount, workflowId])
+  }, [loadCount, workflowId, imageEnabled])
 
   useEffect(() => {
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -305,7 +339,7 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
           operationId: operation.id,
           operation,
           title: operation.title,
-          parameters: defaultsFor(operation.code),
+          parameters: defaultsFor(operation),
         },
       },
     ])
@@ -468,6 +502,7 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
     return edges.map((edge) => invalid.has(edge.id) ? { ...edge, className: 'wf-edge-invalid' } : edge)
   }, [edges, errors])
 
+  const visibleOperations = operations.filter(operation => operation.input_kind === kind)
   const current = nodes.find((node) => node.id === selected)
   const selectedEdge = edges.find((edge) => edge.selected)
   const selectedErrors = errors.filter((item) => diagnosticNode(item, nodes) === selected)
@@ -558,8 +593,16 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
           <div className="wf-editor-layout">
             <aside className="panel wf-palette" aria-label="Operations">
               <h2>Operations</h2>
-              <small className="muted wf-caption">CSV core</small>
-              {operations.map((operation) => {
+              {imageEnabled && <Field label="Input kind">
+                <select value={kind} disabled={saving || nodes.length > 0 || !!latest} onChange={(event) => {
+                  setKind(event.target.value === 'IMAGE' ? 'IMAGE' : 'CSV')
+                  setSelected(null)
+                }}>
+                  <option value="CSV">CSV</option><option value="IMAGE">IMAGE</option>
+                </select>
+              </Field>}
+              <small className="muted wf-caption">{kind === 'CSV' ? 'CSV core' : 'Image operations'}</small>
+              {visibleOperations.map((operation) => {
                 const Icon = operationIcons.get(operation.code) ?? Workflow
                 return (
                   <Button key={operation.id} size="small" variant="outlined" disabled={saving || nodes.length >= 30}
@@ -569,7 +612,7 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
                   </Button>
                 )
               })}
-              {operations.length === 0 && <p className="muted">No CSV operations are available.</p>}
+              {visibleOperations.length === 0 && <p className="muted">No {kind} operations are available.</p>}
             </aside>
 
             <section className="panel wf-canvas" aria-label="Workflow graph">
@@ -623,9 +666,14 @@ export function WorkflowEditor({ workflowId, navigate }: Props) {
                     node={current}
                     errors={selectedErrors}
                     disabled={saving}
-                    update={(key, value) => updateBlock(current.id, (node) => ({
-                      ...node, data: { ...node.data, parameters: { ...node.data.parameters, [key]: value } },
-                    }))}
+                    update={(key, value) => updateBlock(current.id, (node) => {
+                      const parameters = { ...node.data.parameters, [key]: value }
+                      if (node.data.operation?.input_kind === 'IMAGE' && key === 'format') {
+                        if (value === 'PNG') delete parameters.quality
+                        else if (value === 'JPEG' && parameters.quality == null) parameters.quality = 85
+                      }
+                      return { ...node, data: { ...node.data, parameters } }
+                    })}
                   />
                   <div className="wf-inspector-actions">
                     {outgoing ? (

@@ -5,6 +5,7 @@ import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
 import { Workflow, LogOut, List, ChartNoAxesColumnIncreasing, History as HistoryIcon } from 'lucide-react'
 import { ApiError, api, isMock, record, text } from './api'
 import type { SessionResponse } from './contracts/http'
+import { decodeInputCapabilities, type InputCapabilities } from './contracts/capabilities'
 import { WorkflowList } from './workflows/WorkflowList'
 import { Launch } from './launch'
 import './style.css'
@@ -15,7 +16,7 @@ const Research = import.meta.env.DEV && isMock ? lazy(() => import('./research')
 const History = import.meta.env.DEV && isMock ? lazy(() => import('./history')) : null
 const Registration = import.meta.env.DEV && isMock ? lazy(() => import('./registration')) : null
 
-type Session = Pick<SessionResponse, 'user'>
+type Session = Pick<SessionResponse, 'user'> & { capabilities: InputCapabilities }
 type SignInState = { status: 'loading' | 'guest'; notice?: string }
   | { status: 'unavailable'; message: string }
   | { status: 'authenticated'; session: Session }
@@ -23,8 +24,8 @@ type SignInState = { status: 'loading' | 'guest'; notice?: string }
 function decodeSession(value: unknown): Session {
   const body = record(value)
   const user = record(body.user)
-  record(body.capabilities)
-  return { user: { id: text(user.id), email: text(user.email), username: text(user.username) } }
+  const capabilities = decodeInputCapabilities(record(body.capabilities))
+  return { user: { id: text(user.id), email: text(user.email), username: text(user.username) }, capabilities }
 }
 
 function getPath() {
@@ -138,11 +139,11 @@ function Workspace({ session, path, signOut }: {
   }
 
   let content
-  if (path === '/' || path === '/workflows') content = <WorkflowList navigate={move} />
+  if (path === '/' || path === '/workflows') content = <WorkflowList navigate={move} capabilities={session.capabilities} />
   else if (path === '/workflows/new' || edit) content = <Suspense fallback={<p role="status">Loading editor…</p>}>
-    <WorkflowEditor workflowId={edit?.[1]} navigate={move} />
+    <WorkflowEditor workflowId={edit?.[1]} navigate={move} capabilities={session.capabilities} />
   </Suspense>
-  else if (launch) content = <Launch workflowId={launch[1]} versionId={launch[2]} navigate={move} openAcceptedRun={openAcceptedRun} />
+  else if (launch) content = <Launch workflowId={launch[1]} versionId={launch[2]} navigate={move} openAcceptedRun={openAcceptedRun} capabilities={session.capabilities} />
   else if (run) content = <Suspense fallback={<p role="status">Loading run…</p>}>
     <RunView runId={run[1]} navigate={move} replayFromStart={run[1] === acceptedRunId} />
   </Suspense>

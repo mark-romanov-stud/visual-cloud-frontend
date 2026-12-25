@@ -1,3 +1,4 @@
+import type { ImageFormat } from './capabilities';
 import type { JsonObject } from './http';
 import type { GraphResponse } from './workflows';
 
@@ -17,12 +18,14 @@ export interface UploadRequestFields {
   upload_request_key: string;
 }
 
-export interface UploadResponse {
+type UploadMedia = { media_kind: 'CSV'; decoded_pixels: null } | {
+  media_kind: 'IMAGE'; image_format: ImageFormat; width: number; height: number; decoded_pixels: number;
+};
+
+interface UploadBase {
   id: string;
   original_name: string;
-  media_kind: 'CSV';
   size_bytes: number;
-  decoded_pixels: null;
   created_at: string;
   expires_at: string | null;
   state: 'COMPLETE';
@@ -30,8 +33,10 @@ export interface UploadResponse {
   validation: { state: 'PASSED'; safe_message: null };
 }
 
-export type RunUploadResponse = Omit<UploadResponse, 'state' | 'availability'> & (
-  | Pick<UploadResponse, 'state' | 'availability'>
+export type UploadResponse = UploadBase & UploadMedia;
+
+export type RunUploadResponse = Omit<UploadBase, 'state' | 'availability'> & UploadMedia & (
+  | Pick<UploadBase, 'state' | 'availability'>
   | { state: 'EXPIRED'; availability: { can_download: false; reason: 'UPLOAD_EXPIRED' } }
 );
 
@@ -155,7 +160,7 @@ export interface RunNodeResponse {
   execution_id: string;
   node_id: string;
   operation: {
-    code: 'validate' | 'filter' | 'transform' | 'export';
+    code: 'validate' | 'filter' | 'transform' | 'resize' | 'export';
     version: 1;
     parameters: JsonObject;
   };
@@ -192,6 +197,11 @@ export interface RunNodeResponse {
       uncertainty_note: string | null;
       observation_id: string | null;
       sample_count: number;
+      worker_capacity?: {
+        window_ms: number; provisioned_worker_ms: number; processing_ms: number; allocated_worker_ms: string;
+        utilization: number | null; idle_fraction: number | null; idle_cost: string;
+        load: { source_id: string; provisioned_worker_ms: number; busy_worker_ms: number } | null;
+      };
     }[];
   }[];
   attempts: {

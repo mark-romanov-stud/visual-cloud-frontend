@@ -1,4 +1,5 @@
-/** Browser-facing HTTP types verified against visual-cloud-backend 46a6bd5. */
+/** Browser-facing HTTP types (BE-11 CSV and BE-12 IMAGE). */
+import type { ImageFormat, InputKind } from './capabilities';
 export type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
 export type JsonObject = { [key: string]: JsonValue };
 
@@ -11,7 +12,8 @@ export type ErrorCode =
   | 'INVALID_REQUEST' | 'AUTH_REQUIRED' | 'INVALID_CREDENTIALS' | 'ORIGIN_FORBIDDEN'
   | 'RESOURCE_UNAVAILABLE' | 'VERSION_CONFLICT' | 'REQUEST_KEY_CONFLICT' | 'FORECAST_STALE'
   | 'REQUEST_TOO_LARGE' | 'UPLOAD_EXPIRED' | 'UPLOAD_DELETED' | 'UPLOAD_TOO_LARGE'
-  | 'UNSUPPORTED_FILE_TYPE' | 'INPUT_INVALID' | 'NO_ELIGIBLE_RUNTIME' | 'FORECAST_UNAVAILABLE'
+  | 'UNSUPPORTED_FILE_TYPE' | 'INPUT_INVALID' | 'INPUT_KIND_MISMATCH' | 'IMAGE_INVALID'
+  | 'IMAGE_ANIMATION_UNSUPPORTED' | 'IMAGE_PIXEL_LIMIT_EXCEEDED' | 'OUTPUT_INVALID' | 'NO_ELIGIBLE_RUNTIME' | 'FORECAST_UNAVAILABLE'
   | 'ATTEMPT_OUTPUT_CONFLICT' | 'GRAPH_INVALID' | 'PARAMETERS_INVALID'
   | 'SERVICE_UNAVAILABLE' | 'INTERNAL_ERROR';
 
@@ -42,8 +44,10 @@ export interface SessionResponse {
     cancellation: false;
     mobile_saved_run: false;
     research: false;
-    supported_input_kinds: ['CSV'];
-    max_upload_bytes: 10_485_760;
-    max_graph_nodes: 30;
+    supported_input_kinds: InputKind[];
+    supported_image_formats?: ImageFormat[];
+    max_image_pixels?: number;
+    max_upload_bytes: number;
+    max_graph_nodes: number;
   };
 }

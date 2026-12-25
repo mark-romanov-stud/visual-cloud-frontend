@@ -9,10 +9,12 @@
     "check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs tests/contracts/*.test.mjs",
     "dev:staging": "vite --config vite.staging.config.mjs",
     "test:staging": "node --test tests/staging/*.test.mjs",
-    "build:connected": "tsc --noEmit && vite build --config vite.connected.config.mjs"
+    "build:connected": "tsc --noEmit && vite build --config vite.connected.config.mjs",
+    "test:staging:csv": "node --test tests/staging/csv.test.mjs",
+    "test:staging:image": "node --test tests/staging/image.test.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",

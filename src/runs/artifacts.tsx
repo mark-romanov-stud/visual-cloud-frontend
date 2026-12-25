@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
+import { imageDescription } from '../contracts/capabilities';
 import { api, ApiError } from '../api';
 import { type RunArtifact, type RunSnapshot, type RunUpload } from './model';
 import { dateLabel, sizeLabel } from './presentation';
@@ -60,7 +61,7 @@ export function FileDownload({ file }: { file: RunUpload }) {
   return <div className="run-file-row">
     <div className="run-file-label">
       <strong>{file.name}</strong>
-      <div className="muted">{file.media} · {sizeLabel(file.bytes)}{file.expiresAt && ` · Expires ${dateLabel(file.expiresAt)}`}</div>
+      <div className="muted">{file.image ? imageDescription(file.image) : file.media} · {sizeLabel(file.bytes)}{file.expiresAt && ` · Expires ${dateLabel(file.expiresAt)}`}</div>
       {unavailableReason && <div className="run-file-note" role={unavailable ? 'status' : undefined}>{unavailableReason}</div>}
       {failure && <div className="run-file-note" role="alert">{failure}</div>}
     </div>

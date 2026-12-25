@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
+import { imageDescription } from '../contracts/capabilities';
 import { api } from '../api';
 import { FileDownload } from './artifacts';
 import { decodeNodeDetails, isTerminal, type NodeDetails, type RunSnapshot } from './model';
@@ -30,11 +31,30 @@ function ruleDescription(operation: NodeDetails['operation']) {
     case 'transform':
       return typeof rules.source === 'string' && typeof rules.target === 'string'
         ? `Rename ${rules.source} to ${rules.target}` : 'No data';
+    case 'resize':
+      return typeof rules.max_width === 'number' && typeof rules.max_height === 'number'
+        ? `Fit inside ${rules.max_width} × ${rules.max_height} px; output PNG` : 'No data';
     case 'export':
+      if (rules.format === 'PNG') return 'Export lossless PNG';
+      if (rules.format === 'JPEG') return `Export JPEG${typeof rules.quality === 'number' ? ` · quality ${rules.quality}` : ''}`;
       return rules.delimiter === ',' ? 'Delimit with a comma' : rules.delimiter === ';' ? 'Delimit with a semicolon' : 'No data';
     default:
       return 'No data';
   }
+}
+
+function fraction(value: number | null) {
+  return value === null ? 'No data' : `${(value * 100).toFixed(2)}%`;
+}
+
+function CapacityEvidence({ capacity }: { capacity: NonNullable<Decision['candidates'][number]['workerCapacity']> }) {
+  return <div className="run-table-note muted" aria-label="Worker capacity evidence">
+    <div>Window: {durationLabel(capacity.windowMs)} · provisioned: {durationLabel(capacity.provisionedMs)}</div>
+    <div>Processing: {durationLabel(capacity.processingMs)} · allocated: {capacity.allocatedMs === null ? 'No data' : `${capacity.allocatedMs} ms`}</div>
+    <div>Utilization: {fraction(capacity.utilization)} · idle: {fraction(capacity.idleFraction)}</div>
+    <div>Idle cost: {costLabel(capacity.idleCost, 'USD')}</div>
+    {capacity.load && <div>Load source: {capacity.load.sourceId ?? 'No data'} · busy: {durationLabel(capacity.load.busyMs)} · provisioned: {durationLabel(capacity.load.provisionedMs)}</div>}
+  </div>;
 }
 
 function RuntimeDecision({ decision }: { decision: Decision }) {
@@ -70,6 +90,7 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
               <td title={option.costModel?.accountingScope}>{costLabel(option.predictedCost, option.costModel?.currency)}</td>
               <td title={option.observationId ?? undefined}>{option.evidence} · n={option.sampleCount}
                 {option.uncertainty && <span className="muted run-table-note">{option.uncertainty}</span>}
+                {option.workerCapacity && <CapacityEvidence capacity={option.workerCapacity} />}
               </td>
             </tr>)}
           </tbody>
@@ -86,8 +107,8 @@ function ExecutionAttempt({ attempt }: { attempt: Attempt }) {
     <div className="run-section-title"><h3>Attempt {attempt.number}</h3><RunStatus value={attempt.status} /></div>
     {attempt.safeMessage && <p className="run-warning">{attempt.safeMessage}</p>}
     <dl className="run-data">
-      <div><dt>Input</dt><dd>{attempt.input.name} · {sizeLabel(attempt.input.bytes)}</dd></div>
-      <div><dt>Output</dt><dd>{attempt.output ? `${attempt.output.name} · ${sizeLabel(attempt.output.bytes)}` : 'No file'}</dd></div>
+      <div><dt>Input</dt><dd>{attempt.input.name} · {sizeLabel(attempt.input.bytes)}{attempt.input.image && ` · ${imageDescription(attempt.input.image)}`}</dd></div>
+      <div><dt>Output</dt><dd>{attempt.output ? `${attempt.output.name} · ${sizeLabel(attempt.output.bytes)}${attempt.output.image ? ` · ${imageDescription(attempt.output.image)}` : ''}` : 'No file'}</dd></div>
       <div><dt>Queued</dt><dd>{dateLabel(attempt.queuedAt)}</dd></div>
       <div><dt>Started / finished</dt><dd>{dateLabel(attempt.startedAt)} / {dateLabel(attempt.finishedAt)}</dd></div>
       {attempt.errorCode && <div><dt>Failure category</dt><dd>{attempt.errorCode}</dd></div>}

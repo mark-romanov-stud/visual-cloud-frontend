@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import { ApiError, isMock } from '../api';
-import { getWorkflow, getWorkflowVersion } from '../workflows/api';
+import { fileAccept, validFileExtension, imageDescription, type InputCapabilities, type InputKind } from '../contracts/capabilities';
+import { getWorkflow, getWorkflowVersion, workflowInputKind } from '../workflows/api';
 import type { WorkflowVersion } from '../workflows/api';
 import {
-  findRun, findUpload, forecastCost, postRun, priorities, requestForecast, uploadCsv,
+  findRun, findUpload, forecastCost, postRun, priorities, requestForecast, uploadInput,
 } from './api';
 import type {
   Alternative, Forecast, Priority, RunIntent, UploadedFile, UploadIntent,
@@ -19,6 +20,7 @@ interface LaunchProps {
   versionId: string;
   navigate: (path: string) => void;
   openAcceptedRun: (id: string) => void;
+  capabilities: InputCapabilities;
 }
 
 interface Problem {
@@ -31,7 +33,7 @@ type Recovery = 'lookup' | 'send';
 type WorkflowInfo =
   | { kind: 'loading' }
   | { kind: 'failed'; problem: Problem }
-  | { kind: 'loaded'; name: string; version: WorkflowVersion };
+  | { kind: 'loaded'; name: string; version: WorkflowVersion; inputKind: InputKind };
 
 type UploadState =
   | { kind: 'empty' }
@@ -51,7 +53,19 @@ type RunState =
   | { kind: 'uncertain'; intent: RunIntent; recovery: Recovery; problem: Problem }
   | { kind: 'failed'; problem: Problem };
 
-const maxUploadBytes = 10 * 1024 * 1024;
+function fileLimitLabel(bytes: number) {
+  const mib = bytes / (1024 * 1024);
+  return Number.isInteger(mib) ? `${mib} MiB (${bytes.toLocaleString('en-US')} bytes)` : `${bytes.toLocaleString('en-US')} bytes`;
+}
+
+const imageErrors: Record<string, string> = {
+  UPLOAD_TOO_LARGE: 'The file exceeds the maximum upload size.',
+  UNSUPPORTED_FILE_TYPE: 'Choose a supported file format.',
+  IMAGE_INVALID: 'The service could not decode this image. Choose a valid static PNG or JPEG.',
+  IMAGE_ANIMATION_UNSUPPORTED: 'Animated images are not supported. Choose a static PNG or JPEG.',
+  IMAGE_PIXEL_LIMIT_EXCEEDED: 'The decoded image exceeds the maximum pixel limit.',
+  INPUT_KIND_MISMATCH: 'The selected file type does not match the first workflow operation.',
+};
 
 const priorityLabels: Record<Priority, string> = {
   BALANCED: 'Balanced · Recommended',
@@ -63,7 +77,7 @@ function apiProblem(error: unknown, fallback: string): Problem {
   if (!(error instanceof ApiError)) return { message: fallback };
   const fieldMessage = error.status === 422 ? error.fieldErrors[0]?.message : undefined;
   return {
-    message: fieldMessage || error.message || fallback,
+    message: fieldMessage || imageErrors[error.code] || error.message || fallback,
     correlationId: error.correlationId || undefined,
   };
 }
@@ -127,7 +141,7 @@ export function Launch(props: LaunchProps) {
   return <LaunchScreen key={`${props.workflowId}/${props.versionId}`} {...props} />;
 }
 
-function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: LaunchProps) {
+function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun, capabilities }: LaunchProps) {
   const [workflow, setWorkflow] = useState<WorkflowInfo>({ kind: 'loading' });
   const [lookupAttempt, setLookupAttempt] = useState(0);
   const [upload, setUpload] = useState<UploadState>({ kind: 'empty' });
@@ -155,14 +169,19 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
         setWorkflow({ kind: 'failed', problem: { message: 'This saved workflow is unavailable.' } });
         return;
       }
-      setWorkflow({ kind: 'loaded', name: process.name, version });
+      const inputKind = workflowInputKind(version);
+      if (!inputKind || !capabilities.kinds.includes(inputKind)) {
+        setWorkflow({ kind: 'failed', problem: { message: 'This saved workflow requires an input type that is not available in this session.' } });
+        return;
+      }
+      setWorkflow({ kind: 'loaded', name: process.name, version, inputKind });
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) {
         setWorkflow({ kind: 'failed', problem: apiProblem(error, 'Could not open the saved workflow.') });
       }
     });
     return () => controller.abort();
-  }, [lookupAttempt, versionId, workflowId]);
+  }, [lookupAttempt, versionId, workflowId, capabilities]);
 
   useEffect(() => () => {
     uploadController.current?.abort();
@@ -216,7 +235,7 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
       if (signal.aborted) return;
       setUpload({ kind: 'looking-up', intent });
       try {
-        complete(await findUpload(intent.key, signal));
+        complete(await findUpload(intent, signal));
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof ApiError && error.status === 404) {
@@ -238,7 +257,7 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
     }
     setUpload({ kind: 'uploading', intent, percent: null });
     try {
-      complete(await uploadCsv(intent, signal, (sent, total) => {
+      complete(await uploadInput(intent, signal, (sent, total) => {
         if (signal.aborted) return;
         if (total !== null && total > 0 && sent >= total) setUpload({ kind: 'checking', intent });
         else setUpload({
@@ -249,23 +268,26 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
     } catch (error) {
       if (signal.aborted) return;
       if (ambiguous(error)) await lookup();
-      else setUpload({ kind: 'failed', intent, problem: apiProblem(error, 'The CSV could not be uploaded.') });
+      else setUpload({ kind: 'failed', intent, problem: apiProblem(error, intent.kind === 'IMAGE' ? 'The image could not be uploaded.' : 'The CSV could not be uploaded.') });
     }
   }
 
   function chooseFile(file: File) {
+    if (workflow.kind !== 'loaded') return;
+    const kind = workflow.inputKind;
     uploadController.current?.abort();
     forecastController.current?.abort();
     setRun({ kind: 'idle' });
     setNotice('');
     setForecast({ kind: 'empty' });
-    const intent = { key: crypto.randomUUID(), file };
-    if (!/\.csv$/i.test(file.name) || file.size > maxUploadBytes) {
+    const intent = { key: crypto.randomUUID(), file, kind };
+    if (!validFileExtension(file.name, kind, capabilities.imageFormats) || file.size > capabilities.maxUploadBytes) {
       setUpload({
         kind: 'failed', intent,
-        problem: { message: file.size > maxUploadBytes
-          ? 'Choose a CSV up to 10 MiB (10,485,760 bytes), inclusive.'
-          : 'Choose a file with the .csv extension.' },
+        problem: { message: file.size > capabilities.maxUploadBytes
+          ? `Choose ${kind === 'CSV' ? 'a CSV' : 'an image'} up to ${fileLimitLabel(capabilities.maxUploadBytes)}, inclusive.`
+          : kind === 'CSV' ? 'Choose a file with the .csv extension.'
+            : `This workflow requires a ${capabilities.imageFormats.join(' or ')} image.` },
       });
       return;
     }
@@ -368,9 +390,11 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
   const selected = upload.kind !== 'empty';
   const displayedName = upload.kind === 'ready' ? upload.file.name : selected ? upload.intent.file.name : '';
   const displayedSize = upload.kind === 'ready' ? upload.file.size : selected ? upload.intent.file.size : 0;
+  const inputKind = workflow.kind === 'loaded' ? workflow.inputKind : 'CSV';
+  const imageInput = inputKind === 'IMAGE';
   const inputStatus = upload.kind === 'ready' ? readyFile ? 'Ready' : 'Expired'
     : upload.kind === 'uploading' ? upload.percent === null ? 'Uploading…' : `Uploading · ${upload.percent}%`
-    : upload.kind === 'checking' ? 'Checking CSV…'
+    : upload.kind === 'checking' ? `Checking ${imageInput ? 'image' : 'CSV'}…`
     : upload.kind === 'looking-up' ? 'Checking upload receipt…' : 'Unavailable';
 
   return (
@@ -409,8 +433,9 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
             </section>
             <section className="panel launch-panel" aria-labelledby={inputId}>
               <h2 id={inputId}>Input file</h2>
-              <p className="muted">CSV · maximum 10 MiB (10,485,760 bytes), inclusive</p>
-              <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={(event) => {
+              <p className="muted">{imageInput ? capabilities.imageFormats.join(' / ') : 'CSV'} · maximum {fileLimitLabel(capabilities.maxUploadBytes)}, inclusive</p>
+              {imageInput && capabilities.maxImagePixels && <p className="muted">Static images only · up to {capabilities.maxImagePixels.toLocaleString('en-US')} decoded pixels. The server verifies the content.</p>}
+              <input ref={inputRef} type="file" accept={fileAccept(inputKind, capabilities.imageFormats)} hidden onChange={(event) => {
                 const file = event.currentTarget.files?.item(0);
                 event.currentTarget.value = '';
                 if (file) chooseFile(file);
@@ -424,12 +449,12 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
                   if (file) chooseFile(file);
                 }}>
                 <div className="launch-file-copy">
-                  <strong>{selected ? displayedName : 'Drop a CSV here, or choose a file'}</strong>
+                  <strong>{selected ? displayedName : imageInput ? 'Drop an image here, or choose a file' : 'Drop a CSV here, or choose a file'}</strong>
                   {selected && <span className="muted">{new Intl.NumberFormat().format(displayedSize)} bytes</span>}
                 </div>
                 {selected && <span className={`launch-status ${readyFile ? 'ready' : ''}`} role="status">{inputStatus}</span>}
                 <button type="button" className="launch-button" disabled={locked}
-                  onClick={() => inputRef.current?.click()}>{selected ? 'Replace' : 'Choose CSV'}</button>
+                  onClick={() => inputRef.current?.click()}>{selected ? 'Replace' : imageInput ? 'Choose image' : 'Choose CSV'}</button>
               </div>
               {uploadBusy && (
                 <div className="launch-inline">
@@ -452,6 +477,7 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
                   </button>}
                 </>
               )}
+              {upload.kind === 'ready' && upload.file.image && <p className="muted launch-expiry">{imageDescription(upload.file.image)}</p>}
               {upload.kind === 'ready' && (upload.file.expiresAt === null
                 ? <p className="muted launch-expiry">No expiry date provided.</p>
                 : <p className="muted launch-expiry">
@@ -460,7 +486,7 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
                   </time>{!readyFile && '. Choose another file to run.'}
                 </p>)}
             </section>
-            {isMock && <AdvancedInputPreview />}
+            {isMock && !imageInput && <AdvancedInputPreview />}
           </div>
 
           <section className="panel launch-panel launch-settings" aria-label="Run settings">
@@ -524,6 +550,7 @@ function LaunchScreen({ workflowId, versionId, navigate, openAcceptedRun }: Laun
                 <div className="launch-estimate" aria-live="polite">
                   <strong>{estimates(alternative, currentForecast.currency)}</strong>
                   <span className="muted">Approximate whole-workflow estimate</span>
+                  {currentForecast.accountingScope && <span className="muted">{currentForecast.accountingScope}</span>}
                   {alternative.evidence === 'LIMITED' && (
                     <span className="launch-caution">Limited evidence · {alternative.uncertainty || 'Higher uncertainty'}</span>
                   )}

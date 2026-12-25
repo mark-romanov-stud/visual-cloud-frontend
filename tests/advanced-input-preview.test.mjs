@@ -92,7 +92,7 @@ test('S04 · HTTP capability gate keeps launch ready and hides additional input 
   const page = await browser.newPage()
   t.after(() => page.close())
   page.setDefaultTimeout(8000)
-  const scenarios = JSON.parse(await readFile(fixture('ui-scenarios.json'), 'utf8')).scenarios
+  const { scenarios, operations } = JSON.parse(await readFile(fixture('ui-scenarios.json'), 'utf8'))
   const activeSession = scenarios.find(({ id }) => id === 'session-active').response
   const historical = scenarios.find(({ id }) => id === 'historical-version-preserved').response
   const workflow = {
@@ -104,7 +104,8 @@ test('S04 · HTTP capability gate keeps launch ready and hides additional input 
     id: historical.workflow.version.id, version: historical.workflow.version.version,
     workflow_id: workflow.id, created_at: historical.run.accepted_at,
     published_at: historical.run.accepted_at,
-    graph: historical.workflow.graph, operations: [],
+    graph: historical.workflow.graph,
+    operations: operations.items.filter(operation => historical.workflow.graph.nodes.some(node => node.operation_version_id === operation.id)),
   }
   const commonHeaders = { 'Access-Control-Allow-Origin': httpOrigin, 'Access-Control-Allow-Credentials': 'true' }
   await page.route('**/api/v1/auth/session', route => route.fulfill({ json: activeSession, headers: commonHeaders }))
