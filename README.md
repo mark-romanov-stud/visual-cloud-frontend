@@ -77,6 +77,7 @@ For component and full frontend regression commands, see [testing and acceptance
 - [Testing and acceptance criteria](docs/ACCEPTANCE.md)
 - [Local API environment](docs/LOCAL-STACK.md)
 - [AWS staging integration and acceptance](docs/STAGING.md)
+- [BE-09 browser acceptance and measurement report](docs/BE09-ACCEPTANCE.md)
 - [Test data and research provenance](fixtures/README.md)
 
 The [acceptance specification](docs/ACCEPTANCE.md#requirements-traceability) maps frontend and adaptive UI requirements to implementation and verification evidence.

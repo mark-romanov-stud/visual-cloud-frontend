@@ -24,6 +24,7 @@ jobs:
           cache: npm
       - run: npm ci --include=dev
       - run: npm run lint
+      - run: npm run test:acceptance:offline
       - run: npm run build
       - run: npm run build:connected
       - run: npx playwright install --with-deps chromium
