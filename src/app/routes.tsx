@@ -1,0 +1,89 @@
+import { lazy, Suspense } from 'react'
+import { isMock } from '../api'
+import type { Session } from '../auth/session'
+import { WorkflowList } from '../workflows/WorkflowList'
+import { Launch } from '../launch'
+import { Brand, Feedback } from '../shared/ui'
+import { Link } from './Link'
+import { move } from './location'
+
+const WorkflowEditor = lazy(() => import('../workflows/WorkflowEditor').then(module => ({ default: module.WorkflowEditor })))
+const RunView = lazy(() => import('../runs').then(module => ({ default: module.RunView })))
+const Research = isMock ? (import.meta.env.DEV ? lazy(() => import('../research')) : null) : lazy(() => import('../research/observed'))
+const History = import.meta.env.DEV && isMock ? lazy(() => import('../history')) : null
+const Registration = import.meta.env.DEV && isMock ? lazy(() => import('../registration')) : null
+
+/** Route availability is explicit; synthetic previews stay limited to development mock mode. */
+export const routeAvailability = {
+  research: Research !== null,
+  history: History !== null,
+  registration: Registration !== null,
+}
+
+export type WorkspaceRoute = { kind: 'workflows' }
+  | { kind: 'editor'; workflowId?: string }
+  | { kind: 'launch'; workflowId: string; versionId: string }
+  | { kind: 'run'; runId: string }
+  | { kind: 'history' }
+  | { kind: 'research' }
+  | { kind: 'unavailable' }
+
+export function resolveWorkspaceRoute(path: string): WorkspaceRoute {
+  if (path === '/' || path === '/workflows') return { kind: 'workflows' }
+  const edit = path.match(/^\/workflows\/([a-zA-Z0-9-]+)\/edit$/)
+  if (path === '/workflows/new' || edit) return { kind: 'editor', workflowId: edit?.[1] }
+  const launch = path.match(/^\/workflows\/([a-zA-Z0-9-]+)\/versions\/([a-zA-Z0-9-]+)\/launch$/)
+  if (launch) return { kind: 'launch', workflowId: launch[1], versionId: launch[2] }
+  const run = path.match(/^\/runs\/([a-zA-Z0-9-]+)$/)
+  if (run) return { kind: 'run', runId: run[1] }
+  if (routeAvailability.history && path === '/history') return { kind: 'history' }
+  if (routeAvailability.research && path === '/research') return { kind: 'research' }
+  return { kind: 'unavailable' }
+}
+
+export function validReturnPath(path: string) {
+  return /^\/workflows(?:\/|$)|^\/runs\//.test(path)
+    || (routeAvailability.research && path === '/research')
+    || (routeAvailability.history && path === '/history')
+}
+
+export function WorkspaceRouteView({ route, session, acceptedRunId, openAcceptedRun }: {
+  route: WorkspaceRoute
+  session: Session
+  acceptedRunId: string | null
+  openAcceptedRun: (id: string) => void
+}) {
+  switch (route.kind) {
+    case 'workflows':
+      return <WorkflowList navigate={move} capabilities={session.capabilities} />
+    case 'editor':
+      return <Suspense fallback={<Feedback kind="status">Loading editor…</Feedback>}>
+        <WorkflowEditor workflowId={route.workflowId} navigate={move} capabilities={session.capabilities} />
+      </Suspense>
+    case 'launch':
+      return <Launch workflowId={route.workflowId} versionId={route.versionId} navigate={move} openAcceptedRun={openAcceptedRun} capabilities={session.capabilities} />
+    case 'run':
+      return <Suspense fallback={<Feedback kind="status">Loading run…</Feedback>}>
+        <RunView runId={route.runId} navigate={move} replayFromStart={route.runId === acceptedRunId} />
+      </Suspense>
+    case 'history':
+      if (History) return <Suspense fallback={<Feedback kind="status">Loading run history…</Feedback>}>
+        <History userId={session.user.id} navigate={move} />
+      </Suspense>
+      break
+    case 'research':
+      if (Research) return <Suspense fallback={<Feedback kind="status">Loading research…</Feedback>}>
+        <Research />
+      </Suspense>
+      break
+  }
+  return <section className="page"><h1>Resource unavailable</h1>
+    <p className="muted">This item could not be opened.</p><Link to="/workflows">Back to my workflows</Link></section>
+}
+
+export function RegistrationRoute() {
+  if (!Registration) return null
+  return <Suspense fallback={<Feedback kind="status">Loading registration demo…</Feedback>}>
+    <Registration brand={<Brand />} signIn={<Link to="/login">Back to sign in</Link>} />
+  </Suspense>
+}
