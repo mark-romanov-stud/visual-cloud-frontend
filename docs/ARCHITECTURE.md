@@ -29,15 +29,26 @@ flowchart TD
 
 | Module | Responsibility |
 | --- | --- |
-| `src/main.tsx` | Session lifecycle, navigation, guarded routes and application shell. |
-| `src/workflows/` | Workflow list, graph editing, validation, version selection and workflow API. |
-| `src/launch/` | Input selection and validation, forecast, execution intent. |
-| `src/runs/` | Snapshot reconciliation, live status, metrics, details and artifacts. |
+| `src/main.tsx` | SPA entry point and application bootstrap. |
+| `src/app/` | Route composition, navigation, application shell and theme. |
+| `src/auth/` | Session lifecycle, authentication and sign-in form. |
+| `src/shared/ui/` | Reusable semantic layout, labeled input, feedback and diagnostic UI. |
+| `src/workflows/` | Workflow list, graph editing, validation, version selection and workflow API. Editor presentation components and state/save/navigation hooks live in `editor/`. |
+| `src/launch/` | Composes launch panels; feature hooks own saved workflow, uploads, forecast, recovery and execution intent. |
+| `src/runs/` | Snapshot reconciliation, live status, graph, activity, render measurement, details and artifacts. |
 | `src/history/`, `src/research/`, `src/registration/` | History and registration demo views; separate observed Research view backed by published aggregate exports. |
 | `src/api.ts`, `src/api/` | API facade, response decoding, errors and transport contracts. |
 | `src/contracts/` | Public wire types; proposed demo extensions remain separate. |
 | `mock/` | Development-only HTTP middleware and deterministic test fixtures. |
 | `tests/` | Isolated component, domain, contract and browser regression tests. |
+
+## Component and dependency conventions
+
+- Route components compose feature-level views; colocate state and side effects in named hooks when they span several visual regions. Keep API calls and public DTO validation outside presentational components where practical.
+- Keep shared UI small and domain-independent. `PageHeader`, `Panel`, `Feedback`, `LabelledInput` and `Diagnostic` preserve native semantics, existing CSS and accessible labels. Use semantic native elements for specific content and Material UI controls for complex interactions; a `div` is appropriate for layout without an intrinsic semantic role.
+- Feature-specific UI and hooks belong to their feature. Shared UI must not import feature, app, transport or contract modules. Contract and transport modules do not import view layers. ESLint enforces these boundaries and hook dependency correctness.
+- Extract by responsibility and reuse, not arbitrary line counts. New abstractions need a coherent contract; avoid wrapping every HTML element. A change to a presentational component must not alter network behavior or test selectors unintentionally.
+- CI requires zero lint warnings, successful TypeScript/build checks (including the connected bundle) and the component, contract and browser regression suite using local fixture servers. AWS staging tests remain opt-in.
 
 ## State and data boundaries
 

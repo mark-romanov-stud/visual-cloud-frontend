@@ -14,6 +14,7 @@ export default defineConfig(async env => mergeConfig(
   typeof baseConfig === 'function' ? await baseConfig(env) : baseConfig,
   {
     define: relativeApiOrigins,
+    cacheDir: 'node_modules/.vite/staging',
     server: {
       host: local.hostname,
       port: Number(local.port),

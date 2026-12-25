@@ -49,6 +49,7 @@ For the connected HTTPS test environment, run `npm run dev:staging` and follow t
 | --- | --- |
 | `npm run dev:mock -- --port 5174 --strictPort` | Development server with local HTTP mock |
 | `npm run dev -- --port 5173 --strictPort` | Frontend connected to the HTTP API |
+| `npm run lint` | ESLint: TypeScript, React Hooks and layer boundaries |
 | `npm run check` | TypeScript verification |
 | `npm run build` | Production HTTP application with configured service origins |
 | `npm run build:connected` | Production SPA for a shared HTTPS API origin |
@@ -59,6 +60,7 @@ For a connected environment, copy [`.env.example`](.env.example) to `.env.local`
 ## Tests
 
 ```sh
+npm run lint
 npm run check
 npm run build
 npx playwright install chromium

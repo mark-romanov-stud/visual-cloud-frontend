@@ -56,6 +56,8 @@ The 38 regression checks include mock scenarios and HTTP capability checks; not 
 
 On 25 December 2026, the connected IMAGE and published Research batch passed a clean 43/43 local regression on Node.js 24 and Chromium, including three added IMAGE contract assertions and two real-aggregate Research checks. Staging IMAGE acceptance separately passed 1/1 in resumed-landscape/fresh-portrait mode (details in [STAGING](STAGING.md)). This does not claim public deployment or NFR03/B2 completion.
 
+On 26 December 2026, the component-architecture refactor passed all **44/44** local regression checks on Node.js 24 and Chromium, including the added shared-UI semantics test. ESLint (zero warnings), TypeScript, both production builds and the connected bundle origin check also passed. This is a local regression result; no additional cloud executions were needed.
+
 ## Reproduce the checks
 
 Install dependencies and Chromium once:
@@ -63,8 +65,10 @@ Install dependencies and Chromium once:
 ```sh
 npm ci
 npx playwright install chromium
+npm run lint
 npm run check
 npm run build
+npm run build:connected
 ```
 
 Production demo tests are available on the separate demo branch.
