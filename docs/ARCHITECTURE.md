@@ -17,6 +17,7 @@ flowchart TD
   L --> API
   R --> API
   H --> API
+  H --> Observed[Published research aggregate exports]
   API --> C[Public contracts and runtime decoders]
   API --> T[Transport interface]
   T --> HTTP[HTTP, XHR, SSE]
@@ -32,7 +33,7 @@ flowchart TD
 | `src/workflows/` | Workflow list, graph editing, validation, version selection and workflow API. |
 | `src/launch/` | Input selection and validation, forecast, execution intent. |
 | `src/runs/` | Snapshot reconciliation, live status, metrics, details and artifacts. |
-| `src/history/`, `src/research/`, `src/registration/` | History, comparisons and registration views; capability-gated where service support is absent. |
+| `src/history/`, `src/research/`, `src/registration/` | History and registration demo views; separate observed Research view backed by published aggregate exports. |
 | `src/api.ts`, `src/api/` | API facade, response decoding, errors and transport contracts. |
 | `src/contracts/` | Public wire types; proposed demo extensions remain separate. |
 | `mock/` | Development-only HTTP middleware and deterministic test fixtures. |
@@ -40,7 +41,7 @@ flowchart TD
 
 ## State and data boundaries
 
-Workflow IDs, version IDs and run IDs are distinct. A saved version is immutable; each run references a version and an input. Transient editor state remains separate from the persisted graph so save conflicts do not silently overwrite a draft. Server payloads are decoded before entering the view model; nullable metrics are not converted into zero.
+Workflow IDs, version IDs and run IDs are distinct. A saved version is immutable; each run references a version and an input. Transient editor state remains separate from the persisted graph so save conflicts do not silently overwrite a draft. Server payloads are decoded before entering the view model; nullable metrics are not converted into zero. Negotiated input capabilities determine compatible CSV/IMAGE operations, file types and limits. Results retain the server-validated dimensions where available.
 
 Save, upload and launch use request keys to recover ambiguous responses before submitting duplicate requests. Run status is reconciled from snapshots and an event stream. Authentication errors invalidate the session centrally, while individual screens handle field, operation and transport errors with appropriate loading and recovery states.
 
