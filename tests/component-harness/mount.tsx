@@ -42,6 +42,13 @@ switch (component) {
     </>);
     break;
   }
+  case 'mui-focus': {
+    const { Button, CssBaseline, ThemeProvider } = await import('@mui/material');
+    const { theme } = await import('../../src/app/theme');
+    await import('../../src/style.css');
+    root.render(<ThemeProvider theme={theme}><CssBaseline /><Button variant="outlined">Open workflow</Button></ThemeProvider>);
+    break;
+  }
   default:
     throw new Error('Select a component to mount.');
 }

@@ -39,6 +39,9 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--primary); outline-offset: 3px;
 }
+.MuiButtonBase-root:focus-visible, .MuiButtonBase-root.Mui-focusVisible {
+  outline: 2px solid var(--primary); outline-offset: 3px;
+}
 #main-content:focus { outline: none; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .brand-icon, .avatar {
