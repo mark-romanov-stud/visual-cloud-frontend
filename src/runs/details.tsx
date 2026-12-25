@@ -1,3 +1,4 @@
+import { PageHeader, Panel } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { imageDescription } from '../contracts/capabilities';
@@ -59,7 +60,7 @@ function CapacityEvidence({ capacity }: { capacity: NonNullable<Decision['candid
 
 function RuntimeDecision({ decision }: { decision: Decision }) {
   const { selected, policy, planNumber, inputId, fallback, explanation, sealedAt, candidates } = decision;
-  return <section className="panel run-panel" aria-label={`Execution decision ${planNumber}`}>
+  return <Panel as="section" className="run-panel" aria-label={`Execution decision ${planNumber}`}>
     <h2>Execution decision</h2>
     <p className="muted">Selection for planned attempt {planNumber} · {sealedAt ? dateLabel(sealedAt) : 'Decision not sealed yet'}</p>
     <p className={fallback ? 'run-warning' : undefined}>{fallback && <strong>Fallback · </strong>}{explanation}</p>
@@ -98,7 +99,7 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
       </div>
       <p className="muted">Predicted time and cost use estimates recorded at selection.</p>
     </>}
-  </section>;
+  </Panel>;
 }
 
 function ExecutionAttempt({ attempt }: { attempt: Attempt }) {
@@ -131,6 +132,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
   const runId = snapshot.run.id;
   const node = snapshot.workflow.nodes.find(item => item.id === nodeId);
   const state = snapshot.states.find(item => item.nodeId === nodeId);
+  const executionId = state?.executionId;
   const [details, setDetails] = useState<NodeDetails | null>(null);
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -143,7 +145,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
     setError(false);
     void api.request('runs', path, decodeNodeDetails, { signal: controller.signal }).then(result => {
       if (controller.signal.aborted) return;
-      if (result.runId !== runId || result.nodeId !== nodeId || (state && result.executionId !== state.executionId)) {
+      if (result.runId !== runId || result.nodeId !== nodeId || (executionId !== undefined && result.executionId !== executionId)) {
         throw new Error('Unexpected execution identity.');
       }
       setDetails(result);
@@ -154,7 +156,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
       }
     });
     return () => controller.abort();
-  }, [runId, nodeId, state?.executionId, snapshot, revision]);
+  }, [runId, nodeId, executionId, snapshot, revision]);
 
   return <div className="page run-page" onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -162,7 +164,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
       close();
     }
   }}>
-    <header className="page-header run-heading">
+    <PageHeader className="run-heading">
       <div>
         <p className="run-path">Workflows / {snapshot.workflow.name} / Inspect block</p>
         <h1>Inspect block</h1>
@@ -172,9 +174,9 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
         {refresh && <Button size="small" variant="outlined" onClick={refresh}>Refresh measurements</Button>}
         <Button ref={back} size="small" variant="outlined" onClick={close}>Back to run</Button>
       </div>
-    </header>
+    </PageHeader>
     <div className="run-details-grid">
-      <section className="panel run-panel" aria-label="Block summary">
+      <Panel as="section" className="run-panel" aria-label="Block summary">
         <h2>{node?.title ?? 'Workflow block'}</h2>
         <RunStatus value={state?.status ?? details?.status ?? 'PENDING'} />
         {state?.reason && <p className="run-warning">{state.reason}</p>}
@@ -188,17 +190,17 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
         {details?.reason && details.reason !== state?.reason && <p className="run-warning">{details.reason}</p>}
         {details && details.attempts.length > 0 &&
           details.attempts.map(attempt => <ExecutionAttempt key={attempt.id} attempt={attempt} />)}
-      </section>
+      </Panel>
       <div className="run-detail-decisions">
-        {error && <div className="panel run-panel" role="alert">
+        {error && <Panel className="run-panel" role="alert">
           <p>Could not load this block’s details.</p>
           <Button size="small" variant="outlined" onClick={() => setRevision(value => value + 1)}>Retry</Button>
-        </div>}
-        {!error && !details && <div className="panel run-panel" role="status">Loading execution details…</div>}
-        {details && !details.decisions.length && <div className="panel run-panel">
+        </Panel>}
+        {!error && !details && <Panel className="run-panel" role="status">Loading execution details…</Panel>}
+        {details && !details.decisions.length && <Panel className="run-panel">
           <h2>Execution decision</h2>
           <p className="muted">No execution decision recorded.</p>
-        </div>}
+        </Panel>}
         {details?.decisions.map(decision => <RuntimeDecision key={decision.id} decision={decision} />)}
       </div>
     </div>

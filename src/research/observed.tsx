@@ -1,3 +1,4 @@
+import { Feedback, PageHeader, Panel } from '../shared/ui';
 import { useState } from 'react'
 import observed from '../../fixtures/research-observed.json'
 import b1 from '../../fixtures/research-b1-full-cost.json'
@@ -54,7 +55,7 @@ function Ratio({ value }: { value: number | null }) {
 }
 
 function FinalB1() {
-  return <section className="panel observed-section" aria-labelledby="b1-heading">
+  return <Panel as="section" className="observed-section" aria-labelledby="b1-heading">
     <div className="observed-section-header">
       <div>
         <p className="observed-eyebrow">Full-cost evaluation</p>
@@ -87,7 +88,7 @@ function FinalB1() {
       </table>
     </div>
     <p className="muted observed-note">Published B1 full-cost result · status taken from the verified export and unrounded values, not the historical cost model.</p>
-  </section>
+  </Panel>
 }
 
 function ModeChart({ rows, title, kind }: { rows: ObservedRow[]; title: string; kind: 'time' | 'cost' }) {
@@ -124,7 +125,7 @@ function HistoricalResearch() {
   const rows = phaseRows.filter(row => workload(row) === selectedGroup)
   const hasExtendedCorrectness = rows.some(row => row.mismatched !== undefined || row.unverified !== undefined)
 
-  return <section className="panel observed-section" aria-labelledby="historical-heading">
+  return <Panel as="section" className="observed-section" aria-labelledby="historical-heading">
     <div className="observed-section-header">
       <div>
         <p className="observed-eyebrow">Historical observations</p>
@@ -150,9 +151,9 @@ function HistoricalResearch() {
         {groups.map(key => <option key={key} value={key}>{displayWorkload(key)}</option>)}
       </select></label>
     </div>
-    <p role="status" className="observed-phase-summary">
+    <Feedback kind="status" className="observed-phase-summary">
       {displayPhase(phase)} · {phaseRows.length} conditions · {phaseRows.reduce((total, row) => total + row.trials, 0)} runs · {phaseRows.reduce((total, row) => total + row.verifiedCorrect, 0)} verified correct
-    </p>
+    </Feedback>
     {rows.length ? <>
       <div className="observed-charts">
         <ModeChart rows={rows} title="Median end-to-end time (ms)" kind="time" />
@@ -179,20 +180,20 @@ function HistoricalResearch() {
           })}</tbody>
         </table>
       </div>
-    </> : <p role="status">No aggregate records are available for this selection.</p>}
+    </> : <Feedback kind="status">No aggregate records are available for this selection.</Feedback>}
     <p className="muted observed-note">Times are medians, costs are modeled means. Time and cost sample sizes are reported independently. Missing rows do not represent failed runs or zero cost.</p>
-  </section>
+  </Panel>
 }
 
 export default function ObservedResearch() {
   return <section className="page observed-research">
-    <header className="page-header">
+    <PageHeader>
       <div>
         <h1>Research comparison</h1>
         <p className="muted">Published measurements · CSV and IMAGE</p>
       </div>
       <span className="observed-badge">Static research export</span>
-    </header>
+    </PageHeader>
     <FinalB1 />
     <HistoricalResearch />
   </section>
