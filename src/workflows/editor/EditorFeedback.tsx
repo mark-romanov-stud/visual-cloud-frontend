@@ -1,0 +1,50 @@
+import { Button } from '@mui/material'
+import { Feedback } from '../../shared/ui'
+import type { Ref } from 'react'
+import type { Block, Diagnostic } from '../graph'
+import { diagnosticNode } from './diagnostics'
+
+interface FeedbackProps {
+  loading: boolean
+  loadError: string
+  message: string
+  errors: Diagnostic[]
+  nodes: Block[]
+  diagnostics: Ref<HTMLDivElement>
+  workflowId?: string
+  hasConflict: boolean
+  correlationId: string | null
+  copied: boolean
+  retryLoad: () => void
+  copyDiagnostics: () => void
+}
+
+export function EditorFeedback({ loading, loadError, message, errors, nodes, diagnostics, workflowId, hasConflict, correlationId, copied, retryLoad, copyDiagnostics }: FeedbackProps) {
+  return <>
+    {loading && <Feedback as="div" kind="status" className="panel wf-state">Loading the editor…</Feedback>}
+    {loadError && <Feedback as="div" kind="alert" className="panel wf-state"><p>{loadError}</p><Button variant="outlined" onClick={retryLoad}>Try again</Button></Feedback>}
+
+    {message && (
+      <div className="panel wf-diagnostics" role="alert" ref={diagnostics} tabIndex={-1}>
+        <strong>{message}</strong>
+        {errors.length > 0 && (
+          <ul>
+            {errors.map((item, index) => {
+              const node = nodes.find((candidate) => candidate.id === diagnosticNode(item, nodes))
+              return <li key={`${item.path}:${index}`}>{node ? `${node.data.title || 'Block'}: ` : ''}{item.message}</li>
+            })}
+          </ul>
+        )}
+        {hasConflict && workflowId && (
+          <a href={`/workflows/${encodeURIComponent(workflowId)}/edit`} target="_blank" rel="noopener">
+            Review the latest version in a new tab
+          </a>
+        )}
+        {correlationId && (
+          <Button size="small" variant="text" onClick={copyDiagnostics}>{copied ? 'Diagnostics ID copied' : `Copy diagnostics ID: ${correlationId}`}</Button>
+        )}
+      </div>
+    )}
+
+  </>
+}

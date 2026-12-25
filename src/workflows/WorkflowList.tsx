@@ -1,3 +1,4 @@
+import { Feedback, PageHeader, Panel } from '../shared/ui';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { isMock } from '../api'
@@ -125,10 +126,10 @@ export function WorkflowList({ navigate, capabilities }: Props) {
 
   return (
     <section className="page wf-page">
-      <header className="page-header wf-heading">
+      <PageHeader className="wf-heading">
         <h1>My workflows</h1>
         <Button className="wf-authoring" size="small" variant="contained" onClick={create}>Create workflow</Button>
-      </header>
+      </PageHeader>
       <p className="wf-narrow-note muted">Use a wider screen to create or edit workflows.</p>
 
       {isMock && (
@@ -146,10 +147,10 @@ export function WorkflowList({ navigate, capabilities }: Props) {
           </label>
         </div>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <Feedback kind="status">{notice}</Feedback>}
 
       {visibleItems.length > 0 && (
-        <div className="panel wf-table-wrap">
+        <Panel className="wf-table-wrap">
           <table className="wf-table" role="table" aria-label="Saved workflows">
             <thead role="rowgroup">
               <tr role="row"><th scope="col">Name</th><th scope="col">Version</th><th scope="col">Created</th><th scope="col"><span className="wf-sr">Actions</span></th></tr>
@@ -204,13 +205,13 @@ export function WorkflowList({ navigate, capabilities }: Props) {
               })}
             </tbody>
           </table>
-        </div>
+        </Panel>
       )}
 
-      {loading && <div className="panel wf-state" role="status">Loading your saved workflows…</div>}
+      {loading && <Panel className="wf-state" role="status">Loading your saved workflows…</Panel>}
 
       {error && (
-        <div className="panel wf-state" role="alert">
+        <Panel className="wf-state" role="alert">
           <strong>Workflows could not be loaded</strong>
           <p className="muted">Check your connection and try again.</p>
           <Button
@@ -218,18 +219,18 @@ export function WorkflowList({ navigate, capabilities }: Props) {
             variant="outlined"
             onClick={() => cursor !== null ? void loadMore() : setInitialLoad((value) => value + 1)}
           >Try again</Button>
-        </div>
+        </Panel>
       )}
 
       {!loading && !error && items.length === 0 && cursor === null && (
-        <div className="panel wf-state">
+        <Panel className="wf-state">
           <strong>No workflows yet</strong>
           <p className="muted">Create a workflow to start processing {capabilities.kinds.includes('IMAGE') ? 'CSV or image' : 'CSV'} files.</p>
           <Button className="wf-authoring" size="small" variant="contained" onClick={create}>Create workflow</Button>
-        </div>
+        </Panel>
       )}
       {!loading && !error && isMock && search.trim() && visibleItems.length === 0 && items.length > 0 && (
-        <div className="panel wf-state" role="status">No matches in loaded workflows.</div>
+        <Panel className="wf-state" role="status">No matches in loaded workflows.</Panel>
       )}
 
       {!loading && !error && cursor !== null && (
@@ -259,7 +260,7 @@ export function WorkflowList({ navigate, capabilities }: Props) {
               ) : (
                 <p>Archive {action?.workflow.name}? The workflow leaves the active list. Saved versions and previous runs stay available.</p>
               )}
-              {actionError && <p className="wf-field-error" role="alert">{actionError}</p>}
+              {actionError && <Feedback kind="alert" className="wf-field-error">{actionError}</Feedback>}
             </DialogContent>
             <DialogActions>
               <Button autoFocus={action?.kind === 'archive'} disabled={pending} onClick={() => setAction(null)}>Cancel</Button>
