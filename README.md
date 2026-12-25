@@ -39,6 +39,10 @@ Open the URL printed by Vite. The local mock accepts the synthetic test account 
 
 The separately published **demo** branch provides the self-contained Interactive Demo, including the static browser sandbox and Netlify deployment configuration. It builds on the same frontend and contracts.
 
+## AWS staging
+
+For the connected HTTPS test environment, run `npm run dev:staging` and follow the [staging integration and browser acceptance guide](docs/STAGING.md).
+
 ## Development and API integration
 
 | Command | Purpose |
