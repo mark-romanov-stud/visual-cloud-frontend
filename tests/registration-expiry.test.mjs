@@ -48,6 +48,11 @@ test('S08 registration · unavailable on HTTP and no registration request', { ti
   const page = await browser.newPage()
   t.after(() => page.close())
   const requests = []
+  await page.route('**/api/v1/auth/session', route => route.fulfill({
+    status: 401,
+    json: { error: { code: 'AUTH_REQUIRED', message: 'Sign in to continue.', field_errors: [] } },
+    headers: { 'Access-Control-Allow-Origin': httpOrigin, 'Access-Control-Allow-Credentials': 'true' },
+  }))
   page.on('request', request => { if (request.resourceType() !== 'document') requests.push(request.url()) })
   await page.goto(httpOrigin + '/login')
   assert.equal(await page.getByRole('link', { name: 'Create demo account' }).count(), 0)

@@ -1,3 +1,4 @@
+import { Feedback, PageHeader, Panel } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react'
 import Button from '@mui/material/Button'
 import scenarios from '../../fixtures/ui-scenarios.json'
@@ -70,7 +71,7 @@ function SyntheticTrials({ close }: { close: () => void }) {
     target?.focus()
   }, [selected])
 
-  return <section id="research-synthetic-trials" className="panel research-trials" aria-labelledby="research-trials-heading"
+  return <Panel as="section" id="research-synthetic-trials" className="research-trials" aria-labelledby="research-trials-heading"
     onKeyDown={event => {
       if (event.key !== 'Escape') return
       event.preventDefault()
@@ -93,16 +94,16 @@ function SyntheticTrials({ close }: { close: () => void }) {
       {selected.verification?.note && <p className="muted">{selected.verification.note}</p>}
     </>}
     <div hidden={!!selected}>
-      {status === 'loading' && <p role="status">Loading synthetic trials…</p>}
+      {status === 'loading' && <Feedback kind="status">Loading synthetic trials…</Feedback>}
       {status === 'error' && <>
-        <p role="alert">Could not load synthetic trials.</p>
+        <Feedback kind="alert">Could not load synthetic trials.</Feedback>
         <Button size="small" onClick={() => {
           setStatus('loading')
           setAttempt(attempt + 1)
           heading.current?.focus()
         }}>Retry</Button>
       </>}
-      {status === 'ready' && (trials.length === 0 ? <p role="status">No synthetic trials for this condition.</p> :
+      {status === 'ready' && (trials.length === 0 ? <Feedback kind="status">No synthetic trials for this condition.</Feedback> :
         <div className="research-table research-trial-table">
           <table className="run-table" aria-label="Synthetic Auto balanced trials">
             <thead><tr>
@@ -121,7 +122,7 @@ function SyntheticTrials({ close }: { close: () => void }) {
         </div>)}
       <Button size="small" onClick={close}>Close trials</Button>
     </div>
-  </section>
+  </Panel>
 }
 
 export default function Research() {
@@ -140,7 +141,7 @@ export default function Research() {
   const currency = exported ? observed.currency : synthetic?.comparison_group.currency
 
   return <section className="page research-page">
-    <header className="page-header">
+    <PageHeader>
       <div>
         <h1>Research comparison</h1>
         <p className="muted">CSV benchmark · local preview</p>
@@ -152,9 +153,9 @@ export default function Research() {
         <option value="synthetic">Synthetic examples</option>
         <option value="export">BE-11 static export</option>
       </select></label>
-    </header>
+    </PageHeader>
 
-    {exported ? <section className="panel research-context" aria-label="Export scope">
+    {exported ? <Panel as="section" className="research-context" aria-label="Export scope">
       <strong>Observed CSV runs · synthetic tariffs</strong>
       <p className="muted">{observed.protocol_version} · {observed.date} · {observed.region} · Cost model v{observed.cost_model_version}</p>
       <p className="muted">{observed.accounting_scope} Aggregate export. Trial details are unavailable.</p>
@@ -168,12 +169,12 @@ export default function Research() {
         </select></label>
       </div>
       <p>{phaseLabel(phase)} · {phaseRows.length} conditions · {phaseRows.reduce((total, row) => total + row.trials_total, 0)} runs</p>
-    </section> : <section className="panel research-context" aria-label="Synthetic scope">
+    </Panel> : <Panel as="section" className="research-context" aria-label="Synthetic scope">
       <strong>Synthetic examples · illustrative values</strong>
       {synthetic && <p className="muted">{synthetic.comparison_group.protocol_version} · {phaseLabel(synthetic.comparison_group.dataset_split)} · {synthetic.comparison_group.input_volume} / {synthetic.comparison_group.arrival_pattern}</p>}
-    </section>}
+    </Panel>}
 
-    <div className="panel research-table">
+    <Panel className="research-table">
       <p className="research-scroll-hint" aria-hidden="true">Swipe horizontally to compare all measures →</p>
       <div className="research-mode-cards" aria-label="Comparison by execution mode">
         {modes.map(([mode, label]) => {
@@ -221,7 +222,7 @@ export default function Research() {
           </tr>
         })}</tbody>
       </table>
-    </div>
+    </Panel>
 
     {!exported && showDetails && <SyntheticTrials close={() => {
       setShowDetails(false)

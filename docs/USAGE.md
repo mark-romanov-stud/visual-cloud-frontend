@@ -5,14 +5,14 @@ The workspace is designed for repeatable file-processing tasks. A workflow descr
 ## Create and save a workflow
 
 1. Open **My workflows** and create a workflow on a desktop or tablet.
-2. Add compatible operations from the editor palette. A CSV workflow may validate a required column, filter rows, transform a numeric value and export the result.
+2. Add compatible operations from the editor palette. A CSV workflow may validate, filter, transform and export rows. When the session offers IMAGE, select the input kind before adding blocks, connect Resize to Export image, and set the format (PNG or JPEG), image dimensions and JPEG quality in the inspector.
 3. Connect the operations in sequence and configure their parameters in the inspector.
 4. Save the workflow. Validation identifies incomplete or incompatible graphs before they can be used.
 5. Open the saved version to configure an execution. Editing a workflow does not modify an existing run's saved graph.
 
 ## Execute and monitor
 
-1. Choose a CSV file or a bundled sample in the separate interactive demo.
+1. Choose a compatible CSV or static PNG/JPEG (as advertised by the connected API), or a bundled CSV sample in the separate interactive demo.
 2. Review file validation and the available forecast estimates.
 3. Select a priority (balanced, fastest or cheapest) and launch the workflow when eligible.
 4. Observe the overall status and individual operation states. Open a block to inspect its details.
@@ -44,4 +44,4 @@ The phone layout supports opening saved workflows, running them, and inspecting 
 
 ## History and research
 
-The demonstration includes a history view for inspecting previous executions and opening a run by its identifier. Research presents aggregate CSV experiment results with time and cost metrics separated from illustrative detail records. A preview of registration and selected future input capabilities is also included. These demonstration features are not a substitute for missing production API operations; see [API integration](API.md).
+The demonstration includes a history view for inspecting previous executions and opening a run by its identifier. In connected mode, Research presents published CSV and IMAGE aggregate comparisons, with phases and sample sizes separated from the final full-cost B1 result. Individual historical trials are unavailable. The demo retains its explicitly labeled illustrative views. A preview of registration and selected future input capabilities is also included. These demonstration features are not a substitute for missing production API operations; see [API integration](API.md).

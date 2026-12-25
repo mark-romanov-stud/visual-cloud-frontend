@@ -1,4 +1,5 @@
 import { api } from '../api';
+import { readImageMetadata, type ImageMetadata, type InputKind } from '../contracts/capabilities';
 
 import { runPriorities, runStatuses } from '../contracts/runs';
 import type { CreateRunRequest, ForecastAlternative, ForecastRequest, RunPriority } from '../contracts/runs';
@@ -11,6 +12,8 @@ export interface UploadedFile {
   name: string;
   size: number;
   expiresAt: number | null;
+  kind: InputKind;
+  image: ImageMetadata | null;
 }
 
 export interface Alternative {
@@ -29,12 +32,14 @@ export interface Forecast {
   inputId: string;
   expiresAt: number;
   currency: string;
+  accountingScope: string | null;
   alternatives: Alternative[];
 }
 
 export interface UploadIntent {
   file: File;
   key: string;
+  kind: InputKind;
 }
 
 export type RunIntent = CreateRunRequest & { forecast_id: string };
@@ -61,18 +66,20 @@ function timestamp(value: unknown): number {
   return time;
 }
 
-function readUpload(value: unknown): UploadedFile {
+export function readUpload(value: unknown, kind: InputKind): UploadedFile {
   if (!isRecord(value) || !isRecord(value.validation) || !isRecord(value.availability)
       || typeof value.id !== 'string' || !value.id || typeof value.original_name !== 'string'
-      || !isNonnegativeInt(value.size_bytes) || value.media_kind !== 'CSV'
+      || !isNonnegativeInt(value.size_bytes) || value.media_kind !== kind
       || value.validation.state !== 'PASSED' || value.availability.can_download !== true
       || value.state !== 'COMPLETE') {
-    throw new Error('The API did not confirm a usable CSV upload.');
+    throw new Error(`The API did not confirm a usable ${kind} upload.`);
   }
   return {
     id: value.id,
     name: value.original_name,
     size: value.size_bytes,
+    kind,
+    image: kind === 'IMAGE' ? readImageMetadata(value) : null,
     expiresAt: value.expires_at === null ? null : timestamp(value.expires_at),
   };
 }
@@ -113,6 +120,7 @@ function readForecast(value: unknown, versionId: string, inputId: string): Forec
     inputId,
     expiresAt: timestamp(value.expires_at),
     currency: value.currency,
+    accountingScope: typeof value.accounting_scope === 'string' ? value.accounting_scope : null,
     alternatives: value.alternatives.map((item: unknown, index) => readAlternative(item, priorities[index])),
   };
 }
@@ -128,15 +136,15 @@ function readAccepted(value: unknown, intent: RunIntent): string {
   return value.run_id;
 }
 
-export function uploadCsv(intent: UploadIntent, signal: AbortSignal, onProgress: Progress) {
+export function uploadInput(intent: UploadIntent, signal: AbortSignal, onProgress: Progress) {
   const form = new FormData();
   form.set('file', intent.file);
   form.set('upload_request_key', intent.key);
-  return api.upload('uploads', '/uploads', readUpload, form, { signal, onProgress });
+  return api.upload('uploads', '/uploads', value => readUpload(value, intent.kind), form, { signal, onProgress });
 }
 
-export function findUpload(key: string, signal: AbortSignal) {
-  return api.request('uploads', `/uploads/by-request/${encodeURIComponent(key)}`, readUpload,
+export function findUpload(intent: UploadIntent, signal: AbortSignal) {
+  return api.request('uploads', `/uploads/by-request/${encodeURIComponent(intent.key)}`, value => readUpload(value, intent.kind),
     { signal: withTimeout(signal) });
 }
 

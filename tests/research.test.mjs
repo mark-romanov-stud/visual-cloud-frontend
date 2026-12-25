@@ -98,7 +98,7 @@ test('A15 · synthetic trial loading, demo details, retry, and empty states', as
   await page.getByText('No synthetic trials for this condition.', { exact: true }).waitFor()
 })
 
-test('A15 · HTTP mode keeps Research unavailable', { skip: !httpOrigin }, async (t) => {
+test('A15 · HTTP mode displays published research without requesting an unavailable API', { skip: !httpOrigin }, async (t) => {
   const page = await browser.newPage()
   t.after(() => page.close())
   const fixtures = JSON.parse(await readFile(new URL(
@@ -114,7 +114,9 @@ test('A15 · HTTP mode keeps Research unavailable', { skip: !httpOrigin }, async
     if (new URL(request.url()).pathname.startsWith('/api/v1/research')) requests.push(request.url())
   })
   await page.goto(httpOrigin + '/research')
-  await page.getByRole('heading', { name: 'Resource unavailable' }).waitFor()
-  assert.equal(await page.getByRole('link', { name: 'Research', exact: true }).count(), 0)
+  await page.getByRole('heading', { name: 'Research comparison' }).waitFor()
+  await page.getByRole('heading', { name: 'Final B1 result' }).waitFor()
+  assert.equal(await page.getByRole('link', { name: 'Research', exact: true }).count(), 1)
+  assert.equal(await page.getByRole('button', { name: 'Trial details' }).count(), 0)
   assert.deepEqual(requests, [])
 })

@@ -1,5 +1,6 @@
 import { api, isMock, items as array, record as object } from '../api'
 
+import type { InputKind } from '../contracts/capabilities'
 import type { CursorPage } from '../contracts/http'
 import type { MockWorkflowCommand, MockWorkflowPayload } from '../contracts/proposed'
 import type {
@@ -190,9 +191,9 @@ export function getWorkflowVersion(id: string, signal?: AbortSignal) {
   return api.request('workflows', `/workflow-versions/${encodeURIComponent(id)}`, decodeWorkflowVersion, { signal })
 }
 
-export async function getOperations(signal: AbortSignal) {
+export async function getOperations(signal: AbortSignal, kind: InputKind = 'CSV') {
   const result = await api.request(
-    'workflows', '/operations', (value) => page(value, decodeOperation), { signal },
+    'workflows', kind === 'CSV' ? '/operations' : `/operations?input_kind=${kind}`, (value) => page(value, decodeOperation), { signal },
   )
   return result.items
 }
@@ -207,4 +208,13 @@ export function lookupSave(key: string, signal: AbortSignal) {
 
 export function launchPath(workflowId: string, versionId: string): string {
   return `/workflows/${encodeURIComponent(workflowId)}/versions/${encodeURIComponent(versionId)}/launch`
+}
+
+/** Derive input kind from the root block of the published sequential graph. */
+export function workflowInputKind(version: WorkflowVersion): InputKind | null {
+  const incoming = new Set(version.graph.edges.map(edge => edge.target_node_id));
+  const roots = version.graph.nodes.filter(node => !incoming.has(node.id));
+  if (roots.length !== 1) return null;
+  const kind = version.operations.find(operation => operation.id === roots[0].operation_version_id)?.input_kind;
+  return kind === 'CSV' || kind === 'IMAGE' ? kind : null;
 }

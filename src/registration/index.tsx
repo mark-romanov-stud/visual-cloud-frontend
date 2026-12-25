@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { AuthLayout } from '../auth/AuthLayout'
+import { Feedback, LabelledInput } from '../shared/ui'
 import type { RegistrationLayoutField } from '../contracts/proposed'
 
 const fieldIds = {
@@ -29,8 +31,7 @@ export default function Registration({ brand, signIn }: { brand: ReactNode; sign
     setPreview(true)
   }
 
-  return <main className="login">
-    <header className="login-brand">{brand}<span className="mode">Local demo</span></header>
+  return <AuthLayout brand={brand} showMode>
     {preview
       ? <section className="login-form">
         <h1 ref={heading} tabIndex={-1}>Demo workspace</h1>
@@ -41,20 +42,16 @@ export default function Registration({ brand, signIn }: { brand: ReactNode; sign
       : <form className="login-form" onSubmit={submit} autoComplete="off">
         <h1 ref={heading} tabIndex={-1}>Registration demo</h1>
         <p className="muted">Use fictional values only. This preview does not create an account.</p>
-        <label htmlFor={fieldIds.email}>Email</label>
-        <input id={fieldIds.email} inputMode="email" required />
-        <label htmlFor={fieldIds.username}>Username</label>
-        <input id={fieldIds.username} required />
-        <label htmlFor={fieldIds.password}>Password</label>
-        <input id={fieldIds.password} ref={password} type="password" autoComplete="new-password" required
+        <LabelledInput label="Email" id={fieldIds.email} inputMode="email" required />
+        <LabelledInput label="Username" id={fieldIds.username} required />
+        <LabelledInput label="Password" id={fieldIds.password} ref={password} type="password" autoComplete="new-password" required
           onChange={() => setMismatch(false)} />
-        <label htmlFor={fieldIds.confirm_password}>Confirm password</label>
-        <input id={fieldIds.confirm_password} ref={confirmation} type="password" autoComplete="new-password" required
+        <LabelledInput label="Confirm password" id={fieldIds.confirm_password} ref={confirmation} type="password" autoComplete="new-password" required
           aria-invalid={mismatch} aria-describedby={mismatch ? 'demo-password-error' : undefined}
           onChange={() => setMismatch(false)} />
-        {mismatch && <p id="demo-password-error" className="error" role="alert">Passwords do not match.</p>}
+        {mismatch && <Feedback id="demo-password-error" className="error" kind="alert">Passwords do not match.</Feedback>}
         <button className="primary" type="submit">Preview empty workspace</button>
         {signIn}
       </form>}
-  </main>
+  </AuthLayout>
 }

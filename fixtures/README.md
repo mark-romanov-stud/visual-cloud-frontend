@@ -17,3 +17,21 @@ SHA-256 (copied bytes; verified against the source files):
 | `input-repeat.csv` | `fb1c8af7d69856ec6329e03bcd2685e1f3f5d20acc3cce0ac4ffe0f91ec17afa` |
 | `input-valid.csv` | `a525cbd15b147e1eaf0593df52e2fec376715a0f6c3496d77428fb1868735467` |
 | `ui-scenarios.json` | `066e4b72cbb57fcdc28fd3c37ed0311fca42884c2fbd05e1fcfa4070594dbf12` |
+
+## IMAGE test inputs
+
+`image/landscape.png` and `image/portrait.jpg` are the synthetic BE-12 fixtures supplied in the 25 December frontend integration handoff. Preserve their bytes. The browser acceptance verifies metadata and actual downloaded JPEG/PNG dimensions, not byte equality across codec versions.
+
+| File | SHA-256 |
+| --- | --- |
+| `image/landscape.png` | `82b90b83374db3fdab6403fc4c144aa4ba3462558dbc526d0fb4ce6f2147d2b6` |
+| `image/portrait.jpg` | `d9766f81c35e9498dbf2fc9df76a533ca95dee037266e7a9c5b27e535114052b` |
+
+## Published research aggregates (25 December 2026 handoff)
+
+`research-observed.json` preserves 30 historical aggregate conditions each for CSV and IMAGE (24 evaluation and six calibration). Both have limited historical modeled-cost scopes, which are listed per dataset. `research-b1-full-cost.json` is the separately published final conservative full-cost B1 assessment: 6/8 workloads confirmed at the two 1.20 thresholds, one CSV time failure and one CSV cost unconfirmed. The full-cost values must not be merged into the historical model. No raw trial-level data is supplied.
+
+| File | SHA-256 |
+| --- | --- |
+| `research-observed.json` | `f3de248b0d389ab392f2e1bd15f15e94238cc891c2d006b11443cadbd2981282` |
+| `research-b1-full-cost.json` | `0f8ef535fbc3d5e4370bf07889a3d94318b9a60e54377c73d1c37a8d5b4f77ce` |

@@ -3,6 +3,8 @@ import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import { createMockMiddleware } from './mock/server.mjs'
 
 export default defineConfig(({ mode }) => ({
+  // Do not share optimized dependency state between mock and HTTP developers/tests.
+  cacheDir: `node_modules/.vite/${mode}`,
   esbuild: { jsx: 'automatic' },
   build: {
     rolldownOptions: {

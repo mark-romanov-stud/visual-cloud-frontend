@@ -30,6 +30,18 @@ switch (component) {
     root.render(<AdvancedInputPreview />);
     break;
   }
+  case 'shared-ui': {
+    const { PageHeader, Panel, LabelledInput, Feedback } = await import('../../src/shared/ui');
+    root.render(<>
+      <PageHeader className="example-heading"><h1>Shared UI</h1></PageHeader>
+      <Panel as="section" className="example-panel" aria-label="Example settings">
+        <LabelledInput id="example-email" label="Email" type="email" required />
+        <Feedback kind="status">Saving</Feedback>
+        <Feedback kind="alert" as="div">Could not save</Feedback>
+      </Panel>
+    </>);
+    break;
+  }
   default:
     throw new Error('Select a component to mount.');
 }

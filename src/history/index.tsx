@@ -1,3 +1,4 @@
+import { Feedback, PageHeader, Panel } from '../shared/ui';
 import { useEffect, useState } from 'react'
 import Button from '@mui/material/Button'
 import scenarios from '../../fixtures/ui-scenarios.json'
@@ -49,21 +50,21 @@ export default function History({ userId, navigate }: {
   const canAdvance = (page + 1) * pageSize < filtered.length
 
   return <section className="page history-page">
-    <header className="page-header">
+    <PageHeader>
       <h1>Run history</h1>
       <span className="muted">Demo runs</span>
-    </header>
+    </PageHeader>
 
-    {phase === 'loading' && <p role="status">Loading run history…</p>}
-    {phase === 'error' && <div className="panel history-controls">
-      <p className="error" role="alert">Could not load run history.</p>
+    {phase === 'loading' && <Feedback kind="status">Loading run history…</Feedback>}
+    {phase === 'error' && <Panel className="history-controls">
+      <Feedback kind="alert" className="error">Could not load run history.</Feedback>
       <Button variant="outlined" size="small" onClick={() => {
         setPhase('loading')
         setAttempt(attempt + 1)
       }}>Retry</Button>
-    </div>}
+    </Panel>}
     {phase === 'ready' && <>
-      <div className="panel toolbar history-controls" role="group" aria-label="Run filters">
+      <Panel className="toolbar history-controls" role="group" aria-label="Run filters">
         <label>Status
           <select value={status} onChange={event => {
             setStatus(event.currentTarget.value)
@@ -83,8 +84,8 @@ export default function History({ userId, navigate }: {
               <option key={value} value={value}>{readablePriority(value)}</option>)}
           </select>
         </label>
-      </div>
-      {visible.length ? <div className="panel run-table-wrap">
+      </Panel>
+      {visible.length ? <Panel className="run-table-wrap">
         <ul className="history-cards" aria-label="Run history">
           {visible.map(item => {
             const path = '/runs/' + encodeURIComponent(item.run_id)
@@ -131,10 +132,10 @@ export default function History({ userId, navigate }: {
             </tr>
           })}</tbody>
         </table>
-      </div> : <p role="status">{items.length ? 'No runs match these filters.' : 'No runs yet.'}</p>}
+      </Panel> : <Feedback kind="status">{items.length ? 'No runs match these filters.' : 'No runs yet.'}</Feedback>}
       {(page > 0 || canAdvance) && <nav className="toolbar" aria-label="History pages">
         <Button size="small" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous page</Button>
-        <span role="status">Page {page + 1}</span>
+        <Feedback kind="status" as="span">Page {page + 1}</Feedback>
         <Button size="small" disabled={!canAdvance} onClick={() => setPage(page + 1)}>Next page</Button>
       </nav>}
     </>}

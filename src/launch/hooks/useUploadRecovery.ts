@@ -1,0 +1,91 @@
+import { useEffect, useRef, useState } from 'react';
+import { ApiError } from '../../api';
+import { validFileExtension, type InputCapabilities, type InputKind } from '../../contracts/capabilities';
+import { findUpload, uploadInput, type UploadedFile, type UploadIntent } from '../api';
+import { ambiguous, apiProblem, eligibleAfter, fileLimitLabel, type Recovery, type UploadState } from '../model';
+
+export function useUploadRecovery(updateClock: (time: number) => void, refreshForecast: (file: UploadedFile) => Promise<void>) {
+  const [upload, setUpload] = useState<UploadState>({ kind: 'empty' });
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
+
+  function abortUpload() { controllerRef.current?.abort(); }
+
+  async function transfer(intent: UploadIntent, mode: Recovery) {
+    abortUpload();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const { signal } = controller;
+    const complete = (file: UploadedFile) => {
+      if (signal.aborted) return;
+      updateClock(Date.now());
+      setUpload({ kind: 'ready', file });
+      if (eligibleAfter(file.expiresAt, Date.now())) void refreshForecast(file);
+    };
+    const lookup = async () => {
+      if (signal.aborted) return;
+      setUpload({ kind: 'looking-up', intent });
+      try {
+        complete(await findUpload(intent, signal));
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof ApiError && error.status === 404) {
+          setUpload({
+            kind: 'failed', intent, recovery: 'send',
+            problem: { message: 'Upload was not confirmed. Retry this upload to continue.' },
+          });
+        } else {
+          setUpload({
+            kind: 'failed', intent, recovery: 'lookup',
+            problem: apiProblem(error, 'Upload confirmation is unavailable. Check again before retrying.'),
+          });
+        }
+      }
+    };
+    if (mode === 'lookup') {
+      await lookup();
+      return;
+    }
+    setUpload({ kind: 'uploading', intent, percent: null });
+    try {
+      complete(await uploadInput(intent, signal, (sent, total) => {
+        if (signal.aborted) return;
+        if (total !== null && total > 0 && sent >= total) setUpload({ kind: 'checking', intent });
+        else setUpload({
+          kind: 'uploading', intent,
+          percent: total !== null && total > 0 ? Math.floor(sent * 100 / total) : null,
+        });
+      }));
+    } catch (error) {
+      if (signal.aborted) return;
+      if (ambiguous(error)) await lookup();
+      else setUpload({ kind: 'failed', intent, problem: apiProblem(error, intent.kind === 'IMAGE' ? 'The image could not be uploaded.' : 'The CSV could not be uploaded.') });
+    }
+  }
+
+  function chooseUpload(file: File, kind: InputKind, capabilities: InputCapabilities) {
+    const intent = { key: crypto.randomUUID(), file, kind };
+    if (!validFileExtension(file.name, kind, capabilities.imageFormats) || file.size > capabilities.maxUploadBytes) {
+      setUpload({
+        kind: 'failed', intent,
+        problem: { message: file.size > capabilities.maxUploadBytes
+          ? `Choose ${kind === 'CSV' ? 'a CSV' : 'an image'} up to ${fileLimitLabel(capabilities.maxUploadBytes)}, inclusive.`
+          : kind === 'CSV' ? 'Choose a file with the .csv extension.'
+            : `This workflow requires a ${capabilities.imageFormats.join(' or ')} image.` },
+      });
+      return;
+    }
+    void transfer(intent, 'send');
+  }
+
+  function stopWaiting(intent: UploadIntent) {
+    abortUpload();
+    setUpload({ kind: 'failed', intent, recovery: 'lookup',
+      problem: { message: 'Upload interrupted. Check whether the file was received before retrying.' } });
+  }
+
+  function clearUpload() { setUpload({ kind: 'empty' }); }
+
+  return { upload, abortUpload, chooseUpload, transfer, stopWaiting, clearUpload };
+}

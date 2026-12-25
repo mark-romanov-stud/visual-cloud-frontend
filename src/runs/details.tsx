@@ -1,5 +1,7 @@
+import { PageHeader, Panel } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
+import { imageDescription } from '../contracts/capabilities';
 import { api } from '../api';
 import { FileDownload } from './artifacts';
 import { decodeNodeDetails, isTerminal, type NodeDetails, type RunSnapshot } from './model';
@@ -30,16 +32,35 @@ function ruleDescription(operation: NodeDetails['operation']) {
     case 'transform':
       return typeof rules.source === 'string' && typeof rules.target === 'string'
         ? `Rename ${rules.source} to ${rules.target}` : 'No data';
+    case 'resize':
+      return typeof rules.max_width === 'number' && typeof rules.max_height === 'number'
+        ? `Fit inside ${rules.max_width} × ${rules.max_height} px; output PNG` : 'No data';
     case 'export':
+      if (rules.format === 'PNG') return 'Export lossless PNG';
+      if (rules.format === 'JPEG') return `Export JPEG${typeof rules.quality === 'number' ? ` · quality ${rules.quality}` : ''}`;
       return rules.delimiter === ',' ? 'Delimit with a comma' : rules.delimiter === ';' ? 'Delimit with a semicolon' : 'No data';
     default:
       return 'No data';
   }
 }
 
+function fraction(value: number | null) {
+  return value === null ? 'No data' : `${(value * 100).toFixed(2)}%`;
+}
+
+function CapacityEvidence({ capacity }: { capacity: NonNullable<Decision['candidates'][number]['workerCapacity']> }) {
+  return <div className="run-table-note muted" aria-label="Worker capacity evidence">
+    <div>Window: {durationLabel(capacity.windowMs)} · provisioned: {durationLabel(capacity.provisionedMs)}</div>
+    <div>Processing: {durationLabel(capacity.processingMs)} · allocated: {capacity.allocatedMs === null ? 'No data' : `${capacity.allocatedMs} ms`}</div>
+    <div>Utilization: {fraction(capacity.utilization)} · idle: {fraction(capacity.idleFraction)}</div>
+    <div>Idle cost: {costLabel(capacity.idleCost, 'USD')}</div>
+    {capacity.load && <div>Load source: {capacity.load.sourceId ?? 'No data'} · busy: {durationLabel(capacity.load.busyMs)} · provisioned: {durationLabel(capacity.load.provisionedMs)}</div>}
+  </div>;
+}
+
 function RuntimeDecision({ decision }: { decision: Decision }) {
   const { selected, policy, planNumber, inputId, fallback, explanation, sealedAt, candidates } = decision;
-  return <section className="panel run-panel" aria-label={`Execution decision ${planNumber}`}>
+  return <Panel as="section" className="run-panel" aria-label={`Execution decision ${planNumber}`}>
     <h2>Execution decision</h2>
     <p className="muted">Selection for planned attempt {planNumber} · {sealedAt ? dateLabel(sealedAt) : 'Decision not sealed yet'}</p>
     <p className={fallback ? 'run-warning' : undefined}>{fallback && <strong>Fallback · </strong>}{explanation}</p>
@@ -70,6 +91,7 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
               <td title={option.costModel?.accountingScope}>{costLabel(option.predictedCost, option.costModel?.currency)}</td>
               <td title={option.observationId ?? undefined}>{option.evidence} · n={option.sampleCount}
                 {option.uncertainty && <span className="muted run-table-note">{option.uncertainty}</span>}
+                {option.workerCapacity && <CapacityEvidence capacity={option.workerCapacity} />}
               </td>
             </tr>)}
           </tbody>
@@ -77,7 +99,7 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
       </div>
       <p className="muted">Predicted time and cost use estimates recorded at selection.</p>
     </>}
-  </section>;
+  </Panel>;
 }
 
 function ExecutionAttempt({ attempt }: { attempt: Attempt }) {
@@ -86,8 +108,8 @@ function ExecutionAttempt({ attempt }: { attempt: Attempt }) {
     <div className="run-section-title"><h3>Attempt {attempt.number}</h3><RunStatus value={attempt.status} /></div>
     {attempt.safeMessage && <p className="run-warning">{attempt.safeMessage}</p>}
     <dl className="run-data">
-      <div><dt>Input</dt><dd>{attempt.input.name} · {sizeLabel(attempt.input.bytes)}</dd></div>
-      <div><dt>Output</dt><dd>{attempt.output ? `${attempt.output.name} · ${sizeLabel(attempt.output.bytes)}` : 'No file'}</dd></div>
+      <div><dt>Input</dt><dd>{attempt.input.name} · {sizeLabel(attempt.input.bytes)}{attempt.input.image && ` · ${imageDescription(attempt.input.image)}`}</dd></div>
+      <div><dt>Output</dt><dd>{attempt.output ? `${attempt.output.name} · ${sizeLabel(attempt.output.bytes)}${attempt.output.image ? ` · ${imageDescription(attempt.output.image)}` : ''}` : 'No file'}</dd></div>
       <div><dt>Queued</dt><dd>{dateLabel(attempt.queuedAt)}</dd></div>
       <div><dt>Started / finished</dt><dd>{dateLabel(attempt.startedAt)} / {dateLabel(attempt.finishedAt)}</dd></div>
       {attempt.errorCode && <div><dt>Failure category</dt><dd>{attempt.errorCode}</dd></div>}
@@ -110,6 +132,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
   const runId = snapshot.run.id;
   const node = snapshot.workflow.nodes.find(item => item.id === nodeId);
   const state = snapshot.states.find(item => item.nodeId === nodeId);
+  const executionId = state?.executionId;
   const [details, setDetails] = useState<NodeDetails | null>(null);
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -122,7 +145,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
     setError(false);
     void api.request('runs', path, decodeNodeDetails, { signal: controller.signal }).then(result => {
       if (controller.signal.aborted) return;
-      if (result.runId !== runId || result.nodeId !== nodeId || (state && result.executionId !== state.executionId)) {
+      if (result.runId !== runId || result.nodeId !== nodeId || (executionId !== undefined && result.executionId !== executionId)) {
         throw new Error('Unexpected execution identity.');
       }
       setDetails(result);
@@ -133,7 +156,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
       }
     });
     return () => controller.abort();
-  }, [runId, nodeId, state?.executionId, snapshot, revision]);
+  }, [runId, nodeId, executionId, snapshot, revision]);
 
   return <div className="page run-page" onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -141,7 +164,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
       close();
     }
   }}>
-    <header className="page-header run-heading">
+    <PageHeader className="run-heading">
       <div>
         <p className="run-path">Workflows / {snapshot.workflow.name} / Inspect block</p>
         <h1>Inspect block</h1>
@@ -151,9 +174,9 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
         {refresh && <Button size="small" variant="outlined" onClick={refresh}>Refresh measurements</Button>}
         <Button ref={back} size="small" variant="outlined" onClick={close}>Back to run</Button>
       </div>
-    </header>
+    </PageHeader>
     <div className="run-details-grid">
-      <section className="panel run-panel" aria-label="Block summary">
+      <Panel as="section" className="run-panel" aria-label="Block summary">
         <h2>{node?.title ?? 'Workflow block'}</h2>
         <RunStatus value={state?.status ?? details?.status ?? 'PENDING'} />
         {state?.reason && <p className="run-warning">{state.reason}</p>}
@@ -167,17 +190,17 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
         {details?.reason && details.reason !== state?.reason && <p className="run-warning">{details.reason}</p>}
         {details && details.attempts.length > 0 &&
           details.attempts.map(attempt => <ExecutionAttempt key={attempt.id} attempt={attempt} />)}
-      </section>
+      </Panel>
       <div className="run-detail-decisions">
-        {error && <div className="panel run-panel" role="alert">
+        {error && <Panel className="run-panel" role="alert">
           <p>Could not load this block’s details.</p>
           <Button size="small" variant="outlined" onClick={() => setRevision(value => value + 1)}>Retry</Button>
-        </div>}
-        {!error && !details && <div className="panel run-panel" role="status">Loading execution details…</div>}
-        {details && !details.decisions.length && <div className="panel run-panel">
+        </Panel>}
+        {!error && !details && <Panel className="run-panel" role="status">Loading execution details…</Panel>}
+        {details && !details.decisions.length && <Panel className="run-panel">
           <h2>Execution decision</h2>
           <p className="muted">No execution decision recorded.</p>
-        </div>}
+        </Panel>}
         {details?.decisions.map(decision => <RuntimeDecision key={decision.id} decision={decision} />)}
       </div>
     </div>

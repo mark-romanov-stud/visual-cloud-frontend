@@ -20,8 +20,13 @@ export interface Diagnostic {
   }
 }
 
-export function defaultsFor(code: string): Record<string, unknown> {
-  switch (code) {
+export function defaultsFor(operation: Operation): Record<string, unknown> {
+  if (operation.input_kind === 'IMAGE') {
+    if (operation.code === 'resize') return { max_width: 800, max_height: 600 }
+    if (operation.code === 'export') return { format: 'JPEG', quality: 85 }
+    return {}
+  }
+  switch (operation.code) {
     case 'validate': return { required_columns: ['price'] }
     case 'filter': return { column: 'price', operator: 'GT', value: 10 }
     case 'transform': return { source: 'price', target: 'amount' }
@@ -31,9 +36,10 @@ export function defaultsFor(code: string): Record<string, unknown> {
 }
 
 export function supportsOperation(operation: Operation): boolean {
+  if (operation.version !== 1 || operation.input_kind !== operation.output_kind) return false
   return operation.input_kind === 'CSV'
-    && operation.output_kind === 'CSV'
-    && ['validate', 'filter', 'transform', 'export'].includes(operation.code)
+    ? ['validate', 'filter', 'transform', 'export'].includes(operation.code)
+    : operation.input_kind === 'IMAGE' && ['resize', 'export'].includes(operation.code)
 }
 
 export function fromCanonical(graph: CanonicalGraph, operations: Map<string, Operation>) {
@@ -60,15 +66,22 @@ export function edgeId(source: string, target: string): string {
   return `${source}:${target}`
 }
 
+function normalizedParameters(node: Block): Record<string, unknown> {
+  const { operation, parameters } = node.data
+  if (operation?.input_kind === 'IMAGE') {
+    if (operation.code === 'resize') return { max_width: numericParameter(parameters.max_width), max_height: numericParameter(parameters.max_height) }
+    if (operation.code === 'export') return parameters.format === 'JPEG' ? { format: 'JPEG', quality: numericParameter(parameters.quality) } : { format: parameters.format }
+  }
+  return operation?.code === 'filter' ? { ...parameters, value: numericParameter(parameters.value) } : parameters
+}
+
 export function graphPayload(nodes: Block[], edges: Edge[]): GraphPayload {
   return {
     nodes: nodes.map((node) => ({
       client_id: node.id,
       operation_version_id: node.data.operationId,
       title: node.data.title.trim(),
-      parameters: node.data.operation?.code === 'filter'
-        ? { ...node.data.parameters, value: numericParameter(node.data.parameters.value) }
-        : node.data.parameters,
+      parameters: normalizedParameters(node),
       position_x: node.position.x,
       position_y: node.position.y,
     })),
@@ -126,6 +139,15 @@ export function delimiterOptions(operation: Operation | undefined) {
   return enumOf(operation, 'delimiter', [',', ';'])
 }
 
+export function imageFormatOptions(operation: Operation | undefined) {
+  return enumOf(operation, 'format', ['PNG', 'JPEG']).filter(format => format === 'PNG' || format === 'JPEG')
+}
+
+function integerBetween(value: unknown, min: number, max: number) {
+  const numeric = numericParameter(value)
+  return numeric !== null && Number.isSafeInteger(numeric) && numeric >= min && numeric <= max
+}
+
 export function validateDraft(name: string, nodes: Block[], edges: Edge[]): Diagnostic[] {
   const result: Diagnostic[] = []
   if (!name.trim()) result.push({ path: 'name', code: 'REQUIRED', message: 'Enter a workflow name.' })
@@ -143,7 +165,17 @@ export function validateDraft(name: string, nodes: Block[], edges: Edge[]): Diag
     })
     if (!title.trim()) add('title', 'Enter a display name.')
     if (!operation || !supportsOperation(operation)) {
-      add('operation_version_id', 'This operation is unavailable in the CSV editor.')
+      add('operation_version_id', 'This operation is unavailable in the editor.')
+      return
+    }
+    if (operation.input_kind === 'IMAGE') {
+      if (operation.code === 'resize') {
+        if (!integerBetween(parameters.max_width, 1, 20_000_000)) add('parameters.max_width', 'Enter a whole number from 1 to 20,000,000.')
+        if (!integerBetween(parameters.max_height, 1, 20_000_000)) add('parameters.max_height', 'Enter a whole number from 1 to 20,000,000.')
+      } else if (operation.code === 'export') {
+        if (typeof parameters.format !== 'string' || !imageFormatOptions(operation).some(format => format === parameters.format)) add('parameters.format', 'Select PNG or JPEG.')
+        if (parameters.format === 'JPEG' && !integerBetween(parameters.quality, 1, 100)) add('parameters.quality', 'Enter a whole number from 1 to 100.')
+      }
       return
     }
     switch (operation.code) {

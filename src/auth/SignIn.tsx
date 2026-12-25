@@ -1,0 +1,54 @@
+import { useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { ApiError, api, isMock } from '../api'
+import { Diagnostic, Feedback, LabelledInput } from '../shared/ui'
+import { AuthLayout } from './AuthLayout'
+import { decodeSession, type Session } from './session'
+
+export function SignIn({ notice, registerLink, onSuccess }: {
+  notice?: string
+  registerLink?: ReactNode
+  onSuccess: (session: Session) => void
+}) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [failure, setFailure] = useState<ApiError | null>(null)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting) return
+    setSubmitting(true)
+    setFailure(null)
+    try {
+      const next = await api.request('auth', '/auth/login', decodeSession, api.json({ email, password }))
+      onSuccess(next)
+    } catch (error) {
+      setFailure(error instanceof ApiError ? error : new ApiError(0, 'NETWORK_ERROR', 'Could not sign in.'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const invalid = failure?.code === 'INVALID_CREDENTIALS'
+  return <AuthLayout showMode={isMock}>
+    <form className="login-form" onSubmit={submit} aria-busy={submitting}>
+      <h1>Sign in</h1>
+      {notice && <Feedback className="muted" kind="status">{notice}</Feedback>}
+      <LabelledInput label="Email" id="email" type="email" autoComplete="username" required
+        value={email} onChange={(event) => setEmail(event.currentTarget.value)}
+        aria-invalid={invalid} aria-describedby={invalid ? 'login-error' : undefined} />
+      <LabelledInput label="Password" id="password" type="password" autoComplete="current-password" required
+        value={password} onChange={(event) => setPassword(event.currentTarget.value)}
+        aria-invalid={invalid} aria-describedby={invalid ? 'login-error' : undefined} />
+      {failure && <Feedback id="login-error" className="error" kind="alert">
+        {invalid ? 'Email or password is incorrect.' : failure.message}
+        {failure.correlationId && !invalid && <Diagnostic id={failure.correlationId} />}
+      </Feedback>}
+      <button className="primary" type="submit" disabled={submitting}>
+        {submitting ? 'Signing in…' : 'Sign in'}
+      </button>
+      {registerLink}
+    </form>
+  </AuthLayout>
+}

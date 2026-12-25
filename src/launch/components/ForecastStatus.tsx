@@ -1,0 +1,51 @@
+import { Feedback } from '../../shared/ui';
+import type { Alternative, Forecast, UploadedFile } from '../api';
+import { blockingMessage, estimates, type ForecastState } from '../model';
+import { ErrorMessage } from './ErrorMessage';
+
+interface ForecastStatusProps {
+  readyFile: UploadedFile | null;
+  forecast: ForecastState;
+  forecastResult: Forecast | null;
+  currentForecast: Forecast | null;
+  alternative: Alternative | undefined;
+  locked: boolean;
+  refreshForecast: (file: UploadedFile) => Promise<void>;
+}
+
+export function ForecastStatus({ readyFile, forecast, forecastResult, currentForecast, alternative, locked, refreshForecast }: ForecastStatusProps) {
+  return (
+    <>
+      {!readyFile && <p className="muted launch-estimate">A complete, checked input file is required.</p>}
+      {readyFile && forecast.kind === 'loading' && <Feedback className="muted launch-estimate" kind="status">Calculating estimates…</Feedback>}
+      {readyFile && forecast.kind === 'failed' && (
+        <>
+          <ErrorMessage problem={forecast.problem} />
+          <button type="button" className="launch-button" disabled={locked}
+            onClick={() => void refreshForecast(readyFile)}>Retry forecast</button>
+        </>
+      )}
+      {readyFile && forecastResult && !currentForecast && (
+        <div className="launch-estimate">
+          <span className="muted">Forecast expired. Refresh estimates before running.</span>
+          <button type="button" className="launch-button" disabled={locked}
+            onClick={() => void refreshForecast(readyFile)}>Refresh estimates</button>
+        </div>
+      )}
+      {currentForecast && alternative && (
+        <div className="launch-estimate" aria-live="polite">
+          <strong>{estimates(alternative, currentForecast.currency)}</strong>
+          <span className="muted">Approximate whole-workflow estimate</span>
+          {currentForecast.accountingScope && <span className="muted">{currentForecast.accountingScope}</span>}
+          {alternative.evidence === 'LIMITED' && (
+            <span className="launch-caution">Limited evidence · {alternative.uncertainty || 'Higher uncertainty'}</span>
+          )}
+          {alternative.evidence === 'UNAVAILABLE' && (
+            <span className="muted">{alternative.uncertainty || 'No numerical estimate available.'}</span>
+          )}
+          {!alternative.allowed && <span className="launch-caution">{blockingMessage(alternative)}</span>}
+        </div>
+      )}
+    </>
+  );
+}

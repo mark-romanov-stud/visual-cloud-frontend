@@ -1,4 +1,5 @@
 import { attemptStatuses, nodeStatuses, runPriorities, runStatuses, runtimeEnvironments } from '../contracts/runs.ts';
+import { readImageMetadata, type ImageMetadata } from '../contracts/capabilities.ts';
 import { mockCancelledStatus } from '../contracts/proposed.ts';
 
 const runStates = [...runStatuses, mockCancelledStatus];
@@ -84,13 +85,30 @@ function graphEdge(value: unknown) {
   return { source: str(item.source_node_id), target: str(item.target_node_id) };
 }
 
-function upload(value: unknown) {
+export interface RunUpload {
+  id: string;
+  name: string;
+  media: string;
+  bytes: number;
+  expiresAt: string | null;
+  canDownload: boolean;
+  unavailableReason: string | null;
+  image?: ImageMetadata | null;
+}
+
+function upload(value: unknown): RunUpload {
   const item = record(value);
   const availability = record(item.availability);
+  let image: ImageMetadata | null = null;
+  // Historical run records may predate metadata or retained output bytes.
+  if (item.media_kind === 'IMAGE') {
+    try { image = readImageMetadata(item); } catch { /* Missing/unrecognized metadata remains unavailable. */ }
+  }
   return {
     id: str(item.id),
     name: str(item.original_name),
     media: str(item.media_kind),
+    image,
     bytes: integer(item.size_bytes),
     expiresAt: optional(item.expires_at, timestamp),
     canDownload: bool(availability.can_download),
@@ -176,6 +194,21 @@ export function decodeRunSnapshot(value: unknown) {
   };
 }
 
+function workerCapacity(value: unknown) {
+  const item = record(value);
+  const load = optional(item.load, record);
+  return {
+    windowMs: optional(item.window_ms, integer), provisionedMs: optional(item.provisioned_worker_ms, integer),
+    processingMs: optional(item.processing_ms, integer), allocatedMs: optional(item.allocated_worker_ms, decimal),
+    utilization: optional(item.utilization, coordinate), idleFraction: optional(item.idle_fraction, coordinate),
+    idleCost: optional(item.idle_cost, decimal),
+    load: load && {
+      sourceId: optional(load.source_id, str), busyMs: optional(load.busy_worker_ms, integer),
+      provisionedMs: optional(load.provisioned_worker_ms, integer),
+    },
+  };
+}
+
 function candidate(value: unknown) {
   const item = record(value);
   const runtime = record(item.runtime_configuration);
@@ -196,6 +229,7 @@ function candidate(value: unknown) {
     uncertainty: optional(item.uncertainty_note, str),
     observationId: optional(item.observation_id, str),
     sampleCount: integer(item.sample_count),
+    workerCapacity: optional(item.worker_capacity, workerCapacity),
   };
 }
 
@@ -259,4 +293,3 @@ export function isTerminal(status: string) {
 export type RunSnapshot = ReturnType<typeof decodeRunSnapshot>;
 export type NodeDetails = ReturnType<typeof decodeNodeDetails>;
 export type RunArtifact = ReturnType<typeof artifact>;
-export type RunUpload = ReturnType<typeof upload>;

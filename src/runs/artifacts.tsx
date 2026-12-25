@@ -1,5 +1,7 @@
+import { Feedback, Panel } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
+import { imageDescription } from '../contracts/capabilities';
 import { api, ApiError } from '../api';
 import { type RunArtifact, type RunSnapshot, type RunUpload } from './model';
 import { dateLabel, sizeLabel } from './presentation';
@@ -60,9 +62,9 @@ export function FileDownload({ file }: { file: RunUpload }) {
   return <div className="run-file-row">
     <div className="run-file-label">
       <strong>{file.name}</strong>
-      <div className="muted">{file.media} · {sizeLabel(file.bytes)}{file.expiresAt && ` · Expires ${dateLabel(file.expiresAt)}`}</div>
+      <div className="muted">{file.image ? imageDescription(file.image) : file.media} · {sizeLabel(file.bytes)}{file.expiresAt && ` · Expires ${dateLabel(file.expiresAt)}`}</div>
       {unavailableReason && <div className="run-file-note" role={unavailable ? 'status' : undefined}>{unavailableReason}</div>}
-      {failure && <div className="run-file-note" role="alert">{failure}</div>}
+      {failure && <Feedback kind="alert" as="div" className="run-file-note">{failure}</Feedback>}
     </div>
     <Button type="button" variant="outlined" size="small" onClick={() => void download()}
       aria-label={`Download ${file.name}`} disabled={Boolean(unavailableReason) || busy}>
@@ -74,12 +76,12 @@ export function FileDownload({ file }: { file: RunUpload }) {
 function ArtifactGroup({ title, files, empty }: {
   title: string; files: RunArtifact[]; empty?: string;
 }) {
-  return <section className="panel run-panel" aria-label={title}>
+  return <Panel as="section" className="run-panel" aria-label={title}>
     <h2>{title}</h2>
     {files.length > 0
       ? files.map(({ file, attemptId }) => <FileDownload key={`${file.id}/${attemptId}`} file={file} />)
       : <p className="muted">{empty}</p>}
-  </section>;
+  </Panel>;
 }
 
 export function RunArtifacts({ snapshot }: { snapshot: RunSnapshot }) {
