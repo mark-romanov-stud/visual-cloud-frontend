@@ -10,6 +10,7 @@ export interface CursorPage<T> {
 
 export type ErrorCode =
   | 'INVALID_REQUEST' | 'AUTH_REQUIRED' | 'INVALID_CREDENTIALS' | 'ORIGIN_FORBIDDEN'
+  | 'REGISTRATION_UNAVAILABLE' | 'REGISTRATION_RATE_LIMITED'
   | 'RESOURCE_UNAVAILABLE' | 'VERSION_CONFLICT' | 'REQUEST_KEY_CONFLICT' | 'FORECAST_STALE'
   | 'REQUEST_TOO_LARGE' | 'UPLOAD_EXPIRED' | 'UPLOAD_DELETED' | 'UPLOAD_TOO_LARGE'
   | 'UNSUPPORTED_FILE_TYPE' | 'INPUT_INVALID' | 'INPUT_KIND_MISMATCH' | 'IMAGE_INVALID'
@@ -34,10 +35,18 @@ export interface ErrorResponse {
   };
 }
 
+export interface RegistrationAvailability { enabled: boolean }
+
+export interface RegistrationRequest {
+  email: string;
+  username: string;
+  password: string;
+}
+
 export interface SessionResponse {
   user: { id: string; email: string; username: string };
   capabilities: {
-    registration: false;
+    registration: boolean;
     workflow_management: false;
     history: false;
     detailed_measurements: false;

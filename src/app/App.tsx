@@ -1,15 +1,14 @@
 import { AuthLayout } from '../auth/AuthLayout'
-import { SignIn } from '../auth/SignIn'
+import { GuestAuth } from './GuestAuth'
 import type { Session } from '../auth/session'
 import { useSession } from '../auth/useSession'
 import { Feedback } from '../shared/ui'
 import { getPath, move, useLocationPath } from './location'
-import { RegistrationRoute, routeAvailability, validReturnPath } from './routes'
+import { validReturnPath } from './routes'
 import { Workspace } from './Workspace'
-import { Link } from './Link'
 
 function restoreLocation() {
-  if (getPath() === '/login' || getPath() === '/') move('/workflows', true)
+  if (getPath() === '/login' || getPath() === '/register' || getPath() === '/') move('/workflows', true)
 }
 
 export function App() {
@@ -30,8 +29,7 @@ export function App() {
     return <Workspace session={state.session} path={path} signOut={finishSignOut} />
   }
   if (state.status === 'guest') {
-    if (routeAvailability.registration && path === '/register') return <RegistrationRoute />
-    return <SignIn notice={state.notice} registerLink={routeAvailability.registration ? <Link to="/register">Create demo account</Link> : undefined} onSuccess={finishSignIn} />
+    return <GuestAuth path={path} notice={state.notice} onSignIn={finishSignIn} />
   }
   if (state.status === 'unavailable') return <AuthLayout>
     <section className="login-form">

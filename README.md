@@ -2,7 +2,7 @@
 
 Visual Cloud Platform is a browser-based workspace for creating and running reusable file-processing workflows. Instead of writing a separate script for every input, users assemble a graph of operations, save a version of that graph, select a file and an execution priority, and monitor the resulting run.
 
-This repository contains the React frontend, a development mock, API contracts and automated tests. The connected application supports sequential CSV and capability-gated IMAGE workflows, plus published research aggregates. The separate demonstration also illustrates workflow management, registration and history.
+This repository contains the React frontend, a development mock, API contracts and automated tests. The connected application supports sequential CSV and capability-gated IMAGE workflows, plus published research aggregates and server-enabled self-registration. The separate demonstration also illustrates workflow management, registration and history.
 
 ## Features
 
