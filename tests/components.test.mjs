@@ -83,3 +83,22 @@ test('Shared UI preserves native landmarks, form labeling, validation and status
   assert.equal(await panel.getByRole('alert').textContent(), 'Could not save')
   assert.deepEqual(requests, [])
 })
+
+
+test('MUI controls expose a durable keyboard focus ring on desktop', { timeout: 20_000 }, async (t) => {
+  const { page, requests } = await mount(t, 'mui-focus')
+  const button = page.getByRole('button', { name: 'Open workflow' })
+  await button.waitFor()
+  await page.keyboard.press('Tab')
+  const focus = await button.evaluate(element => {
+    const style = getComputedStyle(element)
+    return { focused: element === document.activeElement, focusVisible: element.matches(':focus-visible'),
+      outlineStyle: style.outlineStyle, outlineWidth: parseFloat(style.outlineWidth), outlineColor: style.outlineColor }
+  })
+  assert.equal(focus.focused, true)
+  assert.equal(focus.focusVisible, true)
+  assert.equal(focus.outlineStyle, 'solid')
+  assert.ok(focus.outlineWidth >= 2)
+  assert.equal(focus.outlineColor, 'rgb(237, 237, 237)')
+  assert.deepEqual(requests, [])
+})

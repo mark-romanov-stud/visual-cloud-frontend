@@ -15,7 +15,8 @@
     "build:connected": "tsc --noEmit && vite build --config vite.connected.config.mjs",
     "test:staging:csv": "node --test tests/staging/csv.test.mjs",
     "test:staging:image": "node --test tests/staging/image.test.mjs",
-    "lint": "eslint src --max-warnings 0"
+    "lint": "eslint src --max-warnings 0",
+    "test:acceptance:offline": "node --test --test-name-pattern=\"^(B2 report format|NFR03 evaluator)\" tests/staging/b2.test.mjs tests/staging/nfr03.test.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",
