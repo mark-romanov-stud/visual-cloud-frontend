@@ -81,7 +81,7 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
     <p className="muted">This item could not be opened.</p><Link to="/workflows">Back to my workflows</Link></section>
 }
 
-export function RegistrationRoute() {
+export function DemoRegistrationRoute() {
   if (!Registration) return null
   return <Suspense fallback={<Feedback kind="status">Loading registration demo…</Feedback>}>
     <Registration brand={<Brand />} signIn={<Link to="/login">Back to sign in</Link>} />

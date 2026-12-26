@@ -49,6 +49,7 @@ export class ApiError extends Error {
     public correlationId?: string,
     public currentVersionId?: string,
     public retryable = false,
+    public retryAfter?: string,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -87,7 +88,7 @@ function decodeFieldError(value: unknown): FieldError {
   }
 }
 
-function apiError(status: number, body: unknown): ApiError {
+function apiError(status: number, body: unknown, retryAfter?: string): ApiError {
   let error: ApiError
   try {
     const data = record(record(body).error)
@@ -100,12 +101,14 @@ function apiError(status: number, body: unknown): ApiError {
       typeof data.correlation_id === 'string' ? data.correlation_id : undefined,
       typeof data.current_version_id === 'string' ? data.current_version_id : undefined,
       data.retryable === true,
+      retryAfter,
     )
   } catch {
     error = status === 401
       ? new ApiError(status, 'AUTH_REQUIRED', 'Sign in to continue.')
       : new ApiError(status, 'UNEXPECTED_RESPONSE', 'The service returned an unexpected response.')
   }
+  error.retryAfter = retryAfter
   if (error.code === 'AUTH_REQUIRED' && status === 401) {
     window.dispatchEvent(new Event('visual-cloud:auth-required'))
   }
@@ -161,7 +164,7 @@ export const api = {
     const response = await fetchResponse(service, path, init)
     if (response.status === 204) return decodeResponse(decode, undefined)
     const body = parseResponse(await response.text())
-    if (!response.ok) throw apiError(response.status, body)
+    if (!response.ok) throw apiError(response.status, body, response.headers.get('Retry-After') ?? undefined)
     return decodeResponse(decode, body)
   },
   async upload<T>(service: Service, path: string, decode: Decoder<T>, formData: FormData,
@@ -178,7 +181,7 @@ export const api = {
       throw new ApiError(0, 'NETWORK_ERROR', 'Could not connect to the upload service.', [], undefined, undefined, true)
     }
     const body = parseResponse(await response.text())
-    if (!response.ok) throw apiError(response.status, body)
+    if (!response.ok) throw apiError(response.status, body, response.headers.get('Retry-After') ?? undefined)
     return decodeResponse(decode, body)
   },
   eventSource(path: string): RunEventSource {
