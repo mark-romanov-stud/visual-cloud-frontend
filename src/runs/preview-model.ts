@@ -46,29 +46,46 @@ export interface CsvPreview {
   truncated: boolean;
 }
 
-// Count separator candidates only in the first logical record, never in quoted
-// content. Ties use conventional comma-separated CSV.
-function detectDelimiter(text: string): ',' | ';' {
-  let quoted = false, commas = 0, semicolons = 0;
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (char === '"') {
-      if (quoted && text[i + 1] === '"') { i++; continue; }
-      quoted = !quoted;
-    } else if (!quoted) {
-      if (char === '\r' || char === '\n') break;
-      if (char === ',') commas++;
-      if (char === ';') semicolons++;
-    }
+type CsvDelimiter = ',' | ';';
+
+interface CsvCandidate {
+  preview: CsvPreview | null;
+  headerColumns: number | null;
+}
+
+function tryCsvCandidate(text: string, delimiter: CsvDelimiter): CsvCandidate {
+  let headerColumns: number | null = null;
+  try {
+    const preview = parseDelimitedCsv(text, delimiter, columns => { headerColumns = columns; });
+    return { preview, headerColumns };
+  } catch (error) {
+    if (!(error instanceof PreviewDataError)) throw error;
+    return { preview: null, headerColumns };
   }
-  return semicolons > commas ? ';' : ',';
+}
+
+/** Validate both supported delimiters across the entire bounded payload before
+ * choosing. A first-row punctuation count cannot distinguish incidental text
+ * from a real separator. Never silently choose between two plausible tables. */
+export function parseCsvPreview(source: string): CsvPreview {
+  const text = source.replace(/^\uFEFF/, '');
+  const comma = tryCsvCandidate(text, ',');
+  const semicolon = tryCsvCandidate(text, ';');
+  const multi = [comma, semicolon].filter(candidate => (candidate.preview?.header.length ?? 0) > 1);
+  if (multi.length === 1 && multi[0].preview !== null) return multi[0].preview;
+  if (multi.length > 1) throw new PreviewDataError();
+  if (comma.preview && semicolon.preview) return comma.preview;
+  // A single-column interpretation must not hide an inconsistent table
+  // whose header indicated the other delimiter. Otherwise one-column files
+  // with incidental punctuation in their data remain valid.
+  if (comma.preview && (semicolon.headerColumns ?? 0) <= 1) return comma.preview;
+  if (semicolon.preview && (comma.headerColumns ?? 0) <= 1) return semicolon.preview;
+  throw new PreviewDataError();
 }
 
 /** Parse an entire bounded UTF-8 payload before displaying anything. Retain at
  * most the header and 50 logical records, not 50 physical lines. */
-export function parseCsvPreview(source: string): CsvPreview {
-  const text = source.replace(/^\uFEFF/, '');
-  const delimiter = detectDelimiter(text);
+function parseDelimitedCsv(text: string, delimiter: CsvDelimiter, reportHeader: (width: number) => void): CsvPreview {
   let header: string[] | null = null;
   const rows: string[][] = [];
   let row: string[] = [], cell = '';
@@ -82,7 +99,8 @@ export function parseCsvPreview(source: string): CsvPreview {
   }
   function endRecord() {
     endCell();
-    if (header !== null && row.length !== header.length) throw new PreviewDataError();
+    if (header === null) reportHeader(row.length);
+    else if (row.length !== header.length) throw new PreviewDataError();
     // A pathological wide CSV may fit in the byte budget yet be impractical
     // to render as DOM cells. Fall back to the full download in that case.
     if (header === null || rows.length < previewRecordLimit) {

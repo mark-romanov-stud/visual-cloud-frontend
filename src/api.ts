@@ -1,5 +1,6 @@
 import type { RunEventSource, Service, Transport } from './api/transport'
 import { createHttpTransport } from './api/http-transport'
+import { readBoundedBody } from './api/bounded-body'
 export type { Service } from './api/transport'
 type Decoder<T> = (value: unknown) => T
 
@@ -239,34 +240,24 @@ export const api = {
       const transport = await getTransport()
       signal.throwIfAborted()
       const response = await transport.request('uploads', path, { signal })
-      await checkResponse(response, signal)
       if (maximumBytes !== undefined) {
         const tooLarge = () => new ApiError(502, 'DOWNLOAD_SIZE_LIMIT', 'The file exceeds the preview limit.')
-        const length = response.headers.get('Content-Length')
-        if (length !== null && Number(length) > maximumBytes) {
-          void response.body?.cancel().catch(() => undefined)
-          throw tooLarge()
-        }
-        const reader = response.body?.getReader()
-        if (!reader) throw unexpectedResponse()
-        const chunks: BlobPart[] = []
-        let total = 0
-        try {
-          while (true) {
+        if (!response.ok) {
+          // Keep the real HTTP status, including 401/404/410, even when an
+          // erroneous response has a missing, malformed, or oversized body.
+          let body: unknown
+          try {
+            const boundedError = await readBoundedBody(response, signal, 65_536, tooLarge)
+            body = parseErrorResponse(await boundedError.text())
+          } catch {
             signal.throwIfAborted()
-            const { done, value } = await reader.read()
-            if (done) break
-            total += value.byteLength
-            if (total > maximumBytes) throw tooLarge()
-            chunks.push(new Uint8Array(value))
           }
           signal.throwIfAborted()
-          return new Blob(chunks, { type: response.headers.get('Content-Type') ?? '' })
-        } catch (error) {
-          void reader.cancel().catch(() => undefined)
-          throw error
-        } finally { reader.releaseLock() }
+          throw apiError(response.status, body, response.headers.get('Retry-After') ?? undefined)
+        }
+        return readBoundedBody(response, signal, maximumBytes, tooLarge)
       }
+      await checkResponse(response, signal)
       const bytes = await response.blob()
       signal.throwIfAborted()
       return bytes

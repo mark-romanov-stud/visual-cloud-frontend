@@ -265,3 +265,22 @@ test('BE-14.7 · attempt preview uses the selected attempt output and Escape sta
   assert.ok(await page.getByRole('heading', { name: 'Inspect block', exact: true }).isVisible())
   assert.ok(await attempt.getByRole('button', { name: 'Download attempt.csv' }).isEnabled())
 })
+
+test('BE-14.7 · oversized error bodies keep authorization status and never become a retryable preview', { timeout: 25_000 }, async t => {
+  for (const status of [401, 404, 410]) {
+    const { page, open, refreshed } = await setup(t, [artifact('private.csv', csv.length)])
+    await page.route('**/api/v1/uploads/*/download', route => route.fulfill({
+      status, body: 'x'.repeat(65_537), contentType: 'text/plain',
+    }))
+    await open()
+    await page.getByRole('button', { name: 'Preview private.csv' }).click()
+    if (status === 401) await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
+    else {
+      await page.getByText('File unavailable.', { exact: true }).waitFor()
+      await refreshed
+    }
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    assert.equal(await page.getByRole('button', { name: 'Preview private.csv' }).count(), 0)
+    assert.equal(await page.getByRole('button', { name: 'Download private.csv' }).count(), 0)
+  }
+})

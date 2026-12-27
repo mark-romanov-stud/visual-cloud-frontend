@@ -93,3 +93,19 @@ test('BE-14.7 · PNG and JPEG header dimensions/MIME are checked before pixel de
     else globalThis.createImageBitmap = original
   }
 })
+
+test('BE-14.7 · choose a consistent delimiter, reject genuinely ambiguous layouts', () => {
+  const semicolon = parseCsvPreview('full,name;price\nAlice;12\n')
+  assert.deepEqual(semicolon.header, ['full,name', 'price'])
+  assert.deepEqual(semicolon.rows, [['Alice', '12']])
+  const comma = parseCsvPreview('full;name,price\nAlice,12\n')
+  assert.deepEqual(comma.header, ['full;name', 'price'])
+  assert.deepEqual(comma.rows, [['Alice', '12']])
+  for (const ambiguous of ['full,name;price\nSmith, John;12\n', 'id,foo;bar\n', 'a;b,c\n1;2,3\n']) {
+    assert.throws(() => parseCsvPreview(ambiguous), PreviewDataError)
+  }
+  assert.deepEqual(parseCsvPreview('name\nAlice\nBob\n'), { header: ['name'], rows: [['Alice'], ['Bob']], truncated: false })
+  assert.deepEqual(parseCsvPreview('note\nHello, world\n').rows, [['Hello, world']])
+  assert.deepEqual(parseCsvPreview('"note, text"\n"Hello; world"\n').rows, [['Hello; world']])
+  assert.throws(() => parseCsvPreview('a,b\n1\n'), PreviewDataError)
+})
