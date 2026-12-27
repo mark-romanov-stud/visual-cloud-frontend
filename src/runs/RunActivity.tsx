@@ -1,7 +1,8 @@
 import Button from '@mui/material/Button';
 import { Feedback, Panel } from '../shared/ui';
-import { isTerminal, type RunSnapshot } from './model';
-import { costLabel, durationLabel, RunStatus } from './presentation';
+import { RunArtifacts } from './artifacts';
+import { type RunSnapshot } from './model';
+import { costLabel, dateLabel, durationLabel, readablePriority, RunStatus, sizeLabel } from './presentation';
 
 export function RunActivity({ snapshot, inspect }: {
   snapshot: RunSnapshot; inspect: (nodeId: string, trigger: HTMLElement) => void;
@@ -34,13 +35,26 @@ export function RunActivity({ snapshot, inspect }: {
         {snapshot.workflow.nodes.find(item => item.id === node.nodeId)?.title}: {node.reason}
       </li>)}
     </ul>}
-    {(metrics || isTerminal(snapshot.run.status)) && <dl className="run-data run-metrics">
+    <dl className="run-data run-metrics">
+      <div><dt>Mode</dt><dd>{readablePriority(snapshot.run.priority)}</dd></div>
       <div><dt>Observed duration</dt><dd>{durationLabel(metrics?.observedMs ?? null)}</dd></div>
       <div><dt>Modeled cost</dt><dd>{costLabel(metrics?.modeledCost ?? null, metrics?.costModel?.currency)}</dd></div>
       {metrics && metrics.allocatedIdleCost !== null && <div><dt>Included worker idle cost</dt>
         <dd>{costLabel(metrics.allocatedIdleCost, metrics.costModel?.currency)}</dd>
       </div>}
-    </dl>}
+    </dl>
+    <RunArtifacts snapshot={snapshot} />
+    <details className="run-summary-details">
+      <summary>Run details</summary>
+      <dl className="run-data">
+        <div><dt>Run ID</dt><dd className="run-identifier">{snapshot.run.id}</dd></div>
+        <div><dt>Workflow version</dt><dd>v{snapshot.workflow.version.version}</dd></div>
+        <div><dt>Accepted</dt><dd>{dateLabel(snapshot.run.acceptedAt)}</dd></div>
+        <div><dt>Started</dt><dd>{dateLabel(snapshot.run.startedAt)}</dd></div>
+        <div><dt>Finished</dt><dd>{dateLabel(snapshot.run.finishedAt)}</dd></div>
+        <div><dt>Input file</dt><dd>{snapshot.input.name} · {sizeLabel(snapshot.input.bytes)}</dd></div>
+      </dl>
+    </details>
     {metrics?.unavailableReason && <p className="muted">{metrics.unavailableReason}</p>}
   </Panel>;
 }

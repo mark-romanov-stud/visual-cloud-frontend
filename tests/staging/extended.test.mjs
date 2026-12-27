@@ -93,14 +93,18 @@ test('BE-09 extended live acceptance (explicitly opt in)', { skip: !optIn && 'Se
       assert.equal(snapshot.input.original_name, 'landscape.png')
       assert.equal(snapshot.results.length, 1)
       const final = snapshot.results[0].upload
-      const resized = snapshot.intermediate_files.find(file => file.upload.image_format === 'PNG')?.upload
+      const resizedArtifact = snapshot.intermediate_files.find(file => file.upload.image_format === 'PNG')
+      const resized = resizedArtifact?.upload
       assert.ok(resized)
       for (const file of [final, resized]) {
         assert.equal(file.image_format, 'PNG')
         assert.deepEqual([file.width, file.height], [800, 600])
       }
       const result = await fileBytes(page, 'Results', final)
-      const intermediate = await fileBytes(page, 'Intermediate files', resized)
+      await page.getByRole('button', { name: 'Resize · Succeeded', exact: true }).click()
+      const attemptName = await page.locator('[data-attempt-id="' + resizedArtifact.source_attempt_id + '"]').getAttribute('aria-label')
+      const intermediate = await fileBytes(page, attemptName, resized)
+      await page.getByRole('button', { name: 'Back to run' }).click()
       assert.match(result.contentType, /^image\/png/i)
       assert.match(intermediate.contentType, /^image\/png/i)
       assert.deepEqual(pngDimensions(result.bytes), [800, 600])

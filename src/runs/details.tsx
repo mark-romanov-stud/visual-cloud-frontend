@@ -1,4 +1,4 @@
-import { PageHeader, Panel } from '../shared/ui';
+import { Feedback, PageHeader, Panel } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { imageDescription } from '../contracts/capabilities';
@@ -102,12 +102,13 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
   </Panel>;
 }
 
-function ExecutionAttempt({ attempt }: { attempt: Attempt }) {
+function ExecutionAttempt({ attempt, decision }: { attempt: Attempt; decision?: Decision }) {
   const metrics = attempt.measurements;
-  return <section className="run-attempt" aria-label={`Execution attempt ${attempt.number}`}>
+  return <section className="run-attempt" data-attempt-id={attempt.id} aria-label={`Execution attempt ${attempt.number}`}>
     <div className="run-section-title"><h3>Attempt {attempt.number}</h3><RunStatus value={attempt.status} /></div>
     {attempt.safeMessage && <p className="run-warning">{attempt.safeMessage}</p>}
     <dl className="run-data">
+      <div><dt>Environment</dt><dd>{decision?.selected ? readableEnvironment(decision.selected.runtime.name) : 'No data'}</dd></div>
       <div><dt>Input</dt><dd>{attempt.input.name} · {sizeLabel(attempt.input.bytes)}{attempt.input.image && ` · ${imageDescription(attempt.input.image)}`}</dd></div>
       <div><dt>Output</dt><dd>{attempt.output ? `${attempt.output.name} · ${sizeLabel(attempt.output.bytes)}${attempt.output.image ? ` · ${imageDescription(attempt.output.image)}` : ''}` : 'No file'}</dd></div>
       <div><dt>Queued</dt><dd>{dateLabel(attempt.queuedAt)}</dd></div>
@@ -126,8 +127,8 @@ function ExecutionAttempt({ attempt }: { attempt: Attempt }) {
   </section>;
 }
 
-export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
-  snapshot: RunSnapshot; nodeId: string; close: () => void; refresh?: () => void;
+export function RunNodeDetails({ snapshot, nodeId, close, refresh, stale }: {
+  snapshot: RunSnapshot; nodeId: string; close: () => void; refresh?: () => void; stale?: boolean;
 }) {
   const runId = snapshot.run.id;
   const node = snapshot.workflow.nodes.find(item => item.id === nodeId);
@@ -175,6 +176,10 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
         <Button ref={back} size="small" variant="outlined" onClick={close}>Back to run</Button>
       </div>
     </PageHeader>
+    {stale && <Feedback kind="status" as="div" className="run-warning run-offline">
+      Connection interrupted. Last observed <time dateTime={snapshot.observedAt}>{dateLabel(snapshot.observedAt)}</time>.
+      Reconnecting…
+    </Feedback>}
     <div className="run-details-grid">
       <Panel as="section" className="run-panel" aria-label="Block summary">
         <h2>{node?.title ?? 'Workflow block'}</h2>
@@ -183,13 +188,17 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh }: {
         <dl className="run-data">
           <div><dt>Operation</dt><dd>{details ? `${details.operation.code} · v${details.operation.version}` : 'No data'}</dd></div>
           <div><dt>Rule</dt><dd>{details ? ruleDescription(details.operation) : 'No data'}</dd></div>
+          {details && Object.entries(details.operation.rules).map(([name, value]) => <div key={name}>
+            <dt>{name.replaceAll('_', ' ')}</dt><dd>{value == null ? 'No data' : typeof value === 'string' ? value : JSON.stringify(value)}</dd>
+          </div>)}
           <div><dt>Workflow priority</dt><dd>{readablePriority(snapshot.run.priority)}</dd></div>
           <div><dt>Current attempt</dt><dd>{state?.currentAttempt ?? 'No attempt yet'}</dd></div>
           {state?.retryAt && <div><dt>Retry scheduled</dt><dd>{dateLabel(state.retryAt)}</dd></div>}
         </dl>
         {details?.reason && details.reason !== state?.reason && <p className="run-warning">{details.reason}</p>}
         {details && details.attempts.length > 0 &&
-          details.attempts.map(attempt => <ExecutionAttempt key={attempt.id} attempt={attempt} />)}
+          details.attempts.map(attempt => <ExecutionAttempt key={attempt.id} attempt={attempt}
+            decision={details.decisions.find(decision => decision.id === attempt.decisionId && decision.planNumber === attempt.number)} />)}
       </Panel>
       <div className="run-detail-decisions">
         {error && <Panel className="run-panel" role="alert">

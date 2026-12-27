@@ -1,6 +1,7 @@
-import { Feedback, Panel, FileCard } from '../shared/ui';
+import { Feedback, FileCard } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
+import { Download } from 'lucide-react';
 import { imageDescription } from '../contracts/capabilities';
 import { api, ApiError } from '../api';
 import { type RunArtifact, type RunSnapshot, type RunUpload } from './model';
@@ -67,19 +68,19 @@ export function FileDownload({ file }: { file: RunUpload }) {
     </>}
     actions={<Button type="button" variant="outlined" size="small" onClick={() => void download()}
       aria-label={`Download ${file.name}`} disabled={Boolean(unavailableReason) || busy}>
-      {busy ? 'Downloading…' : 'Download'}
+      <Download size={16} aria-hidden="true" /> {busy ? 'Downloading…' : 'Download'}
     </Button>} />;
 }
 
 function ArtifactGroup({ title, files, empty }: {
   title: string; files: RunArtifact[]; empty?: string;
 }) {
-  return <Panel as="section" className="run-panel" aria-label={title}>
+  return <section className="run-results" aria-label={title}>
     <h2>{title}</h2>
     {files.length > 0
       ? files.map(({ file, attemptId }) => <FileDownload key={`${file.id}/${attemptId}`} file={file} />)
       : <p className="muted">{empty}</p>}
-  </Panel>;
+  </section>;
 }
 
 export function RunArtifacts({ snapshot }: { snapshot: RunSnapshot }) {
@@ -87,9 +88,5 @@ export function RunArtifacts({ snapshot }: { snapshot: RunSnapshot }) {
     : snapshot.run.status === 'FAILED' || snapshot.run.status === 'CANCELLED'
       ? 'This run did not publish a result file.' : 'Result files will appear when available.';
 
-  return <>
-    <ArtifactGroup title="Results" files={snapshot.results} empty={empty} />
-    {snapshot.intermediateFiles.length > 0 &&
-      <ArtifactGroup title="Intermediate files" files={snapshot.intermediateFiles} />}
-  </>;
+  return <ArtifactGroup title="Results" files={snapshot.results} empty={empty} />;
 }
