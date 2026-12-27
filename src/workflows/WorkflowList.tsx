@@ -16,22 +16,23 @@ import './workflows.css'
 interface Props {
   navigate: (path: string) => void
   capabilities: InputCapabilities
+  userId: string
   createDraft: (seed: WorkflowDraftSeed) => void
 }
 
 type Layout = 'grid' | 'list'
-function storedLayout(key: string): Layout {
-  try { return localStorage.getItem('vcp.library.' + key) === 'grid' ? 'grid' : 'list' } catch { return 'list' }
+function storedLayout(userId: string, key: string): Layout {
+  try { return localStorage.getItem('vcp.library.' + userId + '.' + key) === 'grid' ? 'grid' : 'list' } catch { return 'list' }
 }
 
-export function WorkflowList({ navigate, capabilities, createDraft }: Props) {
+export function WorkflowList({ navigate, capabilities, createDraft, userId }: Props) {
   const phone = useMediaQuery('(max-width: 689px)')
   const breakpoint = phone ? 'phone' : 'desktop'
-  const [views, setViews] = useState(() => ({ phone: storedLayout('phone'), desktop: storedLayout('desktop') }))
+  const [views, setViews] = useState(() => ({ phone: storedLayout(userId, 'phone'), desktop: storedLayout(userId, 'desktop') }))
   const [creating, setCreating] = useState(false)
   function changeView(next: Layout) {
     setViews(previous => ({ ...previous, [breakpoint]: next }))
-    try { localStorage.setItem('vcp.library.' + breakpoint, next) } catch { /* Optional display preference. */ }
+    try { localStorage.setItem('vcp.library.' + userId + '.' + breakpoint, next) } catch { /* Optional display preference. */ }
   }
   const searchField = useRef<HTMLInputElement | null>(null)
   const [search, setSearch] = useState('')

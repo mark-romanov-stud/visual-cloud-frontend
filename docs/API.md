@@ -26,3 +26,29 @@ The expanded `GET /workflows` list on staging adds `input_kind` (`CSV`, `IMAGE` 
 Search is a literal case-insensitive substring (`q`, trimmed, up to 120 characters); supported sort values are `created_asc`, `created_desc` (default), `name_asc`, `name_desc`, `steps_asc`, and `steps_desc`. The server query controls appear after an expanded nonempty list confirms support. A legacy response retains the ordinary list without advertising server search. The client treats `next_cursor` as opaque, retains the exact query when loading the next page, discards superseded requests, and restarts the same query without its cursor on `400 INVALID_REQUEST`. No server search is simulated by filtering just the loaded page. Mock-only management remains unchanged.
 
 Contract source: [BE-14 backend API](https://github.com/andreikanavalausdc/visual-cloud-backend/blob/b25948fbe9bcec9faac7cba49dcd569ea33956c8/docs/api.md#listing-workflows). Test the legacy, expanded, pagination, stale-response, and invalid-cursor paths using `tests/contracts/workflow-library.test.mjs` and `tests/workflow-library-be14.test.mjs`. Actual staging browser acceptance must use the connected staging proxy and an authorized test account.
+
+### INT-01 frontend confirmation (27 December 2026)
+
+The BE-14 contract is from backend PR #1 (main `b25948f`; the handoff
+identifies the staging Workflows service as `b303e9a`). The reference
+Orders example in `be14/workflows.json` has `input_kind: "CSV"`,
+`node_count: 4`, `operation_codes: ["validate","filter","filter","export"]`
+and a published version. Both repeated filters are preserved. Empty has
+a null version/kind and zero steps; missing summary fields on a legacy
+response are not equivalent to Empty. The published sample pages contain
+50+12 legacy and 50+8 queried items; clients must use fresh server cursors.
+
+The frontend confirms the submitted field names, all six sort values,
+version-null handling, literal query and opaque cursor behavior, supported
+by local contract/browser tests and a real staging owner list/search/sort
+smoke. Joint PR sign-off and live multi-page acceptance are still open.
+
+| Open API decision | Owner | Connected UI rule |
+|---|---|---|
+| BE-14.3 pins | Backend | Pinned is unavailable until persisted owner-scoped pins and a query-independent list exist. |
+| BE-14.4 workflow metadata/copy/archive/restore | Backend | No connected rename/copy/archive mutation; semantics and idempotency remain to agree. |
+| BE-14.5 profile | Backend | Session identity is read-only; no fabricated display name/color update. |
+| BE-14.6 recommendation | Backend + frontend | Actual allowed forecasts remain authoritative; no recommended mode until DTO and decision criteria are agreed. |
+| BE-14.7 preview | Backend + frontend | Existing authorized download remains; preview limits/content rules still require agreement. |
+| BE-14.8/9 mail | Backend | Existing 204 registration/login unchanged; email verification and reset hidden until supported. |
+| BE-14.10 cancel | Backend + executors | No cancel control with false `can_cancel`; server terminal status wins. |
