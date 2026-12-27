@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api'
 import { decodeSession, type Session, type SessionState } from './session'
+import { clearEditorDraftsExcept } from '../workflows/editor/draft-recovery'
 
 /** One session lifecycle for API restore, explicit sign-in/out and unauthorized responses. */
 export function useSession(onRestored: () => void) {
@@ -24,6 +25,7 @@ export function useSession(onRestored: () => void) {
     void api.request('auth', '/auth/session', decodeSession, { signal: controller.signal })
       .then(session => {
         if (controller.signal.aborted) return
+        clearEditorDraftsExcept(session.user.id)
         setState({ status: 'authenticated', session })
         onRestored()
       })
@@ -37,11 +39,13 @@ export function useSession(onRestored: () => void) {
 
   async function signOut() {
     await api.requestNoContent('auth', '/auth/logout', { method: 'POST' })
+    clearEditorDraftsExcept(null)
     api.reset()
     setState({ status: 'guest' })
   }
 
   function signedIn(session: Session) {
+    clearEditorDraftsExcept(session.user.id)
     api.reset()
     setState({ status: 'authenticated', session })
   }
