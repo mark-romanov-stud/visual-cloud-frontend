@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Edge } from '@xyflow/react'
 import { ApiError } from '../../api'
-import { readJournal, writeJournal, clearJournal } from '../../shared/recovery/journal'
+import { readJournal, claimJournal, retireJournal } from '../../shared/recovery/journal'
 import { lookupSave, saveWorkflow, type SaveResponse } from '../api'
 import { graphPayload, validateDraft, type Block, type Diagnostic } from '../graph'
 import { errorText, isUnknownOutcome } from './diagnostics'
@@ -58,12 +58,6 @@ export function useWorkflowSave({ ownerId, workflowId, latest, name, nodes, edge
         return
       }
       attempt = { key: crypto.randomUUID(), workflowId: workflowId ?? null, content }
-      // Record the complete original request before the network can accept it.
-      if (!writeJournal(ownerId, 'workflow-save', scope, attempt)) {
-        setMessage('The save record cannot be written. Saving is paused to avoid creating a duplicate. Restore browser storage and try again.')
-        return
-      }
-      setNeedsRecovery(true)
     }
 
     const lifetime = new AbortController()
@@ -72,10 +66,12 @@ export function useWorkflowSave({ ownerId, workflowId, latest, name, nodes, edge
     const operationSignal = () => AbortSignal.any([lifetime.signal, AbortSignal.timeout(15_000)])
     const path = attempt.workflowId ? `/workflows/${encodeURIComponent(attempt.workflowId)}/versions` : '/workflows'
     const originalPost = () => saveWorkflow(path, { ...attempt.content, request_key: attempt.key }, operationSignal())
-    const retire = () => clearJournal(ownerId, 'workflow-save', scope, decodeSaveIntent, old => old.key === attempt.key)
-    function finishSave(response: SaveResponse) {
+    const retire = () => retireJournal(ownerId, 'workflow-save', scope, decodeSaveIntent, old => old.key === attempt.key)
+    async function finishSave(response: SaveResponse) {
       if (lifetime.signal.aborted) return
-      if (!retire()) {
+      const retired = await retire()
+      if (lifetime.signal.aborted) return
+      if (!retired) {
         setMessage('The earlier save was confirmed, but its recovery record cannot be cleared. Restore browser storage and try again before sending another save.')
         return
       }
@@ -92,14 +88,24 @@ export function useWorkflowSave({ ownerId, workflowId, latest, name, nodes, edge
     }
 
     try {
+      // Serialize the durable claim across tabs before the network can accept it.
+      // A stale tab may not replace another tab's newer pending key.
+      const claimed = await claimJournal(ownerId, 'workflow-save', scope, attempt)
+      if (lifetime.signal.aborted) return
+      if (!claimed) {
+        setNeedsRecovery(read().kind !== 'empty')
+        setMessage('The save record cannot be claimed. Saving is paused to avoid creating a duplicate. Check browser storage or another pending save, then try again.')
+        return
+      }
+      setNeedsRecovery(true)
       if (receipt.kind === 'pending') {
         const recovered = await lookup()
         if (lifetime.signal.aborted) return
-        if (recovered) { finishSave(recovered); return }
+        if (recovered) { await finishSave(recovered); return }
         // 404 alone is not evidence the original POST failed. Replay the exact key and content.
       }
       try {
-        finishSave(await originalPost())
+        await finishSave(await originalPost())
       } catch (error) {
         if (lifetime.signal.aborted) return
         if (!isUnknownOutcome(error)) {
@@ -110,13 +116,13 @@ export function useWorkflowSave({ ownerId, workflowId, latest, name, nodes, edge
             const definitive = (error.status === 409 && error.code === 'VERSION_CONFLICT') ||
               (error.status === 422 && ['GRAPH_INVALID', 'PARAMETERS_INVALID'].includes(error.code)) ||
               (receipt.kind === 'empty' && [400, 409, 422].includes(error.status))
-            if (definitive && retire()) setNeedsRecovery(false)
+            if (definitive && await retire() && !lifetime.signal.aborted) setNeedsRecovery(false)
           }
           throw error
         }
         const recovered = await lookup()
         if (lifetime.signal.aborted) return
-        if (recovered) finishSave(recovered)
+        if (recovered) await finishSave(recovered)
         else setMessage('The save could not be confirmed. Your edits are here. Save again to check and safely retry.')
       }
     } catch (error) {

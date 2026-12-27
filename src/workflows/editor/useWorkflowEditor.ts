@@ -1,5 +1,7 @@
 import { EdgeChangeset, NodeChangeset, type Connection, type Edge, type OnEdgesChange, type OnNodesChange } from '@xyflow/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { readJournal } from '../../shared/recovery/journal'
+import { decodeSaveIntent } from './save-intent'
 import type { InputKind } from '../../contracts/capabilities'
 import { getOperations, getWorkflow, getWorkflowVersion, type Operation, type SaveResponse, workflowInputKind } from '../api'
 import { connectionError, edgeId, fromCanonical, supportsOperation, type Block, type Diagnostic } from '../graph'
@@ -13,7 +15,9 @@ import { appendBlock, loadDraft, moveDraftBlock, newDraft, orderedBlocks, remove
 export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities, initialDraft }: WorkflowEditorProps) {
   const imageEnabled = capabilities.kinds.includes('IMAGE')
   const [recovered] = useState(() => readEditorDraft(ownerId, workflowId))
+  const [initialReceipt] = useState(() => readJournal(ownerId, 'workflow-save', workflowId ?? 'new', decodeSaveIntent))
   const keepRecovered = useRef(Boolean(recovered))
+  const hydrateReceipt = useRef(!recovered && initialReceipt.kind === 'pending')
   const [draft, setDraft] = useState(() => recovered?.draft ?? newDraft(initialDraft?.name ?? '',
     initialDraft && capabilities.kinds.includes(initialDraft.kind) ? initialDraft.kind : 'CSV'))
   const [savedName, setSavedName] = useState(recovered?.savedName)
@@ -32,11 +36,11 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
   const [copied, setCopied] = useState(false)
 
   const diagnostics = useRef<HTMLDivElement>(null)
-  const navigation = useDirtyNavigation(navigate, Boolean(recovered || initialDraft), () => clearEditorDraft(ownerId, workflowId))
+  const navigation = useDirtyNavigation(navigate, Boolean(recovered || initialDraft || initialReceipt.kind === 'pending'), () => clearEditorDraft(ownerId, workflowId))
   // Commit dirty data to the owner-scoped in-memory slot before a request can expire the session.
   useLayoutEffect(() => {
-    if (navigation.dirty) rememberEditorDraft(ownerId, workflowId, { draft, savedName, notice: recoveryNotice })
-  }, [navigation.dirty, ownerId, workflowId, draft, savedName, recoveryNotice])
+    if (navigation.dirty && !loading && !loadError) rememberEditorDraft(ownerId, workflowId, { draft, savedName, notice: recoveryNotice })
+  }, [navigation.dirty, ownerId, workflowId, draft, savedName, recoveryNotice, loading, loadError])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -61,7 +65,26 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
         const allOperations = new Map([...catalog, ...(version?.operations ?? [])].map((operation) => [operation.id, operation]))
         setKnownOperations(allOperations)
         setOperations(catalog.filter(supportsOperation))
-        if (workflow) {
+        if (hydrateReceipt.current && initialReceipt.kind === 'pending') {
+          const { content, workflowId: intentId } = initialReceipt.value
+          if (intentId !== (workflowId ?? null)) throw new Error('Pending workflow owner mismatch.')
+          // On browser reload there is no memory draft. Restore the exact graph
+          // submitted in the durable receipt, never the older canonical graph.
+          const graph = fromCanonical({
+            nodes: content.graph.nodes.map(node => ({ ...node, id: node.client_id })),
+            edges: content.graph.edges.map(edge => ({ source_node_id: edge.source_client_id, target_node_id: edge.target_client_id })),
+          }, allOperations)
+          const ordered = orderedBlocks(graph.nodes, graph.edges)
+          const pendingKind = ordered?.[0]?.data.operation?.input_kind
+          if (!ordered || (pendingKind !== 'CSV' && pendingKind !== 'IMAGE') || (pendingKind === 'IMAGE' && !imageEnabled)) {
+            setLoadError('The previous save record could not be restored in this session.')
+            return
+          }
+          const pendingBase = 'base_version_id' in content ? { id: content.base_version_id,
+            version: version?.id === content.base_version_id ? version.version : Math.max(1, (version?.version ?? 2) - 1) } : null
+          setDraft(previous => loadDraft(previous, 'name' in content ? content.name : workflow?.name ?? previous.name, pendingKind, graph, pendingBase) ?? previous)
+          setRecoveryNotice('An earlier save is awaiting confirmation. The original submitted graph was restored; select Save or Create to confirm its outcome.')
+        } else if (workflow) {
           const graph = version ? fromCanonical(version.graph, allOperations) : { nodes: [], edges: [] }
           if (!orderedBlocks(graph.nodes, graph.edges)) {
             setLoadError('The saved workflow is not a single sequential chain.')
@@ -80,7 +103,7 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
     }
     void load()
     return () => controller.abort()
-  }, [loadCount, workflowId, imageEnabled, recovered])
+  }, [loadCount, workflowId, imageEnabled, recovered, initialReceipt])
 
   function markDirty() {
     navigation.markDirty()
@@ -190,6 +213,7 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
 
   function refreshLatest() {
     keepRecovered.current = false
+    hydrateReceipt.current = false
     clearEditorDraft(ownerId, workflowId)
     navigation.clearDirty()
     setHasConflict(false)
