@@ -21,8 +21,9 @@ after(async () => {
 })
 
 async function openLaunch(t) {
-  const page = await browser.newPage()
-  t.after(() => page.close())
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  t.after(() => context.close())
   page.setDefaultTimeout(8000)
   const request = page.request
   const login = await request.post(apiPath('/auth/login'), {
@@ -545,3 +546,89 @@ for (const rejection of [
     assert.equal(await page.evaluate(key => localStorage.getItem(key), receipt[0]), null)
   })
 }
+
+test('REV-03 · competing tabs cannot claim distinct keys for one unresolved run', { timeout: 35_000 }, async t => {
+  const { page, version, fileInput, run } = await openLaunch(t)
+  const other = await page.context().newPage()
+  other.setDefaultTimeout(8000)
+  await other.goto(page.url())
+  const otherInput = other.getByRole('region', { name: 'Input file' }).locator('input[type=file]')
+  const otherRun = other.getByRole('button', { name: 'Run workflow' })
+  await fileInput.setInputFiles(valid)
+  await otherInput.setInputFiles(empty)
+  await Promise.all([page, other].map(tab => tab.getByText('Approximate whole-workflow estimate').waitFor()))
+  const { user } = await (await page.request.get(apiPath('/auth/session'))).json()
+  const key = ['vcp', 'mutation-recovery', 'v1', user.id, 'run-start', version.id].map(encodeURIComponent).join(':')
+
+  // Queue both UI confirmations behind a real same-origin Web Lock, so both
+  // have read the empty receipt before either lock-protected write can occur.
+  await page.evaluate(key => {
+    window.releaseClaimGate = null
+    const gate = new Promise(resolve => { window.releaseClaimGate = resolve })
+    void navigator.locks.request(key, async () => {
+      window.claimGateHeld = true
+      await gate
+    })
+  }, key)
+  await page.waitForFunction(() => window.claimGateHeld === true)
+  t.after(() => page.evaluate(() => window.releaseClaimGate?.()).catch(() => {}))
+  const submitted = deferred(), release = deferred()
+  t.after(() => release.resolve())
+  const submissions = []
+  await page.context().route('**/api/v1/runs', async route => {
+    submissions.push(route.request().postDataJSON())
+    submitted.resolve()
+    await release.promise
+    await route.continue()
+  })
+  await Promise.all([run.click(), otherRun.click()])
+  await page.waitForFunction(async key =>
+    (await navigator.locks.query()).pending.filter(lock => lock.name === key).length === 2, key)
+  assert.equal(submissions.length, 0)
+  await page.evaluate(() => window.releaseClaimGate())
+  await submitted.promise
+  await Promise.race([page, other].map(tab => tab.getByRole('button', { name: 'Check run status' }).waitFor()))
+  const loser = await page.getByRole('button', { name: 'Check run status' }).count() ? page : other
+  const winner = loser === page ? other : page
+  assert.ok(await loser.getByRole('button', { name: 'Run workflow' }).isDisabled())
+  assert.equal(submissions.length, 1)
+  assert.deepEqual(JSON.parse(await page.evaluate(key => localStorage.getItem(key), key)), submissions[0])
+  release.resolve()
+  await winner.waitForURL(/\/runs\/[a-f\d-]+$/)
+  assert.equal(await winner.evaluate(key => localStorage.getItem(key), key), null)
+  // Already-reconciled controls in another tab must not resurrect the receipt.
+  await loser.getByRole('button', { name: 'Check run status' }).click()
+  await loser.getByText('The previous run is no longer pending.', { exact: false }).waitFor()
+  assert.equal(submissions.length, 1)
+})
+
+test('REV-03 · leaving launch while a receipt claim waits never sends after unmount', { timeout: 35_000 }, async t => {
+  const { page, version, fileInput, run } = await openLaunch(t)
+  const { user } = await (await page.request.get(apiPath('/auth/session'))).json()
+  const key = ['vcp', 'mutation-recovery', 'v1', user.id, 'run-start', version.id].map(encodeURIComponent).join(':')
+  let posts = 0
+  await page.route('**/api/v1/runs', route => { posts++; return route.abort() })
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await page.evaluate(key => {
+    const gate = new Promise(resolve => { window.releaseClaimGate = resolve })
+    void navigator.locks.request(key, async () => {
+      window.claimGateHeld = true
+      await gate
+    })
+  }, key)
+  await page.waitForFunction(() => window.claimGateHeld === true)
+  t.after(() => page.evaluate(() => window.releaseClaimGate?.()).catch(() => {}))
+  await run.click()
+  await page.waitForFunction(async key =>
+    (await navigator.locks.query()).pending.some(lock => lock.name === key), key)
+  await page.getByRole('link', { name: 'My workflows' }).click()
+  await page.waitForURL(/\/workflows$/)
+  await page.getByRole('heading', { name: 'Input file' }).waitFor({ state: 'detached' })
+  await page.evaluate(() => window.releaseClaimGate())
+  await page.waitForFunction(key => localStorage.getItem(key) !== null, key)
+  await page.goBack()
+  await page.getByRole('button', { name: 'Check run status' }).waitFor()
+  assert.ok(await run.isDisabled())
+  assert.equal(posts, 0)
+})
