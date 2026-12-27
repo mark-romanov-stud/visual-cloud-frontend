@@ -146,3 +146,31 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .shared-file-card { min-width: 0; }
 .shared-file-copy { min-width: 0; }
 .shared-file-copy strong { overflow-wrap: anywhere; }
+
+/* Focused workspace routes use the entire width, retaining global navigation
+   and account actions in a compact header instead of a persistent rail. */
+.workspace.workspace--focused { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: 0; }
+.workspace--focused .workspace-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.workspace--focused #main-content { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.workspace--focused .sidebar.sidebar--focused {
+  position: relative; inset: auto; height: auto; min-height: 52px; width: 100%; padding: 4px 12px;
+  flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 8px; border: 0; border-bottom: 1px solid var(--line); z-index: 3;
+}
+.workspace--focused .navigation-brand { min-height: 0; display: flex; border: 0; }
+.workspace--focused .navigation-brand svg { width: 26px; height: 26px; }
+.workspace--focused .sidebar nav { display: flex; flex: 1 1 auto; gap: 4px; padding: 0; border: 0; min-width: 0; }
+.workspace--focused .sidebar .workspace-link { min-width: 44px; min-height: 44px; padding: 5px 8px; flex-direction: row; justify-content: center; }
+.workspace--focused .sidebar .nav-label { width: auto; height: auto; position: static; clip-path: none; font-size: 12px; }
+.workspace--focused .account { margin: 0; border: 0; padding: 0; width: auto; }
+.workspace--focused .account .account-name, .workspace--focused .mobile-profile-label { display: none; }
+.workspace--focused .nav-collapse { display: none; }
+.focus-tools { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+@media (max-width: 689px) {
+  .workspace--focused .sidebar.sidebar--focused { padding: 2px 6px; gap: 3px; }
+  .workspace--focused .sidebar nav { flex: 1; justify-content: flex-start; }
+  .workspace--focused .sidebar nav .workspace-link { flex: 0 1 auto; min-width: 44px; min-height: 44px; padding: 4px; }
+  .workspace--focused .sidebar .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .workspace--focused .sidebar .navigation-brand { display: none; }
+  .workspace--focused .focus-tools .mode { display: none; }
+  .workspace--focused .account { min-width: 44px; flex: 0 0 auto; }
+}

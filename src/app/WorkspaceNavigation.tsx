@@ -2,12 +2,14 @@ import { useState, type MouseEvent } from 'react'
 import { ChevronLeft, ChartNoAxesColumnIncreasing, History, List, LogOut, Pin, UserRound } from 'lucide-react'
 import { DialogActions, DialogContent, DialogTitle, Button, Menu, MenuItem } from '@mui/material'
 import type { Session } from '../auth/session'
-import { Brand, AdaptivePanel } from '../shared/ui'
+import { Brand, AdaptivePanel, ModeBadge } from '../shared/ui'
 import { Link } from './Link'
+import { ThemeToggle } from '../shared/ui/ThemeToggle'
+import { isMock } from '../api'
 import { routeAvailability } from './routes'
 
-export function WorkspaceNavigation({ session, collapsed, toggle, research, history, signingOut, logout }: {
-  session: Session; collapsed: boolean; toggle: () => void
+export function WorkspaceNavigation({ session, focused, collapsed, toggle, research, history, signingOut, logout }: {
+  session: Session; focused: boolean; collapsed: boolean; toggle: () => void
   research: boolean; history: boolean; signingOut: boolean; logout: () => void
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -15,8 +17,8 @@ export function WorkspaceNavigation({ session, collapsed, toggle, research, hist
   const open = Boolean(anchor)
   const closeMenu = () => setAnchor(null)
   const openMenu = (event: MouseEvent<HTMLButtonElement>) => setAnchor(event.currentTarget)
-  return <aside className="sidebar">
-    <div className="navigation-brand"><Brand iconOnly={collapsed} /></div>
+  return <aside className={focused ? "sidebar sidebar--focused" : "sidebar"}>
+    <div className="navigation-brand"><Brand iconOnly={collapsed || focused} /></div>
     <nav aria-label="Workspace">
       <Link to="/workflows" current={!research && !history} className="workspace-link" label="My workflows">
         <List size={20} aria-hidden="true" /><span className="nav-label">Workflows</span>
@@ -31,6 +33,7 @@ export function WorkspaceNavigation({ session, collapsed, toggle, research, hist
         <ChartNoAxesColumnIncreasing size={20} aria-hidden="true" /><span className="nav-label">Research</span>
       </Link>}
     </nav>
+    {focused && <div className="focus-tools">{isMock && <ModeBadge />}<ThemeToggle /></div>}
     <div className="account">
       <button className="workspace-link account-trigger" type="button" aria-label="Profile" title="Profile"
         aria-haspopup="menu" aria-expanded={open} onClick={openMenu}>
@@ -38,8 +41,8 @@ export function WorkspaceNavigation({ session, collapsed, toggle, research, hist
         <span className="nav-label account-name" title={session.user.username}>{session.user.username}</span>
         <span className="mobile-profile-label" aria-hidden="true">Profile</span>
       </button>
-      <Menu anchorEl={anchor} open={open} onClose={closeMenu} anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
-        transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
+      <Menu anchorEl={anchor} open={open} onClose={closeMenu} anchorOrigin={{ vertical: focused ? 'bottom' : 'top', horizontal: focused ? 'right' : 'left' }}
+        transformOrigin={{ vertical: focused ? 'top' : 'bottom', horizontal: focused ? 'right' : 'left' }}>
         <MenuItem onClick={() => { closeMenu(); setProfile(true) }}><UserRound size={18} aria-hidden="true" />Profile</MenuItem>
         <MenuItem disabled={signingOut} onClick={() => { closeMenu(); logout() }}><LogOut size={18} aria-hidden="true" />Log out</MenuItem>
       </Menu>

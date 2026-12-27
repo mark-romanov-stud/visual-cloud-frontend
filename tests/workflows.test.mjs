@@ -38,7 +38,7 @@ function block(page, name) {
 }
 
 function saveButton(page) {
-  return page.getByRole('button', { name: 'Save', exact: true })
+  return page.getByRole('button', { name: /^(Save|Create)$/ })
 }
 
 function uniqueTitle() {
@@ -50,18 +50,34 @@ async function newEditor(page, title) {
   await page.getByLabel('Workflow name').fill(title)
 }
 
-async function addBlock(page, operation) {
-  await page.getByRole('button', { name: `Add ${operation} block` }).click()
+async function closeSettings(page) {
+  const panel=page.getByRole('dialog',{name:'Block settings',exact:true})
+  if(await panel.count()) {
+    await panel.getByRole('button',{name:'Done',exact:true}).click()
+    await panel.waitFor({state:'hidden'})
+  }
 }
+async function configureBlock(page,name) {
+  await closeSettings(page)
+  await page.getByRole('button',{name:'Configure '+name,exact:true}).click()
+  await page.getByRole('dialog',{name:'Block settings',exact:true}).waitFor()
+}
+async function addBlock(page, operation) {
+  await closeSettings(page)
+  await page.getByRole('button',{name:/^Add (first )?node$/}).click()
+  await page.getByRole('menuitem', { name: `Add ${operation} block` }).click()
+  await page.getByRole('dialog',{name:'Block settings',exact:true}).waitFor()
+}
+async function saveDraft(page){await closeSettings(page);await saveButton(page).click()}
 
 async function createSingleBlockWorkflow(page, title) {
   await newEditor(page, title)
   await addBlock(page, 'Validate')
-  await saveButton(page).click()
-  await page.waitForURL(/\/launch$/)
-  const match = /\/workflows\/([^/]+)\/versions\/([^/]+)\/launch$/.exec(page.url())
-  assert.ok(match)
-  return { workflowId: match[1], versionId: match[2] }
+  const saved = page.waitForResponse(r=>r.url()===apiPath('/workflows')&&r.request().method()==='POST')
+  await saveDraft(page)
+  const result=await (await saved).json()
+  await page.waitForURL(/\/workflows$/)
+  return { workflowId: result.workflow.id, versionId: result.version.id }
 }
 
 test('VCP-01-03 · list loading, retry and empty state', async (t) => {
@@ -176,10 +192,12 @@ test('A02 · a four-block graph saves and reopens with canonical parameters and 
   assert.equal(await page.getByLabel('Workflow name').inputValue(), title)
   assert.equal(writes.length, 0, 'Draft creation does not create a server workflow')
   for (const operation of ['Validate', 'Filter', 'Transform', 'Export']) await addBlock(page, operation)
-  await block(page, 'Filter').click()
+  await configureBlock(page, 'Filter')
   await page.getByLabel('Value', { exact: true }).fill('10.25')
   await page.waitForFunction(() => document.querySelectorAll('.react-flow__edge').length === 3)
-  await saveButton(page).click()
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
+  await page.getByRole('button',{name:'Open '+title,exact:true}).click()
   await page.waitForURL(/\/launch$/)
   const versionId = /\/versions\/([^/]+)\/launch/.exec(page.url())?.[1]
   assert.ok(versionId)
@@ -193,11 +211,11 @@ test('A02 · a four-block graph saves and reopens with canonical parameters and 
 
   await page.goto(origin + '/workflows')
   await page.getByRole('button', { name: 'Edit ' + title }).click()
-  await block(page, 'Filter').click()
+  await configureBlock(page, 'Filter')
   assert.equal(await page.getByLabel('Value', { exact: true }).inputValue(), '10.25')
   assert.equal(await page.locator('.react-flow__edge').count(), 3)
   await page.getByText('Changes saved · v1').waitFor()
-  assert.ok(await page.getByRole('button', { name: 'Prepare run' }).isEnabled())
+  assert.equal(await page.getByRole('button', { name: 'Prepare run' }).count(),0)
 })
 
 test('A03 · draft validation rejects empty, oversized, cyclic and incompatible graphs', () => {
@@ -222,8 +240,9 @@ test('A03 · local and server diagnostics keep the draft visible', { timeout: 30
   await addBlock(page, 'Filter')
   const threshold = page.getByLabel(/^Value/)
   await threshold.fill('')
-  await saveButton(page).click()
+  await saveDraft(page)
   await page.getByRole('alert').filter({ hasText: 'Enter a numeric value.' }).waitFor()
+  await configureBlock(page,'Filter')
   assert.equal(await threshold.inputValue(), '')
   assert.equal(await threshold.getAttribute('aria-invalid'), 'true')
 
@@ -247,12 +266,13 @@ test('A03 · local and server diagnostics keep the draft visible', { timeout: 30
     })
   })
   await threshold.fill('15')
-  await saveButton(page).click()
+  await saveDraft(page)
   await page.getByRole('alert').filter({ hasText: 'Use a supported threshold.' }).waitFor()
+  assert.ok(await page.getByRole('button', { name: /Copy diagnostics ID/ }).isVisible())
+  await configureBlock(page,'Filter')
   assert.equal(await threshold.inputValue(), '15')
   assert.equal(await threshold.getAttribute('aria-invalid'), 'true')
-  assert.ok(await page.getByRole('button', { name: /Copy diagnostics ID/ }).isVisible())
-  assert.ok(await page.getByRole('button', { name: 'Prepare run' }).isDisabled())
+  assert.equal(await page.getByRole('button', { name: 'Prepare run' }).count(),0)
 })
 
 test('A03 · two editors preserve a stale draft on version conflict', { timeout: 45_000 }, async (t) => {
@@ -262,17 +282,20 @@ test('A03 · two editors preserve a stale draft on version conflict', { timeout:
   const second = await context.newPage()
   second.setDefaultTimeout(8_000)
   await Promise.all([page.goto(path), second.goto(path)])
+  await Promise.all([configureBlock(page,'Validate'),configureBlock(second,'Validate')])
   await Promise.all([
     page.getByLabel('Display name').fill('First draft'),
     second.getByLabel('Display name').fill('Second draft'),
   ])
-  await saveButton(page).click()
-  await page.waitForURL(/\/launch$/)
-  await saveButton(second).click()
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
+  await saveDraft(second)
   await second.getByRole('alert').filter({ hasText: 'A newer version is available.' }).waitFor()
-  assert.equal(await second.getByLabel('Display name').inputValue(), 'Second draft')
   const review = second.getByRole('link', { name: 'Review the latest version in a new tab' })
   assert.equal(await review.getAttribute('target'), '_blank')
+  await configureBlock(second,'Second draft')
+  assert.equal(await second.getByLabel('Display name').inputValue(), 'Second draft')
+  await closeSettings(second)
 
   const oldVersion = await page.request.get(apiPath('/workflow-versions/' + ids.versionId))
   assert.equal(oldVersion.status(), 200)
@@ -283,6 +306,7 @@ test('A03 · two editors preserve a stale draft on version conflict', { timeout:
   await dialog.waitFor()
   await second.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
+  await configureBlock(second,'Second draft')
   assert.equal(await second.getByLabel('Display name').inputValue(), 'Second draft')
 })
 
@@ -304,8 +328,8 @@ test('A03 · lost response after commit recovers through Save lookup without a d
     lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
     await route.continue()
   })
-  await saveButton(page).click()
-  await page.waitForURL(/\/launch$/)
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
   assert.equal(keys.length, 1)
   assert.deepEqual(lookups, keys)
   const found = await page.request.get(apiPath('/workflow-saves/' + keys[0]))
@@ -313,6 +337,8 @@ test('A03 · lost response after commit recovers through Save lookup without a d
   const { result } = await found.json()
   assert.equal(result.workflow.name, title)
   assert.equal(result.version.version, 1)
+  await page.getByRole('button',{name:'Open '+title,exact:true}).click()
+  await page.waitForURL(/\/launch$/)
   assert.equal(page.url(), origin + '/workflows/' + result.workflow.id + '/versions/' + result.version.id + '/launch')
   const workflows = await page.request.get(apiPath('/workflows'))
   assert.equal(workflows.status(), 200)
@@ -324,13 +350,13 @@ test('FE-2.5a: editor moves a step and heals deletion, saved edges follow new se
   const {page}=await mockSession(t)
   await newEditor(page,uniqueTitle())
   for(const name of ['Validate','Filter','Transform','Export']) await addBlock(page,name)
-  await block(page,'Transform').click()
+  await configureBlock(page,'Transform')
   await page.getByRole('button',{name:'Move earlier'}).click()
-  await block(page,'Filter').click()
+  await configureBlock(page,'Filter')
   await page.getByRole('button',{name:'Delete block'}).click()
   await page.waitForFunction(()=>document.querySelectorAll('.react-flow__edge').length===2)
   const save=page.waitForResponse(r=>r.url()===apiPath('/workflows')&&r.request().method()==='POST')
-  await saveButton(page).click()
+  await saveDraft(page)
   const response=await save
   assert.equal(response.status(),201)
   const graph=response.request().postDataJSON().graph
@@ -347,17 +373,22 @@ test('FE-2.5a: changing input format requires explicit confirmation, cancel pres
   await page.route(apiPath('/operations?input_kind=IMAGE'),route=>route.fulfill({json:{items:[image],next_cursor:null}}))
   await newEditor(page,uniqueTitle())
   await addBlock(page,'Validate')
-  await page.getByLabel('Input kind').selectOption('IMAGE')
+  await closeSettings(page)
+  await page.getByLabel('Input format',{exact:true}).selectOption('IMAGE')
   const confirm=page.getByRole('dialog',{name:'Change input format?'})
   await confirm.waitFor()
   await confirm.getByRole('button',{name:'Keep current format'}).click()
-  assert.equal(await page.getByLabel('Input kind').inputValue(),'CSV')
+  await confirm.waitFor({state:'hidden'})
+  assert.equal(await page.getByLabel('Input format',{exact:true}).inputValue(),'CSV')
   await block(page,'Validate').waitFor()
-  await page.getByLabel('Input kind').selectOption('IMAGE')
+  await closeSettings(page)
+  await page.getByLabel('Input format',{exact:true}).selectOption('IMAGE')
   await confirm.getByRole('button',{name:'Change format',exact:true}).click()
-  await page.getByRole('button',{name:'Add Resize block'}).waitFor()
+  await page.getByRole('button',{name:/^Add (first )?node$/}).click()
+  await page.getByRole('menuitem',{name:'Add Resize block'}).waitFor()
+  await page.keyboard.press('Escape')
   assert.equal(await block(page,'Validate').count(),0)
-  assert.equal(await page.getByLabel('Input kind').inputValue(),'IMAGE')
+  assert.equal(await page.getByLabel('Input format',{exact:true}).inputValue(),'IMAGE')
 })
 
 test('FE-2.5a: browser Back requires explicit discard and preserves draft on Escape', async t=>{
@@ -368,6 +399,7 @@ test('FE-2.5a: browser Back requires explicit discard and preserves draft on Esc
   await page.getByRole('button',{name:'Create draft'}).click()
   await page.getByLabel('Workflow name').waitFor()
   await addBlock(page,'Validate')
+  await closeSettings(page)
   await page.evaluate(()=>history.back())
   const discard=page.getByRole('dialog',{name:'Discard unsaved changes?'})
   await discard.waitFor()
@@ -381,4 +413,26 @@ test('FE-2.5a: browser Back requires explicit discard and preserves draft on Esc
   await discard.getByRole('button',{name:'Discard draft'}).click()
   await page.waitForURL(/\/workflows$/)
   await page.getByRole('heading',{name:'My workflows'}).waitFor()
+})
+
+test('FE-2.5b: context menu and keyboard-accessible node settings, no permanent panels', async t=>{
+  const {page}=await mockSession(t)
+  await newEditor(page,uniqueTitle())
+  const canvas=page.getByRole('region',{name:'Workflow graph'})
+  await canvas.locator('.react-flow__pane').click({button:'right',position:{x:80,y:80}})
+  await page.getByRole('menuitem',{name:'Add Validate block'}).click()
+  const panel=page.getByRole('dialog',{name:'Block settings'})
+  await panel.waitFor()
+  await page.getByLabel('Display name').fill('A very long operation title that must wrap across multiple lines')
+  await page.getByRole('button',{name:'Done',exact:true}).click()
+  await panel.waitFor({state:'hidden'})
+  const control=page.getByRole('button',{name:'Configure A very long operation title that must wrap across multiple lines'})
+  await control.focus()
+  await page.keyboard.press('Enter')
+  await panel.waitFor()
+  await page.keyboard.press('Escape')
+  await panel.waitFor({state:'hidden'})
+  assert.equal(await page.getByLabel('Display name').count(),0)
+  assert.equal(await page.getByRole('complementary',{name:'Operations'}).count(),0)
+  assert.equal(await page.getByRole('button',{name:'Prepare run'}).count(),0)
 })
