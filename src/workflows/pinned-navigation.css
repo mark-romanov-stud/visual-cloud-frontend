@@ -1,0 +1,25 @@
+.sidebar .pinned-navigation { min-width: 0; width: 100%; }
+.sidebar .pinned-navigation > .workspace-link { width: 100%; }
+.sidebar .pinned-navigation--compact { position: relative; }
+.sidebar .pinned-workflow-names { list-style: none; margin: 0; padding: 2px 6px 6px 16px; max-height: min(220px, 30vh); overflow: auto; }
+.sidebar .pinned-workflow-names a, .sidebar .pinned-navigation-popover > a {
+  display: block; min-height: 36px; padding: 8px; border-radius: 6px;
+  color: var(--text); text-decoration: none; white-space: normal; overflow-wrap: anywhere;
+}
+.sidebar .pinned-workflow-names a:hover, .sidebar .pinned-navigation-popover > a:hover { background: var(--hover); }
+.sidebar .pinned-navigation-popover {
+  position: absolute; z-index: 25; left: 100%; top: 0; width: min(240px, calc(100vw - 64px));
+  border: 1px solid var(--line); background: var(--panel); padding: 8px; border-radius: 12px;
+}
+.sidebar .pinned-navigation-popover .pinned-workflow-names { padding-left: 0; }
+.sidebar .pinned-navigation-status { display: block; padding: 2px 8px; color: var(--muted); font-size: 12px; }
+.sidebar .pinned-navigation-retry { font-size: 12px; margin: 4px; }
+.workspace--focused .sidebar .pinned-navigation { width: auto; }
+.workspace--focused .sidebar .pinned-navigation-popover { inset: 100% auto auto 0; }
+@media (max-width: 689px) {
+  .sidebar nav .pinned-navigation { display: flex; flex: 1 1 0; width: auto; min-width: 44px; }
+  .workspace--focused .sidebar nav .pinned-navigation { flex: 0 1 auto; }
+  .sidebar .pinned-navigation:hover { min-width: 44px; }
+}
+
+@media (pointer: coarse) { .sidebar .pinned-workflow-names a, .sidebar .pinned-navigation-popover > a { min-height: 44px; } }

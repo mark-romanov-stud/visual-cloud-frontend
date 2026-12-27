@@ -1,11 +1,13 @@
 import { lazy, Suspense, useState, type MouseEvent } from 'react'
-import { ChevronLeft, ChartNoAxesColumnIncreasing, History, List, LogOut, Pin, UserRound } from 'lucide-react'
+import { ChevronLeft, ChartNoAxesColumnIncreasing, History, List, LogOut, UserRound } from 'lucide-react'
 import { ListSubheader, Menu, MenuItem } from '@mui/material'
 import type { Session } from '../auth/session'
 import { Brand, Feedback, ModeBadge } from '../shared/ui'
 import { ProfileAvatar } from '../profile/ProfileAvatar'
 import type { ProfileUpdater } from '../profile/api'
 import { Link } from './Link'
+import { PinnedWorkflowNavigation } from '../workflows/PinnedWorkflowNavigation'
+import { getPath } from './location'
 import { ThemeToggle } from '../shared/ui/ThemeToggle'
 import { isMock } from '../api'
 import { routeAvailability } from './routes'
@@ -25,12 +27,10 @@ export function WorkspaceNavigation({ session, focused, collapsed, toggle, resea
   return <aside className={focused ? "sidebar sidebar--focused" : "sidebar"}>
     <div className="navigation-brand"><Brand iconOnly={collapsed || focused} /></div>
     <nav aria-label="Workspace">
-      <Link to="/workflows" current={!research && !history} className="workspace-link" label="My workflows">
+      <Link to="/workflows" current={!research && !history && getPath() !== '/workflows/pinned'} className="workspace-link" label="My workflows">
         <List size={20} aria-hidden="true" /><span className="nav-label">Workflows</span>
       </Link>
-      <button type="button" className="workspace-link workspace-disabled" aria-disabled="true" title="Pinned — not available yet">
-        <Pin size={20} aria-hidden="true" /><span className="nav-label">Pinned</span>
-      </button>
+      <PinnedWorkflowNavigation collapsed={collapsed} focused={focused} />
       {routeAvailability.history && <Link to="/history" current={history} className="workspace-link" label="History">
         <History size={20} aria-hidden="true" /><span className="nav-label">History</span>
       </Link>}

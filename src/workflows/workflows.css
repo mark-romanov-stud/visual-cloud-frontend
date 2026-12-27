@@ -375,3 +375,6 @@ button.wf-editor-crumb:not(.MuiButtonBase-root) { background: transparent; paddi
 @media (pointer:coarse) {
   .wf-canvas-full .react-flow__controls-button { width: 44px; height: 44px; }
 }
+
+.wf-section-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.wf-pin-indicator { color: var(--primary); vertical-align: middle; margin-inline-start: 5px; }

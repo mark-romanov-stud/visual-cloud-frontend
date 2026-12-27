@@ -4,6 +4,7 @@ import type { Session } from '../auth/session'
 import type { ProfileUpdater } from '../profile/api'
 import { Feedback, ModeBadge } from '../shared/ui'
 import { WorkspaceNavigation } from './WorkspaceNavigation'
+import { WorkflowLibraryProvider } from '../workflows/WorkflowLibraryProvider'
 import { ThemeToggle } from '../shared/ui/ThemeToggle'
 import { move, requestNavigation } from './location'
 import { resolveWorkspaceRoute, WorkspaceRouteView } from './routes'
@@ -46,7 +47,8 @@ export function Workspace({ session, path, signOut, updateProfile }: {
     }
   }
 
-  return <div className={focused ? 'workspace workspace--focused' : collapsed ? 'workspace workspace--collapsed' : 'workspace'}>
+  return <WorkflowLibraryProvider key={session.user.id} ownerId={session.user.id} managementEnabled={session.capabilities.workflowManagement}>
+    <div className={focused ? 'workspace workspace--focused' : collapsed ? 'workspace workspace--collapsed' : 'workspace'}>
     <a className="skip" href="#main-content">Skip to content</a>
     <WorkspaceNavigation session={session} focused={focused} collapsed={!focused && collapsed} toggle={() => setCollapsed(value => !value)}
       research={research} history={historyView} signingOut={signingOut} logout={logout} updateProfile={updateProfile} />
@@ -59,4 +61,5 @@ export function Workspace({ session, path, signOut, updateProfile }: {
       </main>
     </div>
   </div>
+  </WorkflowLibraryProvider>
 }

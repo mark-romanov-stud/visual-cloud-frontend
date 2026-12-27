@@ -9,7 +9,7 @@ export type JournalRead<T> =
   | { kind: 'pending'; value: T }
   | { kind: 'unavailable' }
 
-export type RecoveryOperation = 'workflow-save' | 'run-start'
+export type RecoveryOperation = 'workflow-save' | 'run-start' | 'workflow-copy'
 
 function storageKey(ownerId: string, operation: RecoveryOperation, scope: string) {
   return ['vcp', 'mutation-recovery', 'v1', ownerId, operation, scope]
