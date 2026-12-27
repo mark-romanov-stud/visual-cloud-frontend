@@ -37,10 +37,6 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
 
   const diagnostics = useRef<HTMLDivElement>(null)
   const navigation = useDirtyNavigation(navigate, Boolean(recovered || initialDraft || initialReceipt.kind === 'pending'), () => clearEditorDraft(ownerId, workflowId))
-  // Commit dirty data to the owner-scoped in-memory slot before a request can expire the session.
-  useLayoutEffect(() => {
-    if (navigation.dirty && !loading && !loadError) rememberEditorDraft(ownerId, workflowId, { draft, savedName, notice: recoveryNotice })
-  }, [navigation.dirty, ownerId, workflowId, draft, savedName, recoveryNotice, loading, loadError])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -230,8 +226,10 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
     setSavedName(undefined)
   }
 
-  const { saving, needsRecovery, sendSave } = useWorkflowSave({
-    ownerId, workflowId, latest, name, nodes, edges, loading,
+  const { saving, needsRecovery, receiptKey, sendSave } = useWorkflowSave({
+    ownerId, initialReceipt, recoveredDraft: Boolean(recovered), recoveredKey: recovered?.pendingKey,
+    onReceipt: key => rememberEditorDraft(ownerId, workflowId, { draft, savedName, notice: recoveryNotice, pendingKey: key }),
+    workflowId, latest, name, nodes, edges, loading,
     showErrors, setMessage, onSaved: finishSave,
     clearSaveFeedback: () => {
       setErrors([])
@@ -244,6 +242,11 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
       setCorrelationId(error.correlationId ?? null)
     },
   })
+
+  // Commit dirty data and its specific receipt association before session invalidation.
+  useLayoutEffect(() => {
+    if (navigation.dirty && !loading && !loadError) rememberEditorDraft(ownerId, workflowId, { draft, savedName, notice: recoveryNotice, pendingKey: receiptKey })
+  }, [navigation.dirty, ownerId, workflowId, draft, savedName, recoveryNotice, loading, loadError, receiptKey])
 
   const displayNodes = useMemo(() => {
     const invalid = new Set(errors.map((item) => diagnosticNode(item, nodes)).filter(Boolean))

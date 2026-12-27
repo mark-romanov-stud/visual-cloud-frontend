@@ -4,6 +4,7 @@ interface RecoveredDraft {
   draft: DraftState
   savedName?: string
   notice?: string
+  pendingKey?: string | null
 }
 
 // Memory only: never expose an old owner's unsaved material to a new session.
