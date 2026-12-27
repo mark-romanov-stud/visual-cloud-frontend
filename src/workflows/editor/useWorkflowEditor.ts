@@ -1,18 +1,23 @@
 import { EdgeChangeset, NodeChangeset, type Connection, type Edge, type OnEdgesChange, type OnNodesChange } from '@xyflow/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { InputKind } from '../../contracts/capabilities'
 import { getOperations, getWorkflow, getWorkflowVersion, type Operation, type SaveResponse, workflowInputKind } from '../api'
 import { connectionError, edgeId, fromCanonical, supportsOperation, type Block, type Diagnostic } from '../graph'
 import { diagnosticNode, errorText } from './diagnostics'
+import { clearEditorDraft, readEditorDraft, rememberEditorDraft } from './draft-recovery'
 import { useDirtyNavigation } from './useDirtyNavigation'
 import { useWorkflowSave } from './useWorkflowSave'
 import type { WorkflowEditorProps } from './types'
 import { appendBlock, loadDraft, moveDraftBlock, newDraft, orderedBlocks, removeDraftBlocks, replaceDraftFormat, selectDraftBlock, MAX_BLOCKS } from './draft-model'
 
-export function useWorkflowEditor({ workflowId, navigate, capabilities, initialDraft }: WorkflowEditorProps) {
+export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities, initialDraft }: WorkflowEditorProps) {
   const imageEnabled = capabilities.kinds.includes('IMAGE')
-  const [draft, setDraft] = useState(() => newDraft(initialDraft?.name ?? '',
+  const [recovered] = useState(() => readEditorDraft(ownerId, workflowId))
+  const keepRecovered = useRef(Boolean(recovered))
+  const [draft, setDraft] = useState(() => recovered?.draft ?? newDraft(initialDraft?.name ?? '',
     initialDraft && capabilities.kinds.includes(initialDraft.kind) ? initialDraft.kind : 'CSV'))
+  const [savedName, setSavedName] = useState(recovered?.savedName)
+  const [recoveryNotice, setRecoveryNotice] = useState(recovered?.notice ?? '')
   const { kind, nodes, edges, name, latest, selected } = draft
   const [operations, setOperations] = useState<Operation[]>([])
   const [knownOperations, setKnownOperations] = useState(new Map<string, Operation>())
@@ -27,7 +32,11 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities, initialD
   const [copied, setCopied] = useState(false)
 
   const diagnostics = useRef<HTMLDivElement>(null)
-  const navigation = useDirtyNavigation(navigate, Boolean(initialDraft))
+  const navigation = useDirtyNavigation(navigate, Boolean(recovered || initialDraft), () => clearEditorDraft(ownerId, workflowId))
+  // Commit dirty data to the owner-scoped in-memory slot before a request can expire the session.
+  useLayoutEffect(() => {
+    if (navigation.dirty) rememberEditorDraft(ownerId, workflowId, { draft, savedName, notice: recoveryNotice })
+  }, [navigation.dirty, ownerId, workflowId, draft, savedName, recoveryNotice])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -58,7 +67,10 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities, initialD
             setLoadError('The saved workflow is not a single sequential chain.')
             return
           }
-          setDraft(previous => loadDraft(previous, workflow.name, inputKind ?? previous.kind, graph, version) ?? previous)
+          if (!keepRecovered.current) setDraft(previous => loadDraft(previous, workflow.name, inputKind ?? previous.kind, graph, version) ?? previous)
+          else if (recovered?.draft.kind === 'IMAGE' && !imageEnabled) {
+            setLoadError('The unsaved draft requires an input type that is not available in this session.')
+          }
         }
       } catch (error) {
         if (!controller.signal.aborted) setLoadError(errorText(error, 'The editor could not be loaded.'))
@@ -68,7 +80,7 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities, initialD
     }
     void load()
     return () => controller.abort()
-  }, [loadCount, workflowId, imageEnabled])
+  }, [loadCount, workflowId, imageEnabled, recovered])
 
   function markDirty() {
     navigation.markDirty()
@@ -151,15 +163,51 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities, initialD
     markDirty()
   }
 
-  function finishSave(response: SaveResponse) {
+  function finishSave(response: SaveResponse, changed: boolean) {
+    if (changed) {
+      const next = { ...draft, latest: response.version }
+      const notice = `Earlier save confirmed as v${response.version.version}. Your subsequent graph edits have been retained. Save again to publish a new version.`
+      if (!workflowId) {
+        // The confirmed create owns the subsequent edits. Transfer them to the real edit route.
+        rememberEditorDraft(ownerId, response.workflow.id, { draft: next,
+          savedName: draft.name.trim() === response.workflow.name ? undefined : response.workflow.name, notice })
+        clearEditorDraft(ownerId, workflowId)
+        navigation.clearDirty()
+        navigate(`/workflows/${encodeURIComponent(response.workflow.id)}/edit`)
+      } else {
+        setDraft(next)
+        navigation.markDirty()
+        setRecoveryNotice(notice)
+      }
+      return
+    }
     const graph = fromCanonical(response.graph, knownOperations)
     setDraft(previous => loadDraft(previous, response.workflow.name, previous.kind, graph, response.version) ?? previous)
+    clearEditorDraft(ownerId, workflowId)
     navigation.clearDirty()
     navigate('/workflows')
   }
 
-  const { saving, sendSave } = useWorkflowSave({
-    workflowId, latest, name, nodes, edges, loading,
+  function refreshLatest() {
+    keepRecovered.current = false
+    clearEditorDraft(ownerId, workflowId)
+    navigation.clearDirty()
+    setHasConflict(false)
+    setMessage('')
+    setErrors([])
+    setRecoveryNotice('')
+    setSavedName(undefined)
+    setLoadCount(count => count + 1)
+  }
+
+  function acceptSavedName() {
+    if (savedName === undefined) return
+    setDraft(previous => ({ ...previous, name: savedName }))
+    setSavedName(undefined)
+  }
+
+  const { saving, needsRecovery, sendSave } = useWorkflowSave({
+    ownerId, workflowId, latest, name, nodes, edges, loading,
     showErrors, setMessage, onSaved: finishSave,
     clearSaveFeedback: () => {
       setErrors([])
@@ -238,7 +286,7 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities, initialD
 
   return {
     kind, imageEnabled, visibleOperations, nodes, name, latest, saving, loading, loadError,
-    dirty: navigation.dirty, message, errors, hasConflict, correlationId, copied, diagnostics,
+    dirty: navigation.dirty, needsRecovery, message, recoveryNotice, savedName, acceptSavedName, refreshLatest, errors, hasConflict, correlationId, copied, diagnostics,
     displayNodes, displayEdges, current, selectedEdge, selectedErrors, ordered, pendingKind,
     addBlock, connect, changeNodes, changeEdges, changeName, changeKind, selectBlock,
     clearSelection: () => setDraft(previous => selectDraftBlock(previous, null)),

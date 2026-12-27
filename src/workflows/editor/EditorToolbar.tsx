@@ -13,6 +13,8 @@ interface ToolbarProps {
   loadError: string
   saving: boolean
   dirty: boolean
+  needsRecovery: boolean
+  blockedName: boolean
   latest: SavedVersionSummary | null
   kind: InputKind
   kinds: readonly InputKind[]
@@ -22,7 +24,7 @@ interface ToolbarProps {
   sendSave: () => Promise<void>
 }
 
-export function EditorToolbar({ name, workflowId, navigate, loading, loadError, saving, dirty, latest, kind, kinds, errors, changeName, changeKind, sendSave }: ToolbarProps) {
+export function EditorToolbar({ name, workflowId, navigate, loading, loadError, saving, dirty, needsRecovery, blockedName, latest, kind, kinds, errors, changeName, changeKind, sendSave }: ToolbarProps) {
   const nameError = fieldDiagnostic(errors, 'name')
   return <PageHeader className="wf-editor-toolbar">
     <div className="wf-editor-path">
@@ -48,7 +50,7 @@ export function EditorToolbar({ name, workflowId, navigate, loading, loadError, 
           {kinds.map(value => <option key={value} value={value}>{value}</option>)}
         </select>
       </label>
-      <Button variant="contained" className="wf-editor-save" disabled={loading || !!loadError || saving || (!!latest && !dirty)}
+      <Button variant="contained" className="wf-editor-save" disabled={loading || !!loadError || saving || blockedName || (!!latest && !dirty && !needsRecovery)}
         onClick={() => void sendSave()}>
         {saving ? 'Saving…' : workflowId ? 'Save' : 'Create'}
       </Button>
