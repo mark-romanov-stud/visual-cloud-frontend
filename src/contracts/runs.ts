@@ -62,7 +62,7 @@ export interface ForecastAlternative {
   blocking_reason: 'NO_ELIGIBLE_RUNTIME' | 'FORECAST_UNAVAILABLE' | null;
 }
 
-export interface ForecastResponse {
+interface ForecastResponseBase {
   id: string;
   workflow_version_id: string;
   input_upload_id: string;
@@ -75,6 +75,13 @@ export interface ForecastResponse {
   accounting_scope: string;
   alternatives: ForecastAlternative[];
 }
+
+/** BE-14.6 sends an advisory pair; older servers may omit both fields. */
+export type ForecastResponse = ForecastResponseBase & (
+  | { recommended_priority: RunPriority; recommendation_reason: string }
+  | { recommended_priority: null; recommendation_reason: null }
+  | { recommended_priority?: never; recommendation_reason?: never }
+);
 
 export interface AcceptedRunResponse {
   run_id: string;

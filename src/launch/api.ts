@@ -2,6 +2,7 @@ import { api } from '../api';
 import { readImageMetadata, type ImageMetadata, type InputKind } from '../contracts/capabilities';
 
 import { runPriorities, runStatuses } from '../contracts/runs';
+import { readRecommendation, type ForecastRecommendation } from './forecast-recommendation';
 import type { CreateRunRequest, ForecastAlternative, ForecastRequest, RunPriority } from '../contracts/runs';
 
 export type Priority = RunPriority;
@@ -26,7 +27,7 @@ export interface Alternative {
   reason: ForecastAlternative['blocking_reason'];
 }
 
-export interface Forecast {
+export type Forecast = ForecastRecommendation & {
   id: string;
   versionId: string;
   inputId: string;
@@ -34,7 +35,7 @@ export interface Forecast {
   currency: string;
   accountingScope: string | null;
   alternatives: Alternative[];
-}
+};
 
 export interface UploadIntent {
   file: File;
@@ -114,6 +115,7 @@ function readForecast(value: unknown, versionId: string, inputId: string): Forec
       || !Array.isArray(value.alternatives) || value.alternatives.length !== priorities.length) {
     throw new Error('The API returned a forecast for an unexpected version or input.');
   }
+  const alternatives = value.alternatives.map((item: unknown, index) => readAlternative(item, priorities[index]));
   return {
     id: value.id,
     versionId,
@@ -121,7 +123,8 @@ function readForecast(value: unknown, versionId: string, inputId: string): Forec
     expiresAt: timestamp(value.expires_at),
     currency: value.currency,
     accountingScope: typeof value.accounting_scope === 'string' ? value.accounting_scope : null,
-    alternatives: value.alternatives.map((item: unknown, index) => readAlternative(item, priorities[index])),
+    alternatives,
+    ...readRecommendation(value.recommended_priority, value.recommendation_reason, alternatives),
   };
 }
 

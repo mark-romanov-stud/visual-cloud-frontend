@@ -19,14 +19,16 @@ export function PriorityMenu({ priority, setPriority, currentForecast, locked, c
   const priorityId = useId();
   const selected = currentForecast?.alternatives.find(option => option.priority === priority);
   const summary = currentForecast && selected ? estimates(selected, currentForecast.currency) : null;
+  const selectedIsRecommended = currentForecast?.recommendedPriority === priority;
 
   return (
     <div className="launch-actions">
       <button type="button" className="launch-button launch-priority-button" disabled={locked}
-        id={`${priorityId}-button`} aria-label={`Priority ${priorityLabels[priority]}${summary ? ` · ${summary}` : ''}`}
+        id={`${priorityId}-button`} aria-label={`Priority ${priorityLabels[priority]}${selectedIsRecommended ? ' · Recommended' : ''}${summary ? ` · ${summary}` : ''}`}
         aria-haspopup="menu" aria-controls={anchor ? `${priorityId}-menu` : undefined}
         aria-expanded={Boolean(anchor)} onClick={(event) => setAnchor(event.currentTarget)}>
         <span className="launch-mode-name">{priorityLabels[priority]}</span>
+        {selectedIsRecommended && <span className="launch-recommendation-badge" aria-hidden="true">Recommended</span>}
         {summary && <span className="launch-mode-estimate">{summary}</span>}
         <ChevronDown size={16} aria-hidden="true" />
       </button>
@@ -48,7 +50,12 @@ export function PriorityMenu({ priority, setPriority, currentForecast, locked, c
             <MenuItem key={option} selected={option === priority} role="menuitemradio" aria-checked={option === priority}
               disabled={locked || blocked} onClick={() => { setPriority(option); setAnchor(null); }}>
               <span className="launch-menu-item">
-                <strong>{priorityLabels[option]}</strong>
+                <span className="launch-option-heading">
+                  <strong>{priorityLabels[option]}</strong>
+                  {currentForecast?.recommendedPriority === option && (
+                    <span className="launch-recommendation-badge">Recommended</span>
+                  )}
+                </span>
                 {predicted && currentForecast && (
                   <span className="launch-option-estimates">
                     <span>{predicted.cost === null ? 'Cost unavailable' : `≈ ${forecastCost(predicted.cost, currentForecast.currency)}`}</span>
