@@ -1,6 +1,8 @@
 import { Button } from '@mui/material'
 import { Feedback, PageHeader } from '../../shared/ui'
-import { launchPath } from '../api'
+import { fieldDiagnostic } from './diagnostics'
+import type { InputKind } from '../../contracts/capabilities'
+import type { Diagnostic } from '../graph'
 import type { SavedVersionSummary, WorkflowEditorProps } from './types'
 
 interface ToolbarProps {
@@ -12,39 +14,44 @@ interface ToolbarProps {
   saving: boolean
   dirty: boolean
   latest: SavedVersionSummary | null
+  kind: InputKind
+  kinds: readonly InputKind[]
+  errors: Diagnostic[]
+  changeName: (name: string) => void
+  changeKind: (next: InputKind) => void
   sendSave: () => Promise<void>
 }
 
-export function EditorToolbar({ name, workflowId, navigate, loading, loadError, saving, dirty, latest, sendSave }: ToolbarProps) {
-  return <>
-    <div className="wf-crumb">
-      <button type="button" onClick={() => navigate('/workflows')}>Workflows</button>
-      <span aria-hidden="true">/</span>
-      <span>{name || 'New workflow'}</span>
+export function EditorToolbar({ name, workflowId, navigate, loading, loadError, saving, dirty, latest, kind, kinds, errors, changeName, changeKind, sendSave }: ToolbarProps) {
+  const nameError = fieldDiagnostic(errors, 'name')
+  return <PageHeader className="wf-editor-toolbar">
+    <div className="wf-editor-path">
+      <button type="button" className="wf-editor-crumb" onClick={() => navigate('/workflows')}>Workflows</button>
+      <span aria-hidden="true" className="muted">/</span>
+      {workflowId ? <h1>{name || 'Workflow'}</h1> : <>
+        <h1 className="wf-sr">{name || 'New workflow'}</h1>
+        <label className="wf-editor-name">
+          <span className="wf-sr">Workflow name</span>
+          <input value={name} onChange={event => changeName(event.target.value)} disabled={saving || loading}
+            placeholder="Untitled workflow" maxLength={64} aria-invalid={Boolean(nameError)} />
+        </label>
+      </>}
     </div>
-
-    <PageHeader className="wf-heading">
-      <div className="wf-editor-title">
-        <h1>{name || 'New workflow'}</h1>
-        {!loading && !loadError && (
-          <Feedback as="span" className="wf-version" kind="status">
-            {saving ? 'Saving…' : dirty ? 'Unsaved changes' : latest ? `Changes saved · v${latest.version}` : 'Local draft'}
-          </Feedback>
-        )}
-      </div>
-      <div className="wf-row-actions">
-        <Button className="wf-authoring" size="small" variant="outlined" disabled={loading || !!loadError || saving || (!!latest && !dirty)} onClick={() => void sendSave()}>
-          {saving ? 'Saving…' : 'Save'}
-        </Button>
-        <Button
-          size="small"
-          variant="contained"
-          disabled={!latest || dirty || saving || loading}
-          onClick={() => workflowId && latest && navigate(launchPath(workflowId, latest.id))}
-        >Prepare run</Button>
-      </div>
-    </PageHeader>
-    <p className="wf-narrow-note muted">Graph preview is read-only. Use a wider screen to edit the workflow.</p>
-
-  </>
+    <div className="wf-editor-toolbar-actions">
+      {!loading && !loadError && <Feedback as="span" className="wf-version" kind="status">
+        {saving ? 'Saving…' : dirty ? 'Unsaved changes' : latest ? `Changes saved · v${latest.version}` : 'Local draft'}
+      </Feedback>}
+      <label className="wf-format-control">
+        <span>Input format</span>
+        <select aria-label="Input format" value={kind} disabled={loading || saving || !!loadError || kinds.length < 2}
+          onChange={event => changeKind(event.target.value as InputKind)}>
+          {kinds.map(value => <option key={value} value={value}>{value}</option>)}
+        </select>
+      </label>
+      <Button variant="contained" className="wf-editor-save" disabled={loading || !!loadError || saving || (!!latest && !dirty)}
+        onClick={() => void sendSave()}>
+        {saving ? 'Saving…' : workflowId ? 'Save' : 'Create'}
+      </Button>
+    </div>
+  </PageHeader>
 }

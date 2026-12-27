@@ -1,12 +1,10 @@
 import { Button } from '@mui/material'
-import type { Edge } from '@xyflow/react'
 import type { Block, Diagnostic } from '../graph'
 import { BlockParameters, Field } from './BlockParameters'
 import { fieldDiagnostic } from './diagnostics'
 
 interface InspectorProps {
   current?: Block
-  selectedEdge?: Edge
   selectedErrors: Diagnostic[]
   ordered: Block[]
   saving: boolean
@@ -16,12 +14,11 @@ interface InspectorProps {
   moveBlock: (id: string, direction: -1 | 1) => void
 }
 
-export function WorkflowInspector({ current, selectedEdge, selectedErrors, ordered, saving, changeBlockTitle, changeParameter, removeBlock, moveBlock }: InspectorProps) {
+export function WorkflowInspector({ current, selectedErrors, ordered, saving, changeBlockTitle, changeParameter, removeBlock, moveBlock }: InspectorProps) {
   return (
-    <aside className="panel wf-inspector" aria-label="Block settings">
+    <div className="wf-inspector wf-inspector-overlay">
       {current ? (
         <>
-          <h2>{current.data.title || 'Block settings'}</h2>
           <small className="muted wf-caption">Operation · {current.data.operation?.title ?? 'Unavailable'}</small>
           <Field label="Display name" error={fieldDiagnostic(selectedErrors, 'title')}>
             <input
@@ -45,17 +42,12 @@ export function WorkflowInspector({ current, selectedEdge, selectedErrors, order
             <Button size="small" variant="outlined" disabled={saving} onClick={() => removeBlock(current.id)}>Delete block</Button>
           </div>
         </>
-      ) : selectedEdge ? (
-        <>
-          <h2>Connection</h2>
-          <p className="muted">Connections follow the step order. Move or delete a block to change the chain.</p>
-        </>
       ) : (
         <>
           <h2>Block settings</h2>
           <p className="muted">Select a block to configure its operation.</p>
         </>
       )}
-    </aside>
+    </div>
   )
 }

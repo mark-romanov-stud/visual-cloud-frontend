@@ -1,7 +1,7 @@
 import { EdgeChangeset, NodeChangeset, type Connection, type Edge, type OnEdgesChange, type OnNodesChange } from '@xyflow/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { InputKind } from '../../contracts/capabilities'
-import { getOperations, getWorkflow, getWorkflowVersion, launchPath, type Operation, type SaveResponse, workflowInputKind } from '../api'
+import { getOperations, getWorkflow, getWorkflowVersion, type Operation, type SaveResponse, workflowInputKind } from '../api'
 import { connectionError, edgeId, fromCanonical, supportsOperation, type Block, type Diagnostic } from '../graph'
 import { diagnosticNode, errorText } from './diagnostics'
 import { useDirtyNavigation } from './useDirtyNavigation'
@@ -151,16 +151,16 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities, initialD
     markDirty()
   }
 
-  function openRun(response: SaveResponse) {
+  function finishSave(response: SaveResponse) {
     const graph = fromCanonical(response.graph, knownOperations)
     setDraft(previous => loadDraft(previous, response.workflow.name, previous.kind, graph, response.version) ?? previous)
     navigation.clearDirty()
-    navigate(launchPath(response.workflow.id, response.version.id))
+    navigate('/workflows')
   }
 
   const { saving, sendSave } = useWorkflowSave({
     workflowId, latest, name, nodes, edges, loading,
-    showErrors, setMessage, onSaved: openRun,
+    showErrors, setMessage, onSaved: finishSave,
     clearSaveFeedback: () => {
       setErrors([])
       setMessage('')
