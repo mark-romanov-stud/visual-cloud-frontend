@@ -1,5 +1,6 @@
-import { Panel, Feedback, FileCard } from '../../shared/ui';
+import { Feedback, FileCard } from '../../shared/ui';
 import { useId, useRef } from 'react';
+import { FileImage, FileSpreadsheet, RefreshCw, X } from 'lucide-react';
 import { isMock } from '../../api';
 import { fileAccept, imageDescription, type InputCapabilities, type InputKind } from '../../contracts/capabilities';
 import type { UploadedFile, UploadIntent } from '../api';
@@ -15,47 +16,75 @@ interface InputPanelProps {
   locked: boolean;
   isRunInFlight: () => boolean;
   chooseFile: (file: File) => void;
+  removeFile: () => void;
   stopWaiting: (intent: UploadIntent) => void;
   transfer: (intent: UploadIntent, mode: Recovery) => Promise<void>;
 }
 
-export function InputPanel({ capabilities, inputKind, upload, readyFile, locked, isRunInFlight, chooseFile, stopWaiting, transfer }: InputPanelProps) {
+export function InputPanel({ capabilities, inputKind, upload, readyFile, locked, isRunInFlight, chooseFile, removeFile, stopWaiting, transfer }: InputPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const dropRef = useRef<HTMLButtonElement>(null);
   const inputId = useId();
   const uploadBusy = upload.kind === 'uploading' || upload.kind === 'checking' || upload.kind === 'looking-up';
   const selected = upload.kind !== 'empty';
   const displayedName = upload.kind === 'ready' ? upload.file.name : selected ? upload.intent.file.name : '';
   const displayedSize = upload.kind === 'ready' ? upload.file.size : selected ? upload.intent.file.size : 0;
   const imageInput = inputKind === 'IMAGE';
+  const FileIcon = imageInput ? FileImage : FileSpreadsheet;
+  const format = imageInput ? capabilities.imageFormats.join(' / ') : 'CSV';
   const inputStatus = upload.kind === 'ready' ? readyFile ? 'Ready' : 'Expired'
     : upload.kind === 'uploading' ? upload.percent === null ? 'Uploading…' : `Uploading · ${upload.percent}%`
     : upload.kind === 'checking' ? `Checking ${imageInput ? 'image' : 'CSV'}…`
     : upload.kind === 'looking-up' ? 'Checking upload receipt…' : 'Unavailable';
 
+  function openPicker() {
+    if (!locked && !isRunInFlight()) inputRef.current?.click();
+  }
+
+  function removeSelection() {
+    if (locked || isRunInFlight()) return;
+    removeFile();
+    requestAnimationFrame(() => dropRef.current?.focus());
+  }
+
   return (
     <>
-      <Panel as="section" className="launch-panel" aria-labelledby={inputId}>
-        <h2 id={inputId}>Input file</h2>
-        <p className="muted">{imageInput ? capabilities.imageFormats.join(' / ') : 'CSV'} · maximum {fileLimitLabel(capabilities.maxUploadBytes)}, inclusive</p>
-        {imageInput && capabilities.maxImagePixels && <p className="muted">Static images only · up to {capabilities.maxImagePixels.toLocaleString('en-US')} decoded pixels. The server verifies the content.</p>}
+      <section className="launch-input" aria-labelledby={inputId}>
+        <h3 className="launch-sr-only" id={inputId}>Input file</h3>
         <input ref={inputRef} type="file" accept={fileAccept(inputKind, capabilities.imageFormats)} hidden onChange={(event) => {
           const file = event.currentTarget.files?.item(0);
           event.currentTarget.value = '';
           if (file) chooseFile(file);
         }} />
-        <FileCard className={`launch-file ${selected ? '' : 'launch-drop'}`} copyClassName="launch-file-copy"
-          label={selected ? displayedName : imageInput ? 'Drop an image here, or choose a file' : 'Drop a CSV here, or choose a file'}
-          metadata={selected ? `${new Intl.NumberFormat().format(displayedSize)} bytes` : undefined}
-          status={selected && <Feedback as="span" className={`launch-status ${readyFile ? 'ready' : ''}`} kind="status">{inputStatus}</Feedback>}
-          actions={<button type="button" className="launch-button" disabled={locked}
-            onClick={() => inputRef.current?.click()}>{selected ? 'Replace' : imageInput ? 'Choose image' : 'Choose CSV'}</button>}
-          onDragOver={(event) => { event.preventDefault(); }}
-          onDrop={(event) => {
-            event.preventDefault();
-            if (locked || isRunInFlight()) return;
-            const file = event.dataTransfer.files.item(0);
-            if (file) chooseFile(file);
-          }} />
+        <div className="launch-file-slot" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+          event.preventDefault();
+          if (locked || isRunInFlight()) return;
+          const file = event.dataTransfer.files.item(0);
+          if (file) chooseFile(file);
+        }}>
+          {!selected ? (
+            <button type="button" ref={dropRef} className="launch-button launch-drop" disabled={locked}
+              aria-label={imageInput ? 'Choose image' : 'Choose CSV'} onClick={openPicker}>
+              <span className="launch-drop-art" aria-hidden="true"><FileIcon size={42} strokeWidth={1.4} /><small>{inputKind}</small></span>
+              <strong>Drop {imageInput ? 'an image' : 'a CSV'} here or <u>choose a file</u></strong>
+              <span className="muted">{format} · maximum {fileLimitLabel(capabilities.maxUploadBytes)}, inclusive</span>
+              {imageInput && capabilities.maxImagePixels && <span className="muted">Static images · up to {capabilities.maxImagePixels.toLocaleString('en-US')} decoded pixels</span>}
+            </button>
+          ) : (
+            <FileCard className="launch-file" copyClassName="launch-file-copy"
+              label={<span className="launch-file-name"><FileIcon size={23} aria-hidden="true" />{displayedName}</span>}
+              metadata={`${format} · ${new Intl.NumberFormat().format(displayedSize)} bytes`}
+              status={<Feedback as="span" className={`launch-status ${readyFile ? 'ready' : ''}`} kind="status">{inputStatus}</Feedback>}
+              actions={<div className="launch-file-actions">
+                <button type="button" className="launch-icon-button" disabled={locked} aria-label="Replace file" title="Replace file" onClick={openPicker}>
+                  <RefreshCw size={17} aria-hidden="true" />
+                </button>
+                <button type="button" className="launch-icon-button" disabled={locked} aria-label="Remove file" title="Remove file" onClick={removeSelection}>
+                  <X size={19} aria-hidden="true" />
+                </button>
+              </div>} />
+          )}
+        </div>
         {uploadBusy && (
           <div className="launch-inline">
             {upload.kind === 'uploading' && (
@@ -81,7 +110,7 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
               {new Date(upload.file.expiresAt).toLocaleString()}
             </time>{!readyFile && '. Choose another file to run.'}
           </p>)}
-      </Panel>
+      </section>
       {isMock && !imageInput && <AdvancedInputPreview />}
     </>
   );
