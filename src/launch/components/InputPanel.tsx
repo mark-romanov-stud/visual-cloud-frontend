@@ -1,4 +1,4 @@
-import { Panel, Feedback } from '../../shared/ui';
+import { Panel, Feedback, FileCard } from '../../shared/ui';
 import { useId, useRef } from 'react';
 import { isMock } from '../../api';
 import { fileAccept, imageDescription, type InputCapabilities, type InputKind } from '../../contracts/capabilities';
@@ -43,22 +43,19 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
           event.currentTarget.value = '';
           if (file) chooseFile(file);
         }} />
-        <div className={`launch-file ${selected ? '' : 'launch-drop'}`}
+        <FileCard className={`launch-file ${selected ? '' : 'launch-drop'}`} copyClassName="launch-file-copy"
+          label={selected ? displayedName : imageInput ? 'Drop an image here, or choose a file' : 'Drop a CSV here, or choose a file'}
+          metadata={selected ? `${new Intl.NumberFormat().format(displayedSize)} bytes` : undefined}
+          status={selected && <Feedback as="span" className={`launch-status ${readyFile ? 'ready' : ''}`} kind="status">{inputStatus}</Feedback>}
+          actions={<button type="button" className="launch-button" disabled={locked}
+            onClick={() => inputRef.current?.click()}>{selected ? 'Replace' : imageInput ? 'Choose image' : 'Choose CSV'}</button>}
           onDragOver={(event) => { event.preventDefault(); }}
           onDrop={(event) => {
             event.preventDefault();
             if (locked || isRunInFlight()) return;
             const file = event.dataTransfer.files.item(0);
             if (file) chooseFile(file);
-          }}>
-          <div className="launch-file-copy">
-            <strong>{selected ? displayedName : imageInput ? 'Drop an image here, or choose a file' : 'Drop a CSV here, or choose a file'}</strong>
-            {selected && <span className="muted">{new Intl.NumberFormat().format(displayedSize)} bytes</span>}
-          </div>
-          {selected && <Feedback as="span" className={`launch-status ${readyFile ? 'ready' : ''}`} kind="status">{inputStatus}</Feedback>}
-          <button type="button" className="launch-button" disabled={locked}
-            onClick={() => inputRef.current?.click()}>{selected ? 'Replace' : imageInput ? 'Choose image' : 'Choose CSV'}</button>
-        </div>
+          }} />
         {uploadBusy && (
           <div className="launch-inline">
             {upload.kind === 'uploading' && (

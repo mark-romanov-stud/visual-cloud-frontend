@@ -3,7 +3,7 @@ import { Workflow } from 'lucide-react'
 import type { InputKind } from '../../contracts/capabilities'
 import type { Operation } from '../api'
 import { Field } from './BlockParameters'
-import { operationIcons } from './OperationBlock'
+import { operationIcons } from '../../shared/ui'
 import type { SavedVersionSummary } from './types'
 
 interface PaletteProps {

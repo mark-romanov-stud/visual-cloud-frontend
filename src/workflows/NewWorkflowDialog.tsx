@@ -1,13 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, useMediaQuery } from '@mui/material'
+import { Button, DialogActions, DialogContent, DialogTitle } from '@mui/material'
 import type { InputCapabilities, InputKind } from '../contracts/capabilities'
-import { Feedback, LabelledInput } from '../shared/ui'
+import { AdaptivePanel, Feedback, LabelledInput } from '../shared/ui'
 import type { WorkflowDraftSeed } from './draft-seed'
 
 export function NewWorkflowDialog({ capabilities, close, create }: {
   capabilities: InputCapabilities; close: () => void; create: (seed: WorkflowDraftSeed) => void
 }) {
-  const mobile = useMediaQuery('(max-width: 689px)')
   const [name, setName] = useState('')
   const [kind, setKind] = useState<InputKind>(capabilities.kinds.includes('CSV') ? 'CSV' : 'IMAGE')
   const [error, setError] = useState(false)
@@ -16,8 +15,7 @@ export function NewWorkflowDialog({ capabilities, close, create }: {
     if (!name.trim() || !capabilities.kinds.includes(kind)) { setError(true); return }
     create({ name: name.trim(), kind })
   }
-  return <Dialog open onClose={close} fullWidth maxWidth="xs" aria-labelledby="new-workflow-title"
-    slotProps={{ paper: { sx: mobile ? { alignSelf: 'flex-end', margin: 0, borderRadius: '18px 18px 0 0', width: '100%', maxWidth: 'none' } : {} } }}>
+  return <AdaptivePanel open onClose={close} labelledBy="new-workflow-title">
     <form className="wf-dialog" onSubmit={submit} noValidate>
       <DialogTitle id="new-workflow-title">New workflow</DialogTitle>
       <DialogContent>
@@ -34,5 +32,5 @@ export function NewWorkflowDialog({ capabilities, close, create }: {
       </DialogContent>
       <DialogActions><Button onClick={close}>Cancel</Button><Button type="submit" variant="contained">Create draft</Button></DialogActions>
     </form>
-  </Dialog>
+  </AdaptivePanel>
 }

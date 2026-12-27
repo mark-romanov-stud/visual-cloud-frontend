@@ -42,6 +42,39 @@ switch (component) {
     </>);
     break;
   }
+  case 'shared-chain-file': {
+    const { StepChain, FileCard } = await import('../../src/shared/ui');
+    const steps = ['validate','filter','filter','transform','resize','validate','filter','export']
+      .map((code,index) => ({ id: String(index), code, label: code }));
+    root.render(<>
+      <StepChain steps={steps} variant="icons" />
+      <StepChain steps={steps} />
+      <FileCard label="sample.csv" metadata="CSV · 42 bytes" actions={<button>Download sample</button>} />
+    </>);
+    break;
+  }
+  case 'adaptive-panel': {
+    const { useState } = await import('react');
+    const { ThemeRoot } = await import('../../src/app/ThemeRoot');
+    const { AdaptivePanel } = await import('../../src/shared/ui');
+    await import('../../src/style.css');
+    function Example() {
+      const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+      return <div style={{ padding: 24 }}>
+        <button onClick={event => setAnchor(event.currentTarget)}>Settings</button>
+        {anchor && <AdaptivePanel open anchor={anchor} onClose={() => setAnchor(null)} labelledBy="settings-example">
+          <section style={{ padding: 20 }}>
+            <h2 id="settings-example">Operation settings</h2>
+            <label htmlFor="example-parameter">Parameter</label>
+            <input id="example-parameter" defaultValue="test" />
+            <button onClick={() => setAnchor(null)}>Close</button>
+          </section>
+        </AdaptivePanel>}
+      </div>;
+    }
+    root.render(<ThemeRoot><Example /></ThemeRoot>);
+    break;
+  }
   case 'mui-focus': {
     const { Button } = await import('@mui/material');
     const { ThemeRoot } = await import('../../src/app/ThemeRoot');

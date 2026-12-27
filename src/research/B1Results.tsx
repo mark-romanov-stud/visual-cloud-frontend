@@ -1,7 +1,7 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
+import { Button, DialogActions, DialogContent, DialogTitle } from '@mui/material'
 import { Download } from 'lucide-react'
 import { useState } from 'react'
-import { Panel } from '../shared/ui'
+import { Panel, AdaptivePanel } from '../shared/ui'
 import b1 from '../../fixtures/research-b1-full-cost.json'
 import { displayWorkload, exportResearch, workload } from './observed-model'
 
@@ -24,9 +24,9 @@ function Ratio({ value }: { value: number | null }) {
     : <span className="observed-number" title={`Unrounded ratio: ${value}`}>{value.toFixed(4)}×</span>
 }
 
-function B1Review({ row, onClose }: { row: B1Row; onClose: () => void }) {
+function B1Review({ row, anchor, onClose }: { row: B1Row; anchor: HTMLElement; onClose: () => void }) {
   const status = statuses[row.status] ?? { label: row.status, tone: '' }
-  return <Dialog open onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="b1-review-title">
+  return <AdaptivePanel open anchor={anchor} onClose={onClose} maxWidth="sm" labelledBy="b1-review-title">
     <DialogTitle id="b1-review-title">{row.scenario} · {displayWorkload(workload(row))}</DialogTitle>
     <DialogContent>
       <dl className="observed-review-facts">
@@ -39,12 +39,12 @@ function B1Review({ row, onClose }: { row: B1Row; onClose: () => void }) {
       <p className="muted">Published workload-level evidence. Individual runs are not available in this export.</p>
     </DialogContent>
     <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
-  </Dialog>
+  </AdaptivePanel>
 }
 
 export function B1Results() {
   const [format, setFormat] = useState('ALL')
-  const [review, setReview] = useState<B1Row | null>(null)
+  const [review, setReview] = useState<{ row: B1Row; anchor: HTMLElement } | null>(null)
   const rows = b1.rows.filter(row => format === 'ALL' || row.scenario === format)
   function download() {
     exportResearch('b1-results-' + format.toLowerCase() + '.json', {
@@ -89,12 +89,12 @@ export function B1Results() {
             <td role="cell" data-label="Cost ratio (upper)"><Ratio value={row.costRatioUpper} /></td>
             <td role="cell" data-label="Result"><span className={`observed-badge ${status.tone}`}>{status.label}</span></td>
             <td role="cell" data-label="Evidence source" title={row.source}>{sources[row.source] ?? row.source}</td>
-            <td role="cell" data-label="Review"><Button size="small" onClick={() => setReview(row)} aria-label={`Review ${row.scenario} ${displayWorkload(workload(row))}`}>Review</Button></td>
+            <td role="cell" data-label="Review"><Button size="small" onClick={event => setReview({row, anchor: event.currentTarget})} aria-label={`Review ${row.scenario} ${displayWorkload(workload(row))}`}>Review</Button></td>
           </tr>
         })}</tbody>
       </table>
     </div>
     <p className="muted observed-note">Published B1 full-cost result · status taken from the verified export and unrounded values, not the historical cost model.</p>
-    {review && <B1Review row={review} onClose={() => setReview(null)} />}
+    {review && <B1Review row={review.row} anchor={review.anchor} onClose={() => setReview(null)} />}
   </Panel>
 }

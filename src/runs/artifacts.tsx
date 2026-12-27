@@ -1,4 +1,4 @@
-import { Feedback, Panel } from '../shared/ui';
+import { Feedback, Panel, FileCard } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { imageDescription } from '../contracts/capabilities';
@@ -59,18 +59,16 @@ export function FileDownload({ file }: { file: RunUpload }) {
     }
   }
 
-  return <div className="run-file-row">
-    <div className="run-file-label">
-      <strong>{file.name}</strong>
-      <div className="muted">{file.image ? imageDescription(file.image) : file.media} · {sizeLabel(file.bytes)}{file.expiresAt && ` · Expires ${dateLabel(file.expiresAt)}`}</div>
+  return <FileCard className="run-file-row" copyClassName="run-file-label" label={file.name}
+    metadata={`${file.image ? imageDescription(file.image) : file.media} · ${sizeLabel(file.bytes)}${file.expiresAt ? ` · Expires ${dateLabel(file.expiresAt)}` : ''}`}
+    note={<>
       {unavailableReason && <div className="run-file-note" role={unavailable ? 'status' : undefined}>{unavailableReason}</div>}
       {failure && <Feedback kind="alert" as="div" className="run-file-note">{failure}</Feedback>}
-    </div>
-    <Button type="button" variant="outlined" size="small" onClick={() => void download()}
+    </>}
+    actions={<Button type="button" variant="outlined" size="small" onClick={() => void download()}
       aria-label={`Download ${file.name}`} disabled={Boolean(unavailableReason) || busy}>
       {busy ? 'Downloading…' : 'Download'}
-    </Button>
-  </div>;
+    </Button>} />;
 }
 
 function ArtifactGroup({ title, files, empty }: {

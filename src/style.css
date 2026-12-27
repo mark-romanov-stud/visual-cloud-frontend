@@ -138,3 +138,11 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   .login-form input:not([type="hidden"]) { font-size: 16px; }
   .MuiButtonBase-root.Mui-focusVisible { outline: 2px solid var(--primary); outline-offset: -3px; }
 }
+
+/* Shared primitives; feature styles retain contextual layout and semantics. */
+.shared-step-icons { display: inline-flex; gap: .25rem; align-items: center; flex-wrap: wrap; }
+.shared-step-labels { display: flex; flex-wrap: wrap; gap: 5px; margin: 9px 0 0; padding: 0; list-style: none; }
+.shared-step-labels li { overflow: hidden; padding: 3px 8px; border-radius: 5px; background: var(--raised); color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.shared-file-card { min-width: 0; }
+.shared-file-copy { min-width: 0; }
+.shared-file-copy strong { overflow-wrap: anywhere; }

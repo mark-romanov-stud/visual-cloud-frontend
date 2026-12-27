@@ -1,14 +1,7 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { ArrowLeftRight, FileDown, Filter, Scan, ShieldCheck, Workflow } from 'lucide-react'
+import { Workflow } from 'lucide-react'
+import { operationIcons } from '../../shared/ui'
 import type { Block } from '../graph'
-
-export const operationIcons = new Map([
-  ['validate', ShieldCheck],
-  ['filter', Filter],
-  ['transform', ArrowLeftRight],
-  ['export', FileDown],
-  ['resize', Scan],
-])
 
 function OperationBlock({ data, selected }: NodeProps<Block>) {
   const Icon = operationIcons.get(data.operation?.code ?? '') ?? Workflow
