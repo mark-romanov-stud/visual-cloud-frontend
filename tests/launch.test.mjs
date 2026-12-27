@@ -489,3 +489,59 @@ test('REV-03 · authentication failure after POST retains owner receipt through 
   assert.ok(lookups.every(key => key === submissions[0].request_key))
   assert.equal(await page.evaluate(key => localStorage.getItem(key), receipt[0]), null)
 })
+
+for (const rejection of [
+  { status: 410, code: 'UPLOAD_EXPIRED', message: 'Upload expired' },
+  { status: 409, code: 'FORECAST_STALE', message: 'Forecast expired' },
+]) {
+  test(`REV-03 · recovery ${rejection.status} cannot retire an original uncommitted request`, { timeout: 35_000 }, async t => {
+    const { page, fileInput, run } = await openLaunch(t)
+    const submissions = [], lookups = []
+    let acceptedId, originalCommitted = false
+    const responseError = (status, code, message) => ({ status, json: {
+      error: { code, message, field_errors: [], retryable: false },
+    } })
+    await page.route('**/api/v1/runs', async route => {
+      submissions.push(route.request().postDataJSON())
+      if (submissions.length === 1) {
+        // Simulate a lost original receipt with its accepted record temporarily
+        // invisible to lookup while validation on the retry independently fails.
+        const response = await route.fetch()
+        assert.equal(response.status(), 201)
+        acceptedId = (await response.json()).run_id
+        await route.abort()
+      } else {
+        await route.fulfill(responseError(rejection.status, rejection.code, rejection.message))
+      }
+    })
+    await page.route('**/api/v1/workflow-versions/*/runs/by-request/*', async route => {
+      lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
+      if (originalCommitted) await route.continue()
+      else await route.fulfill(responseError(404, 'RESOURCE_UNAVAILABLE', 'Run not found'))
+    })
+    await fileInput.setInputFiles(valid)
+    await page.getByText('Approximate whole-workflow estimate').waitFor()
+    await run.click()
+    await page.getByRole('button', { name: 'Retry the same request' }).click()
+    await page.getByRole('alert').filter({ hasText: 'The retry was rejected, but the original request may still succeed.' }).waitFor()
+    assert.ok(await run.isDisabled())
+    assert.equal(await page.getByRole('button', { name: 'Retry the same request' }).count(), 0)
+    assert.equal(submissions.length, 2)
+    assert.deepEqual(submissions[1], submissions[0])
+    const receipt = await page.evaluate(() => Object.entries(localStorage).find(([key]) => key.includes(':run-start:')))
+    assert.ok(receipt)
+    assert.deepEqual(JSON.parse(receipt[1]), submissions[0])
+    // Even another 404 after clicking Check must not create another POST.
+    await page.getByRole('button', { name: 'Check run status' }).click()
+    await page.getByRole('alert').filter({ hasText: 'The retry was rejected, but the original request may still succeed.' }).waitFor()
+    assert.equal(submissions.length, 2)
+    assert.ok(await run.isDisabled())
+    originalCommitted = true
+    await page.reload()
+    await page.getByRole('button', { name: 'Check run status' }).click()
+    await page.waitForURL('**/runs/' + acceptedId)
+    assert.equal(submissions.length, 2)
+    assert.deepEqual(lookups, Array(5).fill(submissions[0].request_key))
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), receipt[0]), null)
+  })
+}
