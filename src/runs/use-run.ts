@@ -69,7 +69,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
 
     function accept(snapshot: RunSnapshot, { resync = false, replay = false } = {}) {
       if (signal.aborted || denied || snapshot.run.id !== runId) return;
-      if (!resync && current && snapshot.revision <= current.revision) return;
+      if (current && (snapshot.revision < current.revision || (!resync && snapshot.revision === current.revision))) return;
       current = snapshot;
       setState(previous => previous.stale ? { ...previous, stale: false } : previous);
       if (replay && !resync && document.visibilityState === 'visible') {

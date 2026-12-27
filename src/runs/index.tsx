@@ -4,7 +4,6 @@ import Button from '@mui/material/Button';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { imageDescription } from '../contracts/capabilities';
 import { api, isMock } from '../api';
-import { RunArtifacts } from './artifacts';
 import { RunNodeDetails } from './details';
 import { isTerminal } from './model';
 import { dateLabel, readablePriority, RunStatus, sizeLabel } from './presentation';
@@ -120,7 +119,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
   const refreshMeasurements = isTerminal(snapshot.run.status) ? refresh : undefined;
   if (canInspect) {
     return <RunNodeDetails key={selectedId} snapshot={snapshot} nodeId={selectedId} close={closeDetails}
-      refresh={refreshMeasurements} />;
+      refresh={refreshMeasurements} stale={stale} />;
   }
   const runAgainUrl = `/workflows/${encodeURIComponent(snapshot.workflow.id)}/versions/${encodeURIComponent(version.id)}/launch`;
   const displayStatus = snapshot.run.cancelRequestedAt && ['ACCEPTED', 'RUNNING'].includes(snapshot.run.status)
@@ -152,7 +151,6 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
     </Feedback>}
     <SavedGraph snapshot={snapshot} open={openDetails} />
     <RunActivity snapshot={snapshot} inspect={openDetails} />
-    <RunArtifacts snapshot={snapshot} />
     {isMock && <Dialog open={confirmCancel} onClose={() => {
       if (!cancelling) setConfirmCancel(false);
     }} aria-labelledby="cancel-run-title" aria-describedby="cancel-run-description">

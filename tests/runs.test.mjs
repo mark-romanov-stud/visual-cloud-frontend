@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { after, before, describe, test } from 'node:test'
 import { chromium } from 'playwright'
 import { decodeNodeDetails, decodeRunSnapshot, isTerminal } from '../src/runs/model.ts'
@@ -146,7 +146,39 @@ describe('Run browser · mock API', () => {
       const downloadButton = results.getByRole('button', { name: 'Download result.csv' })
       if (expected) {
         await runStatus(page, 'Succeeded').waitFor()
-        await page.getByRole('region', { name: 'Intermediate files' }).waitFor()
+        assert.equal(await page.getByRole('region', { name: 'Intermediate files' }).count(), 0)
+        const snapshot = await (await page.request.get(endpoint('/runs/' + runId))).json()
+        const intermediate = snapshot.intermediate_files[0]
+        const block = page.getByRole('button', { name: 'Validate · Succeeded' })
+        await block.click()
+        const attempt = page.locator('[data-attempt-id="' + intermediate.source_attempt_id + '"]')
+        const stepFile = attempt.getByRole('button', { name: 'Download ' + intermediate.upload.original_name })
+        await stepFile.waitFor()
+        const stepDownload = page.waitForEvent('download')
+        await stepFile.click()
+        const artifact = await stepDownload
+        assert.equal((await readFile(await artifact.path())).length, intermediate.upload.size_bytes)
+        await page.getByRole('button', { name: 'Back to run' }).click()
+        await runStatus(page, 'Succeeded').waitFor()
+        if (process.env.VCP_RUN_SCREENSHOTS && name === 'input-valid.csv') {
+          const output = process.env.VCP_RUN_SCREENSHOTS
+          await mkdir(output, { recursive: true })
+          await page.screenshot({ path: output + '/01-result-desktop.png' })
+          await page.setViewportSize({ width: 390, height: 844 })
+          await page.screenshot({ path: output + '/02-result-mobile.png' })
+          await downloadButton.scrollIntoViewIfNeeded()
+          await page.mouse.move(190, 560)
+          await page.mouse.wheel(0, 620)
+          await page.waitForTimeout(150)
+          await page.screenshot({ path: output + '/04-result-mobile-download.png' })
+          await block.click()
+          await page.getByRole('heading', { name: 'Attempt 1', exact: true }).waitFor()
+          await page.screenshot({ path: output + '/03-step-mobile.png' })
+          await page.setViewportSize({ width: 1280, height: 800 })
+          await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+          await page.keyboard.press('Escape')
+          await runStatus(page, 'Succeeded').waitFor()
+        }
         const downloading = page.waitForEvent('download')
         await downloadButton.click()
         const download = await downloading
@@ -204,6 +236,12 @@ describe('Run browser · mock API', () => {
     })
     await page.goto(origin + '/runs/' + runId)
     await page.getByText(/Connection interrupted. Last observed/).waitFor()
+    const streamCount = streams
+    await page.setViewportSize({ width: 390, height: 844 })
+    assert.equal(await page.locator('.run-step-chain button').count(), accepted.nodes.length)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    assert.equal(streams, streamCount, 'Resize must not create another subscription')
     reconnect.resolve()
     await runStatus(page, 'Succeeded').waitFor()
     const opened = streams
@@ -212,6 +250,65 @@ describe('Run browser · mock API', () => {
     await page.reload()
     await runStatus(page, 'Succeeded').waitFor()
     assert.equal(streams, opened)
+  })
+
+  test('FE-2.7 · single stream, monotonic revisions and selected block across resize', async (t) => {
+    const page = await browser.newPage()
+    t.after(() => page.close())
+    page.setDefaultTimeout(5000)
+    await login(page.request)
+    const runId = await startRun(page.request, await createWorkflow(page.request))
+    const path = endpoint('/runs/' + runId)
+    const initial = await (await page.request.get(path)).json()
+    const newer = {
+      ...initial, revision: initial.revision + 10,
+      workflow: {
+        ...initial.workflow, name: 'Very-long-' + 'workflow-name-'.repeat(12),
+        graph: { ...initial.workflow.graph, nodes: initial.workflow.graph.nodes.map((node, i) => i === 0
+          ? { ...node, title: 'Validate-' + 'long-operation-name-'.repeat(10) } : node) }
+      }
+    }
+    const older = { ...initial, revision: initial.revision + 1 }
+    await page.route(path, route => route.fulfill({ json: initial }))
+    const unblock = Promise.withResolvers()
+    t.after(() => unblock.resolve())
+    await page.route(path + '/events?*', async route => {
+      await unblock.promise
+      await route.abort().catch(() => {})
+    })
+    await page.addInitScript(() => {
+      const NativeEventSource = window.EventSource
+      window.testStreams = []
+      window.EventSource = class extends NativeEventSource {
+        constructor(...args) { super(...args); window.testStreams.push(this) }
+      }
+    })
+    await page.goto(origin + '/runs/' + runId)
+    await page.waitForFunction(() => window.testStreams.length === 1)
+    const dispatch = (type, snapshot) => page.evaluate(({ type, snapshot }) => window.testStreams[0].dispatchEvent(
+      new MessageEvent(type, { data: JSON.stringify(snapshot), lastEventId: String(snapshot.revision) })
+    ), { type, snapshot })
+    const revision = () => page.locator('.run-page[data-revision]').getAttribute('data-revision')
+    await dispatch('run_snapshot', newer)
+    await page.waitForFunction(rev => document.querySelector('.run-page').dataset.revision === String(rev), newer.revision)
+    await dispatch('run_snapshot', newer)
+    await dispatch('run_snapshot', older)
+    await dispatch('resync', older)
+    await page.waitForTimeout(100)
+    assert.equal(await revision(), String(newer.revision))
+    const first = page.locator('[data-run-node]').first()
+    await first.click()
+    await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+    await page.setViewportSize({ width: 390, height: 844 })
+    assert.equal(await page.getByRole('heading', { name: 'Inspect block' }).isVisible(), true)
+    assert.equal(await page.evaluate(() => window.testStreams.length), 1)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+    await page.getByRole('button', { name: 'Back to run' }).click()
+    assert.equal(await revision(), String(newer.revision))
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    assert.equal(await page.evaluate(() => window.testStreams.length), 1)
+    unblock.resolve()
   })
 
   test('A14 · terminal Refresh keeps the selected block and displays late measurements and zero', async (t) => {
