@@ -2,20 +2,20 @@
 
 Visual Cloud Platform is a browser-based workspace for creating and running reusable file-processing workflows. Instead of writing a separate script for every input, users assemble a graph of operations, save a version of that graph, select a file and an execution priority, and monitor the resulting run.
 
-This repository contains the React frontend, a development mock, API contracts and automated tests. The connected application supports sequential CSV and capability-gated IMAGE workflows, plus published research aggregates and server-enabled self-registration. The separate demonstration also illustrates workflow management, registration and history.
+This repository contains the React frontend, a development mock, API contracts and automated tests. The connected application supports sequential CSV and capability-gated IMAGE workflows, plus published research aggregates, server-enabled registration, email verification and reset. The connected UI gates management, profile editing and cancellation on the current API capabilities; preview and recommendation use validated server data. The separate demonstration retains its own mock contract and history.
 
 ## Features
 
 | Area | Capability |
 | --- | --- |
-| Workspace | Create, edit, save and reopen versioned workflows. |
+| Workspace | Create, edit, save, reopen, pin and manage versioned workflows when advertised by the API. |
 | Workflow editor | Compose CSV validation, filtering, transformation and export, or IMAGE Resize and PNG/JPEG export when advertised by the API. |
-| Execution | Select a file, check input compatibility, compare forecast priorities and start a run. |
-| Monitoring | Track run and block status, inspect metrics and errors, and download available results. |
+| Execution | Select a file, check input compatibility, compare forecast priorities and server advice, and start a run. |
+| Monitoring | Track run and block status, inspect metrics and errors, preview/download available files and request cancellation when supported. |
 | Reuse | Process another input through the same saved workflow version. |
 | Research | Review published CSV/IMAGE historical aggregates and the separate full-cost B1 result; live trial-level data is not available. |
 
-Desktop and tablet support workflow authoring. The phone layout focuses on opening and executing saved workflows, monitoring results and navigation. See the [usage guide](docs/USAGE.md) and [design documentation](docs/DESIGN.md).
+Desktop and tablet support graph authoring; the phone layout presents the same sequential workflow draft as an ordered editable chain. Launch, run monitoring, navigation and account flows adapt to the viewport. See the [usage guide](docs/USAGE.md) and [design documentation](docs/DESIGN.md).
 
 ## Quick start
 
@@ -77,6 +77,7 @@ For component and full frontend regression commands, see [testing and acceptance
 - [Testing and acceptance criteria](docs/ACCEPTANCE.md)
 - [Local API environment](docs/LOCAL-STACK.md)
 - [AWS staging integration and acceptance](docs/STAGING.md)
+- [FE2 v2 acceptance](docs/FE2-V2-ACCEPTANCE.md)
 - [BE-09 browser acceptance and measurement report](docs/BE09-ACCEPTANCE.md)
 - [Test data and research provenance](fixtures/README.md)
 
