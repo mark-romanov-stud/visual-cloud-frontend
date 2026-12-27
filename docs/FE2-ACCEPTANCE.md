@@ -51,3 +51,27 @@ browser acceptance. No backend-dependent action is simulated in connected mode.
 - Related browser regression: 22/22. The expanded overflow assertion
   also passed. TypeScript, ESLint and connected build passed.
 - Full-screen editing/launch and interactive mobile editing remain R2 work.
+
+## Workflow library and draft creation (FE-2.4a)
+
+- Grid and list share the BE-14 query, card summary, version and action
+  components. View preference is stored independently on either side of
+  the 690px breakpoint.
+- Workflow title opens its editor, the play button prepares its saved
+  immutable version, and the action menu contains only supported actions.
+  A workflow without a saved version cannot be run.
+- The creation dialog requests a name and a session-supported input format.
+  It seeds the existing editor route without a workflow-create request.
+  The subsequent Save retains validation and idempotent recovery.
+- Related browser and domain checks: 18/18, including no POST when opening
+  a draft, persistence/independence of layout, current API capability gates,
+  search, cursor, save, reopen and conflict recovery; 12 fixture screenshots
+  capture both views and the creation dialog at desktop/mobile in both themes.
+- Launch is lazy-loaded by route; the connected entry bundle is below the
+  existing chunk-warning threshold without adjusting that threshold.
+- The historical BE09 B2 evidence is unchanged. The redesigned action menu
+  introduces one extra click to the quick-file path; the B2 harness now
+  counts it. A new measurement belongs to INT-04 after the R2 UI is ready.
+
+Combined R1 regression after the library/navigation changes: **62/62 passed**,
+no skipped tests. The offline B2/NFR03 evaluator and ESLint also passed.

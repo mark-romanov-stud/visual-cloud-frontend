@@ -473,3 +473,23 @@
 /* BE-14 summary: preserve duplicate operations and keep the compact chain readable. */
 .wf-summary { display: flex; flex-wrap: wrap; gap: .45rem .65rem; align-items: center; font-size: .75rem; font-weight: 400; }
 .wf-operation-chain { display: inline-flex; gap: .25rem; align-items: center; flex-wrap: wrap; }
+
+/* FE 2.0 library: the same query state drives list and grid. */
+.wf-view-controls { display: flex; align-items: flex-end; gap: 4px; margin-inline-start: auto; }
+.wf-view-controls button[aria-pressed="true"] { background: var(--raised); color: var(--primary); }
+button.wf-title-button:not(.MuiButtonBase-root) { background: transparent; padding: 2px 0; border: 0; min-height: 36px; text-align: left; font-weight: 650; color: var(--text); white-space: normal; overflow-wrap: anywhere; }
+button.wf-title-button:not(.MuiButtonBase-root):hover { background: transparent; color: var(--primary); }
+.wf-library-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
+.wf-library-grid li { min-width: 0; }
+.wf-library-card { display: grid; gap: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--panel); min-height: 142px; height: 100%; }
+.wf-library-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.wf-library-card .wf-title-button { flex: 1 1 auto; min-width: 0; }
+.wf-library-card .wf-row-actions { flex: 0 0 auto; gap: 2px; }
+.wf-library-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.wf-form-fields { display: grid; gap: 8px; }
+.wf-form-fields :is(input, select) { min-height: 44px; }
+.wf-play-wrap { display: inline-flex; }
+@media (max-width: 689px), (pointer: coarse) {
+  button.wf-title-button:not(.MuiButtonBase-root) { min-height: 44px; min-width: 44px; }
+  .wf-view-controls { margin-inline-start: 0; }
+}

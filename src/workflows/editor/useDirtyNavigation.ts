@@ -6,10 +6,10 @@ interface LeaveIntent {
   resume?: () => void
 }
 
-export function useDirtyNavigation(navigate: WorkflowEditorProps['navigate']) {
-  const [dirty, setDirty] = useState(false)
+export function useDirtyNavigation(navigate: WorkflowEditorProps['navigate'], initiallyDirty = false) {
+  const [dirty, setDirty] = useState(initiallyDirty)
   const [leaveTo, setLeaveTo] = useState<LeaveIntent | null>(null)
-  const dirtyRef = useRef(false)
+  const dirtyRef = useRef(initiallyDirty)
 
   useEffect(() => {
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {

@@ -8,14 +8,14 @@ import { useDirtyNavigation } from './useDirtyNavigation'
 import { useWorkflowSave } from './useWorkflowSave'
 import type { WorkflowEditorProps } from './types'
 
-export function useWorkflowEditor({ workflowId, navigate, capabilities }: WorkflowEditorProps) {
-  const [kind, setKind] = useState<InputKind>('CSV')
+export function useWorkflowEditor({ workflowId, navigate, capabilities, initialDraft }: WorkflowEditorProps) {
+  const [kind, setKind] = useState<InputKind>(initialDraft && capabilities.kinds.includes(initialDraft.kind) ? initialDraft.kind : 'CSV')
   const imageEnabled = capabilities.kinds.includes('IMAGE')
   const [operations, setOperations] = useState<Operation[]>([])
   const [knownOperations, setKnownOperations] = useState(new Map<string, Operation>())
   const [nodes, setNodes] = useState<Block[]>([])
   const [edges, setEdges] = useState<Edge[]>([])
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialDraft?.name ?? '')
   const [latest, setLatest] = useState<{ id: string; version: number } | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [chosenTarget, setChosenTarget] = useState('')
@@ -29,7 +29,7 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities }: Workfl
   const [copied, setCopied] = useState(false)
 
   const diagnostics = useRef<HTMLDivElement>(null)
-  const navigation = useDirtyNavigation(navigate)
+  const navigation = useDirtyNavigation(navigate, Boolean(initialDraft))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -57,7 +57,7 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities }: Workfl
         const allOperations = new Map([...catalog, ...(version?.operations ?? [])].map((operation) => [operation.id, operation]))
         setKnownOperations(allOperations)
         setOperations(catalog.filter(supportsOperation))
-        setName(workflow?.name ?? '')
+        if (workflow) setName(workflow.name)
         setLatest(version)
         if (version) {
           const graph = fromCanonical(version.graph, allOperations)
