@@ -1,3 +1,6 @@
+import { isMock } from '../api'
+import { isPublicMailPath } from '../auth/mail-link'
+import { PublicMailRoute } from './PublicMailRoute'
 import { AuthLayout } from '../auth/AuthLayout'
 import { GuestAuth } from './GuestAuth'
 import type { Session } from '../auth/session'
@@ -13,6 +16,11 @@ function restoreLocation() {
 
 export function App() {
   const path = useLocationPath()
+  if (!isMock && isPublicMailPath(path)) return <PublicMailRoute key={path} path={path} />
+  return <SessionApp path={path} />
+}
+
+function SessionApp({ path }: { path: string }) {
   const { state, signOut, signedIn, retry, updateProfile } = useSession(restoreLocation)
 
   async function finishSignOut() {

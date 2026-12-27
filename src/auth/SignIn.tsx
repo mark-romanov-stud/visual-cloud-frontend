@@ -5,9 +5,11 @@ import { Diagnostic, Feedback, LabelledInput } from '../shared/ui'
 import { AuthLayout } from './AuthLayout'
 import { decodeSession, type Session } from './session'
 
-export function SignIn({ notice, registerLink, onSuccess }: {
+export function SignIn({ notice, registerLink, forgotPasswordLink, onSuccess, onVerificationRequired }: {
   notice?: string
   registerLink?: ReactNode
+  forgotPasswordLink?: ReactNode
+  onVerificationRequired?: (email: string) => void
   onSuccess: (session: Session) => void
 }) {
   const [email, setEmail] = useState('')
@@ -29,7 +31,12 @@ export function SignIn({ notice, registerLink, onSuccess }: {
       const next = await api.request('auth', '/auth/login', decodeSession, { ...api.json({ email, password }), signal: controller.signal })
       if (!controller.signal.aborted) onSuccess(next)
     } catch (error) {
-      if (!controller.signal.aborted) setFailure(error instanceof ApiError ? error : new ApiError(0, 'NETWORK_ERROR', 'Could not sign in.'))
+      if (!controller.signal.aborted) {
+        if (error instanceof ApiError && error.status === 403 && error.code === 'EMAIL_VERIFICATION_REQUIRED' && onVerificationRequired) {
+          setPassword('')
+          onVerificationRequired(email.trim().toLowerCase())
+        } else setFailure(error instanceof ApiError ? error : new ApiError(0, 'NETWORK_ERROR', 'Could not sign in.'))
+      }
     } finally {
       request.current = null
       if (!controller.signal.aborted) setSubmitting(false)
@@ -54,6 +61,7 @@ export function SignIn({ notice, registerLink, onSuccess }: {
       <button className="primary" type="submit" disabled={submitting}>
         {submitting ? 'Signing in…' : 'Sign in'}
       </button>
+      {!submitting && forgotPasswordLink}
       {!submitting && registerLink}
     </form>
   </AuthLayout>

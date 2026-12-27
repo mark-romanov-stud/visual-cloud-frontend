@@ -179,6 +179,7 @@ test('Authentication changes revalidate other tabs and abort stale API work', as
     } else if (path === '/api/v1/auth/logout') {
       active = null; answer = { status: 204 }
     } else if (path === '/api/v1/auth/registration') answer = { json: { enabled: true } }
+    else if (path === '/api/v1/auth/password-reset') answer = { json: { enabled: false } }
     else if (path === '/api/v1/workflows') answer = { json: { items: [], next_cursor: null } }
     else if (path === '/api/v1/pending-request') {
       pendingStarted(); await gate

@@ -20,6 +20,7 @@ async function mockApi(page, { enabled = true, status = 200, register = () => ({
     let answer
     if (path.endsWith('/auth/session')) answer = { status: 401, json: body('AUTH_REQUIRED') }
     else if (path.endsWith('/auth/registration')) answer = { status, json: { enabled } }
+    else if (path.endsWith('/auth/password-reset')) answer = { status: 404, json: body('RESOURCE_UNAVAILABLE') }
     else if (path.endsWith('/auth/register')) { requests.push(request.postDataJSON()); answer = register() }
     else if (path.endsWith('/auth/login')) answer = login()
     else if (path.endsWith('/workflows')) answer = { json: { items: [], next_cursor: null } }
@@ -42,7 +43,7 @@ async function fill(page, password = 'example-password-15', confirm = password) 
 }
 const submit = page => page.getByRole('button', { name: 'Create account', exact: true }).click()
 
-test('connected registration: enabled, client validation, normalized payload, 204 then login to empty workspace', { timeout: 30_000 }, async t => {
+test('connected registration: validated payload, 204 check-email and separate existing-account sign-in', { timeout: 30_000 }, async t => {
   const page = await browser.newPage(); t.after(() => page.close())
   const requests = await mockApi(page)
   await openForm(page)
@@ -59,10 +60,14 @@ test('connected registration: enabled, client validation, normalized payload, 20
   assert.equal(requests.length, 0)
   await fill(page)
   await submit(page)
-  await page.getByText('Account created. Sign in with your email and password.').waitFor()
+  await page.getByRole('heading', { name: 'Check your inbox' }).waitFor()
+  assert.equal(await page.getByLabel('Email').inputValue(), 'tester@example.invalid')
+  assert.equal(await page.getByRole('button', { name: /Send again in/ }).isDisabled(), true)
+  assert.equal(await page.getByLabel('Password', { exact: true }).count(), 0)
   assert.match(page.url(), /\/login$/)
   assert.deepEqual(requests, [{ email: 'tester@example.invalid', username: 'test_user', password: 'example-password-15' }])
-  await page.getByLabel('Email').fill('tester@example.invalid')
+  await page.getByRole('button', { name: 'Back to sign in' }).click()
+  await page.getByLabel('Email').fill('existing@example.invalid')
   await page.getByLabel('Password', { exact: true }).fill('example-password-15')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByText('No workflows yet', { exact: true }).waitFor()
@@ -70,7 +75,7 @@ test('connected registration: enabled, client validation, normalized payload, 20
 
 for (const [status, code, message, headers] of [
   [400, 'INVALID_REQUEST', 'Check the information you entered and try again.', {}],
-  [409, 'REGISTRATION_UNAVAILABLE', 'Account creation is unavailable. Check your details or sign in if you already have an account.', {}],
+  [409, 'REGISTRATION_UNAVAILABLE', 'Account creation is unavailable. Change your email or username, or sign in if you already have an account.', {}],
   [429, 'REGISTRATION_RATE_LIMITED', 'Too many registration attempts. Please try again in 42 seconds.', { 'Retry-After': '42' }],
   [403, 'ORIGIN_FORBIDDEN', 'Registration is not available from this address. Open the official application and try again.', {}],
 ]) {
@@ -83,7 +88,7 @@ for (const [status, code, message, headers] of [
     await page.getByRole('alert').getByText(message, { exact: true }).waitFor()
     assert.match(page.url(), /\/register$/)
     assert.equal(requests.length, 1)
-    assert.equal(await page.getByRole('button', { name: 'Create account' }).isEnabled(), true)
+    assert.equal(await page.getByRole('button', { name: status === 429 ? /Try again in/ : 'Create account' }).isEnabled(), status !== 429)
   })
 }
 

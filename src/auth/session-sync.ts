@@ -1,8 +1,8 @@
 const topic = 'vcp:session-changed'
-type SessionChange = 'login' | 'logout'
+type SessionChange = 'login' | 'logout' | 'revalidate'
 
 function isSessionChange(value: unknown): value is SessionChange {
-  return value === 'login' || value === 'logout'
+  return value === 'login' || value === 'logout' || value === 'revalidate'
 }
 
 /** Notify same-origin tabs that the shared cookie may have changed. The event
@@ -38,4 +38,12 @@ export function connectSessionSync(onChange: (change: SessionChange) => void) {
       window.removeEventListener('storage', storageChanged)
     },
   }
+}
+
+/** Password reset revokes the target account's sessions. Other accounts may
+ * remain signed in; revalidate rather than event-driven unconditional logout. */
+export function broadcastSessionRevalidation() {
+  const connection = connectSessionSync(() => {})
+  connection.publish('revalidate')
+  connection.close()
 }

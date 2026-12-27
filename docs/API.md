@@ -4,7 +4,7 @@ The shared wire contract is in [src/contracts](../src/contracts/README.md). The 
 
 | Service | Public operations used |
 |---|---|
-| Auth | POST /auth/login, GET /auth/session, POST /auth/logout, GET /auth/registration, POST /auth/register |
+| Auth | POST /auth/login, GET /auth/session, POST /auth/logout, GET /auth/registration, POST /auth/register, POST /auth/email-verification/resend, POST /auth/email-verification/confirm, GET /auth/password-reset, POST /auth/password-reset/request, POST /auth/password-reset/confirm |
 | Workflows | GET /operations (defaults to CSV), GET /operations?input_kind=IMAGE, GET /workflows, GET /workflows/:id, GET /workflow-versions/:id, POST /workflows, POST /workflows/:id/versions, GET /workflow-saves/:key |
 | Uploads | POST /uploads, GET /uploads/:id, GET /uploads/by-request/:key, GET /uploads/:id/download |
 | Runs | POST /workflow-versions/:id/forecasts, POST /runs, GET /workflow-versions/:id/runs/by-request/:key, GET /runs/:id, GET /runs/:id/events, GET /runs/:runId/nodes/:nodeId |
@@ -15,9 +15,15 @@ The connected API supports sequential CSV workflows and IMAGE when the current s
 
 Research in HTTP mode uses the checked-in published aggregate exports, not a live Research endpoint; no synthetic individual runs are mixed into those measurements. Historical CSV/IMAGE modeled costs and the final full-cost B1 result are separated. History, cancel and workflow management remain mock/demo-gated until their live contracts are implemented. Connected registration is independently gated by the public `GET /auth/registration` flag; login remains available when the flag is disabled, missing or unavailable. The separate demo branch provides browser-only execution of its own mock routes. Proposed contracts in `src/contracts/proposed.ts` are not live endpoints. JSON and HTTP operation previews do not establish connected execution support.
 
-## Connected self-registration (26 December 2026)
+## Connected authentication and email links (BE-14.8/9)
 
-`GET /auth/registration` returns `{ "enabled": true }` on staging. Guests may open `/register` only while the flag is enabled. `POST /auth/register` sends only normalized email, normalized username and password. Username is 3–32 ASCII letters/digits/dot/hyphen/underscore, starting with a letter or digit; password requires at least 15 characters. Confirmation is client-only. The response is 204 without a session: users must sign in separately. No invitation code or email-confirmation flow is required. Invalid fields (400), unavailable registration (409), rate limiting (429 with `Retry-After`) and origin rejection (403) have safe user-facing messages; no automatic registration retry is made. The connected build uses same-origin requests, with the local staging Vite proxy for development. The separate demo remains unchanged.
+On the 27 December v2 staging contract, email verification is required for all accounts. Registration and password reset availability are independent public flags. Guests may open `/register` while `GET /auth/registration` reports enabled. The registration request contains only normalized email, normalized username and the original password. Username is 3–32 ASCII letters/digits/dot/hyphen/underscore, starting with a letter or digit. New passwords require at least 15 Unicode code points and at most 1024 UTF-16 code units; confirmation stays client-only and passwords are not trimmed. A 204 registration creates no session and opens the check-email screen. The exact login error `403 EMAIL_VERIFICATION_REQUIRED` opens that screen even when registration is disabled.
+
+- `POST /auth/email-verification/resend` sends `{email}`; `POST /auth/email-verification/confirm` sends `{token}`. Both expect 204. The public `/verify-email` route consumes the fragment in memory and requires an explicit confirmation.
+- `GET /auth/password-reset` gates the sign-in reset link. `POST /auth/password-reset/request` sends `{email}`; `POST /auth/password-reset/confirm` sends only `{token,new_password}`. Both expect 204. The public `/reset-password` route remains available independently of requesting new mail. A successful reset discards the token and revalidates session state across tabs; other accounts are not automatically signed out.
+- Request responses are intentionally neutral. A 204 is not evidence that an email arrived. A 429 uses Retry-After or a 60-second default; new email requests have a 60-second cooldown following acceptance. Expired and used links lead to an explicit new request. No automatic mutation retries are made. The connected build and staging proxy use same-origin requests. The separate demo remains unchanged.
+
+Frontend fixture tests simulate email endpoints without sending emails. Real delivery and actual token redemption require a dedicated SES-approved test address and the public frontend deployment at `/verify-email` and `/reset-password`, replacing the staging proxy's temporary pages. The existing-account staging smoke intentionally blocks mail mutations; full cross-device verification/reset remains a joint acceptance step.
 
 ## Workflow library metadata (BE-14.1–2)
 
@@ -50,5 +56,5 @@ smoke. Joint PR sign-off and live multi-page acceptance are still open.
 | BE-14.5 profile | Backend | Session identity is read-only; no fabricated display name/color update. |
 | BE-14.6 recommendation | Backend + frontend | Actual allowed forecasts remain authoritative; no recommended mode until DTO and decision criteria are agreed. |
 | BE-14.7 preview | Backend + frontend | Existing authorized download remains; preview limits/content rules still require agreement. |
-| BE-14.8/9 mail | Backend | Existing 204 registration/login unchanged; email verification and reset hidden until supported. |
+| BE-14.8/9 mail | Backend + frontend | Public pages and request flows implemented; real delivery, token redemption and public routes require joint SES and deployment acceptance. |
 | BE-14.10 cancel | Backend + executors | No cancel control with false `can_cancel`; server terminal status wins. |

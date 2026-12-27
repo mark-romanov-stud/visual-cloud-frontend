@@ -55,6 +55,8 @@ test('S08 registration · unavailable on HTTP and no registration request', { ti
   }))
   await page.route('**/api/v1/auth/registration', route => route.fulfill({ status: 404, json: {},
     headers: { 'Access-Control-Allow-Origin': httpOrigin, 'Access-Control-Allow-Credentials': 'true' } }))
+  await page.route('**/api/v1/auth/password-reset', route => route.fulfill({ status: 404, json: {},
+    headers: { 'Access-Control-Allow-Origin': httpOrigin, 'Access-Control-Allow-Credentials': 'true' } }))
   page.on('request', request => { if (request.resourceType() !== 'document') requests.push(request.url()) })
   await page.goto(httpOrigin + '/login')
   await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
