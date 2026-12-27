@@ -472,7 +472,6 @@
 
 /* BE-14 summary: preserve duplicate operations and keep the compact chain readable. */
 .wf-summary { display: flex; flex-wrap: wrap; gap: .45rem .65rem; align-items: center; font-size: .75rem; font-weight: 400; }
-.wf-operation-chain { display: inline-flex; gap: .25rem; align-items: center; flex-wrap: wrap; }
 
 /* FE 2.0 library: the same query state drives list and grid. */
 .wf-view-controls { display: flex; align-items: flex-end; gap: 4px; margin-inline-start: auto; }

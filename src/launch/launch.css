@@ -47,26 +47,6 @@
   font-size: 12px;
 }
 
-.launch-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin: 9px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.launch-steps li {
-  overflow: hidden;
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: var(--raised);
-  color: var(--muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .launch-file {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;

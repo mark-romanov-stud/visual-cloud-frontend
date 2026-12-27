@@ -91,3 +91,20 @@ Five related Research tests passed, including downloads checked against the
 selected input, phase, workload and displayed modes; connected build, types
 and ESLint passed. Eight local screenshots cover Research on desktop/mobile
 in both themes. No staging Research endpoint is assumed.
+
+## Shared UI foundation (FE-2.1 follow-up)
+
+The ordered StepChain is shared by workflow summaries and saved-version
+launch views, including duplicate operations and compact middle collapse.
+FileCard contains presentation slots only and is shared by the launch input
+and run artifact download components. Upload and download lifecycle,
+validation and recovery remain under the existing feature controllers.
+AdaptivePanel provides an anchored desktop popover or a modal dialog,
+and a bottom sheet below 690 CSS pixels; callers supply content and own
+its state. New workflow, account profile and B1 review use the shared panel.
+
+25/25 related regression checks passed. The component harness verifies
+the complete accessible operation sequence, duplicate codes, accessible
+file actions, Escape and backdrop dismissal, focus restoration, and panel
+layout at 1440, 690, 689 and 390 CSS pixels. TypeScript, ESLint and connected
+build pass.

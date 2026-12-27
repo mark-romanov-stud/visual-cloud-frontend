@@ -1,8 +1,8 @@
 import { useState, type MouseEvent } from 'react'
 import { ChevronLeft, ChartNoAxesColumnIncreasing, History, List, LogOut, Pin, UserRound } from 'lucide-react'
-import { Dialog, DialogActions, DialogContent, DialogTitle, Button, Menu, MenuItem } from '@mui/material'
+import { DialogActions, DialogContent, DialogTitle, Button, Menu, MenuItem } from '@mui/material'
 import type { Session } from '../auth/session'
-import { Brand } from '../shared/ui'
+import { Brand, AdaptivePanel } from '../shared/ui'
 import { Link } from './Link'
 import { routeAvailability } from './routes'
 
@@ -43,14 +43,14 @@ export function WorkspaceNavigation({ session, collapsed, toggle, research, hist
         <MenuItem onClick={() => { closeMenu(); setProfile(true) }}><UserRound size={18} aria-hidden="true" />Profile</MenuItem>
         <MenuItem disabled={signingOut} onClick={() => { closeMenu(); logout() }}><LogOut size={18} aria-hidden="true" />Log out</MenuItem>
       </Menu>
-      <Dialog open={profile} onClose={() => setProfile(false)} aria-labelledby="profile-title" fullWidth maxWidth="xs">
+      <AdaptivePanel open={profile} onClose={() => setProfile(false)} labelledBy="profile-title">
         <DialogTitle id="profile-title">Profile</DialogTitle>
         <DialogContent>
           <dl className="profile-facts"><dt>Username</dt><dd>{session.user.username}</dd><dt>Email</dt><dd>{session.user.email}</dd></dl>
           <p className="muted">Account editing is not available yet.</p>
         </DialogContent>
         <DialogActions><Button onClick={() => setProfile(false)}>Close</Button></DialogActions>
-      </Dialog>
+      </AdaptivePanel>
     </div>
     <div className="nav-collapse">
       <button type="button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
