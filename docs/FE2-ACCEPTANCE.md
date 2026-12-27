@@ -233,3 +233,33 @@ IMAGE catalogue handling, and no resize-triggered network writes or dirty
 changes. Nine related component/mobile checks passed after visual toolbar
 and overlay improvements. Local screenshots are recorded in
 `submission-fe2/r2-desktop` and `submission-fe2/r2-mobile`.
+
+## R2 run progress and result (FE-2.7 / FE-2.8a)
+
+The isolated Run implementation was integrated at `9df5722`. Linear saved
+graphs show the ordered numbered status chain, while nonlinear legacy graphs
+retain their saved topology. PENDING / RUNNING / SUCCEEDED / FAILED / SKIPPED
+are derived from actual revision snapshots; running progress is indeterminate,
+not an invented percentage. The existing single EventSource per run and
+replay/resync lifecycle remain; old resync revisions cannot roll back
+the displayed state. Local regression confirms one connection across
+inspection and responsive view changes, stale state, monotonic revisions
+and terminal recovery. The result uses actual mode, observed time and modeled
+cost (unavailable is not zero), downloadable final file and Run details.
+Node inspection associates parameters, decisions, environment, measurements
+and intermediate output with the selected attempt; the duplicate
+intermediate file summary was removed. Targeted run regression 9/9 passed.
+FE-2.8b preview and FE-2.6b recommendation remain gated.
+
+### R2 real API acceptance harness
+
+`tests/staging/fe2-r2.test.mjs` is opt-in with `VCP_FE2_R2=1`,
+an absolute `VCP_R2_EVIDENCE_DIR`, private `VCP_SMOKE_ACCOUNTS_FILE`,
+and the same-origin local staging Vite proxy. It uses the two authorized
+test accounts, publishes one CSV and one IMAGE graph through the UI,
+checks all four CSV and both IMAGE inputs, exact CSV output, JPEG/PNG
+dimensions and downloads, actual SSE frames, initial interruption/recovery,
+and foreign version/run/file and guest denial. The durable journal records
+save and run request keys before completion to recover an accepted request
+rather than duplicate it. The initial SSE-abort case is not evidence of
+a prolonged live midstream outage or NFR03 timing remeasurement.
