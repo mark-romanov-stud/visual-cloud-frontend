@@ -3,6 +3,7 @@ import { createHttpTransport } from './api/http-transport'
 import { readBoundedBody, readBoundedErrorBody } from './api/bounded-body'
 export type { Service } from './api/transport'
 type Decoder<T> = (value: unknown) => T
+type ResponseDecoder<T> = (value: unknown, status: number) => T
 
 export function record(value: unknown, label = 'response'): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -146,9 +147,9 @@ function apiError(status: number, body: unknown, retryAfter?: string): ApiError 
   return error
 }
 
-function decodeResponse<T>(decode: Decoder<T>, value: unknown): T {
+function decodeResponse<T>(decode: ResponseDecoder<T>, value: unknown, status: number): T {
   try {
-    return decode(value)
+    return decode(value, status)
   } catch {
     throw new ApiError(502, 'UNEXPECTED_RESPONSE', 'The service returned an unexpected response.')
   }
@@ -182,16 +183,16 @@ async function checkResponse(response: Response, signal: AbortSignal) {
   }
 }
 
-async function readJson<T>(response: Response, signal: AbortSignal, decode: Decoder<T>) {
+async function readJson<T>(response: Response, signal: AbortSignal, decode: ResponseDecoder<T>) {
   await checkResponse(response, signal)
   signal.throwIfAborted()
   // The mock cancel endpoint also has a documented 204 response.
-  if (response.status === 204) return decodeResponse(decode, undefined)
+  if (response.status === 204) return decodeResponse(decode, undefined, response.status)
   const raw = await response.text()
   signal.throwIfAborted()
   let body: unknown
   try { body = JSON.parse(raw) } catch { throw unexpectedResponse() }
-  return decodeResponse(decode, body)
+  return decodeResponse(decode, body, response.status)
 }
 
 export const api = {
@@ -203,7 +204,7 @@ export const api = {
   json(payload: unknown): RequestInit {
     return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
   },
-  async request<T>(service: Service, path: string, decode: Decoder<T>, options: RequestOptions = {}) {
+  async request<T>(service: Service, path: string, decode: ResponseDecoder<T>, options: RequestOptions = {}) {
     const { signal: caller, timeoutMs = defaultTimeoutMs, ...init } = options
     return bounded(caller, timeoutMs, async signal => {
       const transport = await getTransport()

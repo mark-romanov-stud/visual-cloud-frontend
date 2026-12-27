@@ -57,7 +57,7 @@ test('VCP-08 · mock cancellation confirms, streams terminal state, and keeps co
   await page.getByRole('button', { name: 'Validate · Succeeded' }).waitFor()
 })
 
-test('VCP-08 · HTTP mode exposes no cancellation command', async t => {
+test('VCP-08 · HTTP mode exposes no cancellation command for a terminal run even if a stale capability says true', async t => {
   const page = await browser.newPage()
   t.after(() => page.close())
   page.setDefaultTimeout(6000)
@@ -70,7 +70,7 @@ test('VCP-08 · HTTP mode exposes no cancellation command', async t => {
   const corsHeaders = { 'Access-Control-Allow-Origin': httpOrigin, 'Access-Control-Allow-Credentials': 'true' }
   await page.route('**/api/v1/auth/session', route => route.fulfill({ json: session, headers: corsHeaders }))
   await page.route('**/api/v1/runs/' + runId, route => route.fulfill({ json: cancelled, headers: corsHeaders }))
-  await page.route('**/api/v1/mock/runs/' + runId + '/cancel', route => {
+  await page.route('**/api/v1/**/cancel', route => {
     commands.push(route.request().method())
     return route.fulfill({ status: 204 })
   })

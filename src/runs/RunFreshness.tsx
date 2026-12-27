@@ -7,6 +7,7 @@ export interface RunFreshnessState {
   refreshError: string | null;
   streamError: string | null;
   refreshing: boolean;
+  cancelRequesting?: boolean;
   correlationId: string | null;
   refresh: () => void;
 }
@@ -17,7 +18,7 @@ export function RunFreshness({ state, observedAt }: { state: RunFreshnessState; 
     <Feedback kind="alert" as="div" className="run-warning run-offline">
       {state.refreshError ?? state.streamError} Showing data last observed {observed}.
       {state.correlationId && <p><code>{state.correlationId}</code></p>}
-      <Button size="small" variant="outlined" onClick={state.refresh} disabled={state.refreshing}>Retry</Button>
+      <Button size="small" variant="outlined" onClick={state.refresh} disabled={state.refreshing || state.cancelRequesting}>Retry</Button>
     </Feedback>
   );
   if (state.refreshing) return <Feedback kind="status" as="div" className="run-warning">Refreshing run details…</Feedback>;
