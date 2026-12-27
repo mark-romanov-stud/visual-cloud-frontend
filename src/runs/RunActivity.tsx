@@ -4,8 +4,8 @@ import { RunArtifacts } from './artifacts';
 import { type RunSnapshot } from './model';
 import { costLabel, dateLabel, durationLabel, readablePriority, RunStatus, sizeLabel } from './presentation';
 
-export function RunActivity({ snapshot, inspect }: {
-  snapshot: RunSnapshot; inspect: (nodeId: string, trigger: HTMLElement) => void;
+export function RunActivity({ snapshot, inspect, onArtifactUnavailable }: {
+  snapshot: RunSnapshot; inspect: (nodeId: string, trigger: HTMLElement) => void; onArtifactUnavailable?: () => void;
 }) {
   const attention = snapshot.states.find(node => node.status === 'FAILED')
     ?? snapshot.states.find(node => node.status === 'RUNNING')
@@ -43,7 +43,7 @@ export function RunActivity({ snapshot, inspect }: {
         <dd>{costLabel(metrics.allocatedIdleCost, metrics.costModel?.currency)}</dd>
       </div>}
     </dl>
-    <RunArtifacts snapshot={snapshot} />
+    <RunArtifacts snapshot={snapshot} onUnavailable={onArtifactUnavailable} />
     <details className="run-summary-details">
       <summary>Run details</summary>
       <dl className="run-data">

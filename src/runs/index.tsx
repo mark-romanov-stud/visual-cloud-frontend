@@ -121,7 +121,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
   const refreshMeasurements = isTerminal(snapshot.run.status) ? refresh : undefined;
   if (canInspect) {
     return <RunNodeDetails key={selectedId} snapshot={snapshot} nodeId={selectedId} close={closeDetails}
-      refresh={refreshMeasurements} freshness={runRead} refreshVersion={refreshVersion} />;
+      refresh={refreshMeasurements} freshness={runRead} refreshVersion={refreshVersion} onArtifactUnavailable={refresh} />;
   }
   const runAgainUrl = `/workflows/${encodeURIComponent(snapshot.workflow.id)}/versions/${encodeURIComponent(version.id)}/launch`;
   const displayStatus = snapshot.run.cancelRequestedAt && ['ACCEPTED', 'RUNNING'].includes(snapshot.run.status)
@@ -149,7 +149,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
     </div>
     <RunFreshness state={runRead} observedAt={snapshot.observedAt} />
     <SavedGraph snapshot={snapshot} open={openDetails} />
-    <RunActivity snapshot={snapshot} inspect={openDetails} />
+    <RunActivity snapshot={snapshot} inspect={openDetails} onArtifactUnavailable={refresh} />
     {isMock && <Dialog open={confirmCancel} onClose={() => {
       if (!cancelling) setConfirmCancel(false);
     }} aria-labelledby="cancel-run-title" aria-describedby="cancel-run-description">

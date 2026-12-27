@@ -234,12 +234,39 @@ export const api = {
   eventSource(path: string): RunEventSource {
     return httpTransport.eventSource(path)
   },
-  async download(path: string, caller?: AbortSignal) {
+  async download(path: string, caller?: AbortSignal, maximumBytes?: number) {
     return bounded(caller, uploadTimeoutMs, async signal => {
       const transport = await getTransport()
       signal.throwIfAborted()
       const response = await transport.request('uploads', path, { signal })
       await checkResponse(response, signal)
+      if (maximumBytes !== undefined) {
+        const tooLarge = () => new ApiError(502, 'DOWNLOAD_SIZE_LIMIT', 'The file exceeds the preview limit.')
+        const length = response.headers.get('Content-Length')
+        if (length !== null && Number(length) > maximumBytes) {
+          void response.body?.cancel().catch(() => undefined)
+          throw tooLarge()
+        }
+        const reader = response.body?.getReader()
+        if (!reader) throw unexpectedResponse()
+        const chunks: BlobPart[] = []
+        let total = 0
+        try {
+          while (true) {
+            signal.throwIfAborted()
+            const { done, value } = await reader.read()
+            if (done) break
+            total += value.byteLength
+            if (total > maximumBytes) throw tooLarge()
+            chunks.push(new Uint8Array(value))
+          }
+          signal.throwIfAborted()
+          return new Blob(chunks, { type: response.headers.get('Content-Type') ?? '' })
+        } catch (error) {
+          void reader.cancel().catch(() => undefined)
+          throw error
+        } finally { reader.releaseLock() }
+      }
       const bytes = await response.blob()
       signal.throwIfAborted()
       return bytes
