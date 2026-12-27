@@ -36,6 +36,25 @@ export interface WorkflowListItem extends WorkflowResponse {
   latest_version: VersionSummary | null;
 }
 
+/** The list can be served by an older backend without card metadata. */
+export interface WorkflowCardSummary {
+  input_kind: 'CSV' | 'IMAGE' | null;
+  node_count: number;
+  operation_codes: string[];
+}
+
+export interface WorkflowCard extends WorkflowListItem {
+  summary?: WorkflowCardSummary;
+}
+
+export type WorkflowListSort = 'created_desc' | 'created_asc' | 'name_asc' | 'name_desc' | 'steps_asc' | 'steps_desc';
+
+export interface WorkflowListQuery {
+  q?: string;
+  sort?: WorkflowListSort;
+  cursor?: string;
+}
+
 interface GraphNodeFields {
   operation_version_id: string;
   title: string;

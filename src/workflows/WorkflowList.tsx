@@ -1,10 +1,13 @@
 import { Feedback, PageHeader, Panel } from '../shared/ui';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { isMock } from '../api'
 import type { InputCapabilities } from '../contracts/capabilities'
 import { pickFileAndOpenLaunch } from '../launch/file-picker'
-import { launchPath, listWorkflows, updateMockWorkflow, type Workflow } from './api'
+import { launchPath, updateMockWorkflow, type Workflow } from './api'
+import type { WorkflowListSort } from '../contracts/workflows'
+import { useWorkflowLibrary } from './useWorkflowLibrary'
+import { WorkflowCardSummary } from './WorkflowCardSummary'
 import './workflows.css'
 
 interface Props {
@@ -24,65 +27,18 @@ function createdDate(value: string) {
 }
 
 export function WorkflowList({ navigate, capabilities }: Props) {
-  const [items, setItems] = useState<Workflow[]>([])
-  const [cursor, setCursor] = useState<string | null>(null)
-  const [error, setError] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [initialLoad, setInitialLoad] = useState(0)
-  const moreRequest = useRef<AbortController | null>(null)
   const searchField = useRef<HTMLInputElement | null>(null)
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('newest')
+  const q = isMock ? '' : search.trim()
+  const serverSort = isMock || sort === 'newest' ? undefined : sort as WorkflowListSort
+  const { items, setItems, cursor, error, loading, supportsServerQuery, loadMore, refresh } = useWorkflowLibrary(q, serverSort)
   const [action, setAction] = useState<{ kind: 'rename' | 'archive'; workflow: Workflow } | null>(null)
   const [name, setName] = useState('')
   const [actionError, setActionError] = useState('')
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState('')
   const focusSearchOnClose = useRef(false)
-
-  useEffect(() => {
-    const request = new AbortController()
-    setLoading(true)
-    setError(false)
-    listWorkflows(null, request.signal)
-      .then((page) => {
-        if (request.signal.aborted) return
-        setItems(page.items)
-        setCursor(page.next_cursor)
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setError(true)
-      })
-      .finally(() => {
-        if (!request.signal.aborted) setLoading(false)
-      })
-    return () => {
-      request.abort()
-      moreRequest.current?.abort()
-    }
-  }, [initialLoad])
-
-  async function loadMore() {
-    if (moreRequest.current || cursor === null) return
-    const request = new AbortController()
-    moreRequest.current = request
-    setError(false)
-    setLoading(true)
-    try {
-      const page = await listWorkflows(cursor, request.signal)
-      if (request.signal.aborted) return
-      setItems((previous) => {
-        const seen = new Set(previous.map((workflow) => workflow.id))
-        return [...previous, ...page.items.filter((workflow) => !seen.has(workflow.id))]
-      })
-      setCursor(page.next_cursor)
-    } catch {
-      if (!request.signal.aborted) setError(true)
-    } finally {
-      if (moreRequest.current === request) moreRequest.current = null
-      if (!request.signal.aborted) setLoading(false)
-    }
-  }
 
   const create = () => navigate('/workflows/new')
   const visibleItems = isMock ? items.filter((workflow) =>
@@ -132,17 +88,23 @@ export function WorkflowList({ navigate, capabilities }: Props) {
       </PageHeader>
       <p className="wf-narrow-note muted">Use a wider screen to create or edit workflows.</p>
 
-      {isMock && (
+      {(isMock || supportsServerQuery) && (
         <div className="wf-list-controls">
           <label className="wf-field">
-            Search loaded workflows
-            <input ref={searchField} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+            {isMock ? 'Search loaded workflows' : 'Search workflows'}
+            <input ref={searchField} type="search" maxLength={isMock ? undefined : 120} value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
           <label className="wf-field">
-            Sort loaded workflows
+            {isMock ? 'Sort loaded workflows' : 'Sort workflows'}
             <select value={sort} onChange={(event) => setSort(event.target.value)}>
               <option value="newest">Newest first</option>
-              <option value="name">Name A–Z</option>
+              {isMock ? <option value="name">Name A–Z</option> : <>
+                <option value="created_asc">Oldest first</option>
+                <option value="name_asc">Name A–Z</option>
+                <option value="name_desc">Name Z–A</option>
+                <option value="steps_asc">Fewest steps</option>
+                <option value="steps_desc">Most steps</option>
+              </>}
             </select>
           </label>
         </div>
@@ -163,6 +125,7 @@ export function WorkflowList({ navigate, capabilities }: Props) {
                     <th scope="row" role="rowheader">
                       {workflow.name}
                       {workflow.archived_at && <small className="muted">Archived</small>}
+                      {workflow.summary && <WorkflowCardSummary summary={workflow.summary} />}
                     </th>
                     <td role="cell"><span className="wf-card-label" aria-hidden="true">Version </span>{version ? `v${version.version}` : '—'}</td>
                     <td role="cell"><span className="wf-card-label" aria-hidden="true">Created </span><time dateTime={workflow.created_at}>{createdDate(workflow.created_at)}</time></td>
@@ -217,17 +180,20 @@ export function WorkflowList({ navigate, capabilities }: Props) {
           <Button
             size="small"
             variant="outlined"
-            onClick={() => cursor !== null ? void loadMore() : setInitialLoad((value) => value + 1)}
+            onClick={() => cursor !== null ? void loadMore() : refresh()}
           >Try again</Button>
         </Panel>
       )}
 
-      {!loading && !error && items.length === 0 && cursor === null && (
+      {!loading && !error && items.length === 0 && cursor === null && !q && (
         <Panel className="wf-state">
           <strong>No workflows yet</strong>
           <p className="muted">Create a workflow to start processing {capabilities.kinds.includes('IMAGE') ? 'CSV or image' : 'CSV'} files.</p>
           <Button className="wf-authoring" size="small" variant="contained" onClick={create}>Create workflow</Button>
         </Panel>
+      )}
+      {!loading && !error && !isMock && q && items.length === 0 && cursor === null && (
+        <Panel className="wf-state" role="status">No matching workflows.</Panel>
       )}
       {!loading && !error && isMock && search.trim() && visibleItems.length === 0 && items.length > 0 && (
         <Panel className="wf-state" role="status">No matches in loaded workflows.</Panel>

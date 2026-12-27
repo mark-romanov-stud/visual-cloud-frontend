@@ -1,11 +1,12 @@
 import { api, isMock, items as array, record as object } from '../api'
 
+import { decodeCardSummary, workflowListSearch } from './library-model'
 import type { InputKind } from '../contracts/capabilities'
 import type { CursorPage } from '../contracts/http'
 import type { MockWorkflowCommand, MockWorkflowPayload } from '../contracts/proposed'
 import type {
   GraphRequest, GraphResponse, OperationResponse, SaveWorkflowResponse, WorkflowListItem,
-  WorkflowResponse, WorkflowVersionResponse,
+  WorkflowResponse, WorkflowVersionResponse, WorkflowCard, WorkflowListQuery,
 } from '../contracts/workflows'
 
 type Dictionary = Record<string, unknown>
@@ -87,6 +88,15 @@ function decodeWorkflow(value: unknown): WorkflowListItem {
     ...decodeWorkflowBase(data),
     latest_version: nullable(data.latest_version, decodeVersionSummary),
   }
+}
+
+function decodeWorkflowCard(value: unknown): WorkflowCard {
+  const data = object(value)
+  const workflow = decodeWorkflow(data)
+  const summary = decodeCardSummary(data)
+  if (summary && workflow.latest_version === null &&
+      (summary.input_kind !== null || summary.node_count !== 0)) throw new Error('Invalid empty workflow summary.')
+  return { ...workflow, ...(summary ? { summary } : {}) }
 }
 
 export type Workflow = ReturnType<typeof decodeWorkflow>
@@ -173,9 +183,8 @@ export interface GraphPayload extends Omit<GraphRequest, 'nodes'> {
   nodes: (Omit<GraphRequest['nodes'][number], 'parameters'> & { parameters: Dictionary })[]
 }
 
-export function listWorkflows(cursor: string | null, signal: AbortSignal) {
-  const query = cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`
-  return api.request('workflows', `/workflows${query}`, (value) => page(value, decodeWorkflow), { signal })
+export function listWorkflows(query: WorkflowListQuery, signal: AbortSignal) {
+  return api.request('workflows', `/workflows${workflowListSearch(query)}`, (value) => page(value, decodeWorkflowCard), { signal })
 }
 
 export function updateMockWorkflow(id: string, command: MockWorkflowCommand, payload: MockWorkflowPayload) {
