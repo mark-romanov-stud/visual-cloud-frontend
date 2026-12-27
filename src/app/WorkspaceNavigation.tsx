@@ -1,19 +1,24 @@
-import { useState, type MouseEvent } from 'react'
+import { lazy, Suspense, useState, type MouseEvent } from 'react'
 import { ChevronLeft, ChartNoAxesColumnIncreasing, History, List, LogOut, Pin, UserRound } from 'lucide-react'
-import { DialogActions, DialogContent, DialogTitle, Button, Menu, MenuItem } from '@mui/material'
+import { ListSubheader, Menu, MenuItem } from '@mui/material'
 import type { Session } from '../auth/session'
-import { Brand, AdaptivePanel, ModeBadge } from '../shared/ui'
+import { Brand, Feedback, ModeBadge } from '../shared/ui'
+import { ProfileAvatar } from '../profile/ProfileAvatar'
+import type { ProfileUpdater } from '../profile/api'
 import { Link } from './Link'
 import { ThemeToggle } from '../shared/ui/ThemeToggle'
 import { isMock } from '../api'
 import { routeAvailability } from './routes'
 
-export function WorkspaceNavigation({ session, focused, collapsed, toggle, research, history, signingOut, logout }: {
+const ProfileDialog = lazy(() => import('../profile/ProfileDialog').then(module => ({ default: module.ProfileDialog })))
+
+export function WorkspaceNavigation({ session, focused, collapsed, toggle, research, history, signingOut, logout, updateProfile }: {
   session: Session; focused: boolean; collapsed: boolean; toggle: () => void
-  research: boolean; history: boolean; signingOut: boolean; logout: () => void
+  research: boolean; history: boolean; signingOut: boolean; logout: () => void; updateProfile: ProfileUpdater
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [profile, setProfile] = useState(false)
+  const displayName = session.user.display_name ?? session.user.username
   const open = Boolean(anchor)
   const closeMenu = () => setAnchor(null)
   const openMenu = (event: MouseEvent<HTMLButtonElement>) => setAnchor(event.currentTarget)
@@ -35,25 +40,21 @@ export function WorkspaceNavigation({ session, focused, collapsed, toggle, resea
     </nav>
     {focused && <div className="focus-tools">{isMock && <ModeBadge />}<ThemeToggle /></div>}
     <div className="account">
-      <button className="workspace-link account-trigger" type="button" aria-label="Profile" title="Profile"
+      <button className="workspace-link account-trigger" type="button" aria-label="Profile" title={displayName}
         aria-haspopup="menu" aria-expanded={open} onClick={openMenu}>
-        <span className="avatar" aria-hidden="true">{session.user.username.slice(0, 1).toUpperCase()}</span>
-        <span className="nav-label account-name" title={session.user.username}>{session.user.username}</span>
+        <ProfileAvatar user={session.user} />
+        <span className="nav-label account-name" title={displayName}>{displayName}</span>
         <span className="mobile-profile-label" aria-hidden="true">Profile</span>
       </button>
       <Menu anchorEl={anchor} open={open} onClose={closeMenu} anchorOrigin={{ vertical: focused ? 'bottom' : 'top', horizontal: focused ? 'right' : 'left' }}
         transformOrigin={{ vertical: focused ? 'top' : 'bottom', horizontal: focused ? 'right' : 'left' }}>
+        <ListSubheader component="li" sx={{ overflowWrap: 'anywhere', maxWidth: 240, lineHeight: 1.5, py: 1 }}>{displayName}</ListSubheader>
         <MenuItem onClick={() => { closeMenu(); setProfile(true) }}><UserRound size={18} aria-hidden="true" />Profile</MenuItem>
         <MenuItem disabled={signingOut} onClick={() => { closeMenu(); logout() }}><LogOut size={18} aria-hidden="true" />Log out</MenuItem>
       </Menu>
-      <AdaptivePanel open={profile} onClose={() => setProfile(false)} labelledBy="profile-title">
-        <DialogTitle id="profile-title">Profile</DialogTitle>
-        <DialogContent>
-          <dl className="profile-facts"><dt>Username</dt><dd>{session.user.username}</dd><dt>Email</dt><dd>{session.user.email}</dd></dl>
-          <p className="muted">Account editing is not available yet.</p>
-        </DialogContent>
-        <DialogActions><Button onClick={() => setProfile(false)}>Close</Button></DialogActions>
-      </AdaptivePanel>
+      {profile && <Suspense fallback={<Feedback kind="status">Loading profile…</Feedback>}>
+        <ProfileDialog key={session.user.id} session={session} updateProfile={updateProfile} onClose={() => setProfile(false)} />
+      </Suspense>}
     </div>
     <div className="nav-collapse">
       <button type="button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}

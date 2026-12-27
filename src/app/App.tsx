@@ -13,7 +13,7 @@ function restoreLocation() {
 
 export function App() {
   const path = useLocationPath()
-  const { state, signOut, signedIn, retry } = useSession(restoreLocation)
+  const { state, signOut, signedIn, retry, updateProfile } = useSession(restoreLocation)
 
   async function finishSignOut() {
     await signOut()
@@ -26,7 +26,7 @@ export function App() {
   }
 
   if (state.status === 'authenticated') {
-    return <Workspace session={state.session} path={path} signOut={finishSignOut} />
+    return <Workspace session={state.session} path={path} signOut={finishSignOut} updateProfile={updateProfile} />
   }
   if (state.status === 'guest') {
     return <GuestAuth path={path} notice={state.notice} onSignIn={finishSignIn} />
