@@ -56,10 +56,10 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
 }) {
   switch (route.kind) {
     case 'workflows':
-      return <WorkflowList navigate={move} userId={session.user.id} capabilities={session.capabilities} createDraft={seed => move('/workflows/new', false, { workflowDraft: seed })} />
+      return <WorkflowList navigate={move} userId={session.user.id} capabilities={session.capabilities} createDraft={seed => move('/workflows/new', false, { workflowDraft: { ...seed, ownerId: session.user.id } })} />
     case 'editor':
       return <Suspense fallback={<Feedback kind="status">Loading editor…</Feedback>}>
-        <WorkflowEditor workflowId={route.workflowId} initialDraft={route.workflowId ? undefined : readDraftSeed(history.state?.workflowDraft)} navigate={move} capabilities={session.capabilities} />
+        <WorkflowEditor workflowId={route.workflowId} initialDraft={route.workflowId ? undefined : readDraftSeed(history.state?.workflowDraft, session.user.id)} navigate={move} capabilities={session.capabilities} />
       </Suspense>
     case 'launch':
       return <Suspense fallback={<Feedback kind="status">Loading launch…</Feedback>}>
