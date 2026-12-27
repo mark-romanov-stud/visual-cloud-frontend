@@ -80,7 +80,7 @@ export function DesktopWorkflowEditor({ editor }: { editor: Controller }) {
         </MenuItem>
       })}
     </Menu>
-    {editor.current && settings && <AdaptivePanel open onClose={() => setSettings(null)} anchor={settings} labelledBy="desktop-block-title">
+    {editor.current && settings && <AdaptivePanel open onClose={() => setSettings(null)} anchor={settings} placement="side" labelledBy="desktop-block-title">
       <DialogTitle id="desktop-block-title">Block settings</DialogTitle>
       <DialogContent>
         <WorkflowInspector current={editor.current} selectedErrors={editor.selectedErrors} ordered={editor.ordered}

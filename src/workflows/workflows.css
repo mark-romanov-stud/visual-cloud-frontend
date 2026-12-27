@@ -528,7 +528,18 @@ button.wf-editor-crumb:not(.MuiButtonBase-root) { background: transparent; paddi
 }
 @media(max-width: 689px) {
   .wf-editor-full { padding: 8px 12px 16px; min-height: calc(100dvh - 52px); }
-  .wf-editor-path { flex-basis: 100%; }
-  .wf-editor-toolbar-actions { width: 100%; justify-content: flex-end; gap: 6px; }
-  .wf-editor-toolbar-actions .wf-version { margin-right: auto; }
+  .wf-editor-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+  .wf-editor-path { width: 100%; }
+  .wf-editor-toolbar-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+  .wf-editor-toolbar-actions .wf-version { margin: 0; justify-self: start; overflow-wrap: anywhere; }
+  .wf-format-control { gap: 4px; padding-inline: 5px; font-size: 11px; }
+  .wf-format-control select { min-width: 56px; padding-inline: 0; font-size: 14px; }
+  .wf-editor-save.MuiButton-root { padding-inline: 12px; }
+
+}
+
+.wf-canvas-full .react-flow__controls-button { width: 36px; height: 36px; color: var(--text); }
+.wf-canvas-full .react-flow__controls-button svg { width: 16px; height: 16px; max-width: 16px; max-height: 16px; fill: currentColor; }
+@media (pointer:coarse) {
+  .wf-canvas-full .react-flow__controls-button { width: 44px; height: 44px; }
 }
