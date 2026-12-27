@@ -38,3 +38,16 @@ staging acceptance.
 Remaining R1 work includes navigation, shared adaptive settings/step and file
 components, visual library and new-workflow entry, Research, and combined
 browser acceptance. No backend-dependent action is simulated in connected mode.
+
+## Adaptive navigation (FE-2.2)
+
+- A single navigation component moves from a desktop rail to a bottom bar
+  below 690 CSS pixels. Collapsing the rail preserves active route and
+  draft state; the account menu provides read-only session details and
+  sign-out. Pinned is unavailable until its server contract exists.
+- Playwright exercised widths 1440, 690, 689 and 390, retained the same
+  unsaved draft, checked document overflow and touch targets, confirmed
+  Escape restores profile trigger focus, and rechecked sign-out guards.
+- Related browser regression: 22/22. The expanded overflow assertion
+  also passed. TypeScript, ESLint and connected build passed.
+- Full-screen editing/launch and interactive mobile editing remain R2 work.
