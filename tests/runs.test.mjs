@@ -311,6 +311,189 @@ describe('Run browser · mock API', () => {
     unblock.resolve()
   })
 
+  // Deterministic browser-side SSE adapter: control headers, malformed frames,
+  // reconnects and cursor arguments without depending on backend run timing.
+  async function controlledStreams(page) {
+    await page.addInitScript(() => {
+      window.controlledStreams = []
+      window.EventSource = class extends EventTarget {
+        constructor(url) {
+          super()
+          this.url = String(url)
+          this.readyState = 0
+          window.controlledStreams.push(this)
+        }
+        close() { this.readyState = 2 }
+        open() { this.readyState = 1; this.onopen?.(new Event('open')) }
+        interrupt() { this.readyState = 0; this.onerror?.(new Event('error')) }
+        frame(type, data, revision) {
+          this.dispatchEvent(new MessageEvent(type, { data, lastEventId: String(revision) }))
+        }
+      }
+    })
+  }
+
+  const scenario = id => scenarios.find(item => item.id === id).response
+  const controlledFrame = (page, snapshot, source = 0) => page.evaluate(({ snapshot, source }) => {
+    window.controlledStreams[source].frame('run_snapshot', JSON.stringify(snapshot), snapshot.revision)
+  }, { snapshot, source })
+  const waitRevision = (page, revision) => page.waitForFunction(revision =>
+    document.querySelector('.run-page[data-revision]')?.dataset.revision === String(revision), revision)
+
+  test('REV-11 · malformed SSE recovers by validated GET and advances cursor past poison frame', async t => {
+    const page = await browser.newPage()
+    t.after(() => page.close())
+    page.setDefaultTimeout(5000)
+    await login(page.request)
+    await controlledStreams(page)
+    const initial = scenario('run-running')
+    const recovered = { ...initial, revision: initial.revision + 2 }
+    const terminal = { ...recovered, revision: recovered.revision + 1, run: { ...recovered.run, status: 'SUCCEEDED' } }
+    const path = endpoint('/runs/' + initial.run.id)
+    let reads = 0
+    await page.route(path, route => route.fulfill({ json: ++reads === 1 ? initial : recovered }))
+    await page.goto(origin + '/runs/' + initial.run.id)
+    await waitRevision(page, initial.revision)
+    await page.waitForFunction(() => window.controlledStreams.length === 1)
+    await page.evaluate(revision => {
+      window.controlledStreams[0].open()
+      window.controlledStreams[0].frame('run_snapshot', '{invalid JSON', revision)
+    }, initial.revision + 1)
+    await page.getByText(/Connection interrupted. Last observed/).waitFor()
+    await waitRevision(page, recovered.revision)
+    await page.waitForFunction(revision => window.controlledStreams.length === 2
+      && window.controlledStreams[0].readyState === 2
+      && window.controlledStreams[1].url.endsWith('after_revision=' + revision), recovered.revision)
+    assert.equal(reads, 2)
+    await controlledFrame(page, terminal, 1)
+    await runStatus(page, 'Succeeded').waitFor()
+    assert.equal(await page.evaluate(() => window.controlledStreams[1].readyState), 2)
+    assert.equal(await page.getByText(/Connection interrupted. Last observed/).count(), 0)
+  })
+
+  test('REV-11 · recovery refuses an older GET and clears private data on access denial', async t => {
+    const page = await browser.newPage()
+    t.after(() => page.close())
+    page.setDefaultTimeout(6000)
+    await login(page.request)
+    await controlledStreams(page)
+    const initial = { ...scenario('run-running'), revision: 10 }
+    let reads = 0
+    await page.route(endpoint('/runs/' + initial.run.id), route => {
+      switch (++reads) {
+        case 1: return route.fulfill({ json: initial })
+        case 2: return route.fulfill({ json: { ...initial, revision: 9 } })
+        default: return route.fulfill({ status: 404, json: { error: { code: 'RUN_UNAVAILABLE', message: 'Unavailable' } } })
+      }
+    })
+    await page.goto(origin + '/runs/' + initial.run.id)
+    await waitRevision(page, 10)
+    await page.waitForFunction(() => window.controlledStreams.length === 1)
+    await controlledFrame(page, { ...initial, revision: 11, run: { ...initial.run, id: randomUUID() } })
+    await page.getByText(/Connection interrupted. Last observed/).waitFor()
+    await page.waitForTimeout(1200)
+    assert.equal(reads, 2)
+    await waitRevision(page, 10)
+    assert.equal(await page.evaluate(() => window.controlledStreams.length), 1)
+    await page.getByText('This run is unavailable.', { exact: true }).waitFor()
+    assert.equal(await page.locator('.run-page[data-revision]').count(), 0)
+    assert.equal(await page.getByText(initial.workflow.name, { exact: true }).count(), 0)
+  })
+
+  test('REV-12 · reconnect headers do not mark a stale snapshot fresh', async t => {
+    const page = await browser.newPage()
+    t.after(() => page.close())
+    page.setDefaultTimeout(5000)
+    await login(page.request)
+    await controlledStreams(page)
+    const initial = scenario('run-running')
+    const path = endpoint('/runs/' + initial.run.id)
+    await page.route(path, route => route.fulfill({ json: initial }))
+    await page.goto(origin + '/runs/' + initial.run.id)
+    await waitRevision(page, initial.revision)
+    await page.waitForFunction(() => window.controlledStreams.length === 1)
+    await page.evaluate(() => { window.controlledStreams[0].open(); window.controlledStreams[0].interrupt() })
+    const warning = page.getByText(/Connection interrupted. Last observed/)
+    await warning.waitFor()
+    await page.evaluate(() => window.controlledStreams[0].open())
+    await page.waitForTimeout(150)
+    assert.equal(await warning.isVisible(), true)
+    await controlledFrame(page, { ...initial, revision: initial.revision + 1 })
+    await waitRevision(page, initial.revision + 1)
+    await warning.waitFor({ state: 'hidden' })
+    assert.equal(await page.evaluate(() => window.controlledStreams.length), 1)
+  })
+
+  test('REV-13 · terminal refresh failure retains measurements with explicit retry, never reconnecting', async t => {
+    const page = await browser.newPage()
+    t.after(() => page.close())
+    page.setDefaultTimeout(5000)
+    await login(page.request)
+    await controlledStreams(page)
+    const initial = scenario('run-metrics-pending')
+    const late = scenario('run-metrics-late')
+    let reads = 0
+    await page.route(endpoint('/runs/' + initial.run.id), route => {
+      if (++reads === 2) return route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Unavailable' } } })
+      return route.fulfill({ json: reads === 1 ? initial : late })
+    })
+    await page.goto(origin + '/runs/' + initial.run.id)
+    await runStatus(page, 'Succeeded').waitFor()
+    await page.getByRole('button', { name: 'Refresh measurements' }).click()
+    await page.getByRole('alert').filter({ hasText: 'Could not refresh measurements.' }).waitFor()
+    assert.equal(await page.getByText(/Showing data last observed/).isVisible(), true)
+    assert.equal(await page.getByText(/Reconnecting/).count(), 0)
+    await page.getByText('Cost measurement has not arrived yet').waitFor()
+    await waitRevision(page, initial.revision)
+    await page.getByRole('button', { name: 'Retry', exact: true }).click()
+    await page.getByText('0.0014 USD', { exact: true }).waitFor()
+    await waitRevision(page, late.revision)
+    assert.equal(await page.evaluate(() => window.controlledStreams.length), 0)
+    assert.equal(reads, 3)
+  })
+
+  test('REV-14 · selected execution details ignore unrelated replay revisions and label independent freshness', async t => {
+    const page = await browser.newPage()
+    t.after(() => page.close())
+    page.setDefaultTimeout(5000)
+    await login(page.request)
+    await controlledStreams(page)
+    const initial = scenario('run-accepted')
+    const target = initial.nodes[0]
+    const path = endpoint('/runs/' + initial.run.id)
+    let nodeReads = 0
+    await page.route(path, route => route.fulfill({ json: initial }))
+    const base = scenario('node-selection-fallback')
+    await page.route(path + '/nodes/' + target.node_id, route => {
+      nodeReads++
+      return route.fulfill({ json: {
+        ...base, run_id: initial.run.id, node_id: target.node_id, execution_id: target.execution_id,
+        status: 'SUCCEEDED', status_reason: null, decisions: [],
+        attempts: base.attempts.map(attempt => ({ ...attempt, status: 'SUCCEEDED' })),
+      } })
+    })
+    await page.goto(origin + '/runs/' + initial.run.id)
+    await page.locator('[data-run-node="' + target.node_id + '"]').click()
+    await page.locator('[data-detail-source="live"]').waitFor()
+    assert.equal(await page.getByRole('region', { name: 'Block summary' }).locator('.run-status').first().textContent(), '✓Succeeded')
+    await page.getByText(/Graph revision 1: PENDING/).waitFor()
+    for (let revision = initial.revision + 1; revision <= initial.revision + 6; revision++) {
+      await controlledFrame(page, { ...initial, revision })
+      await page.getByText(new RegExp(`Graph revision ${revision}: PENDING`)).waitFor()
+    }
+    await page.waitForTimeout(200)
+    assert.equal(nodeReads, 1)
+    const active = { ...initial, revision: initial.revision + 7, nodes: initial.nodes.map((node, i) => i === 0
+      ? { ...node, status: 'RUNNING', current_attempt: 1 } : node) }
+    await controlledFrame(page, active)
+    await page.getByText(/Graph revision 8: RUNNING/).waitFor()
+    await controlledFrame(page, { ...active, revision: initial.revision + 8, nodes: active.nodes.map((node, i) => i === 0
+      ? { ...node, status: 'SUCCEEDED' } : node) })
+    await page.waitForTimeout(400)
+    assert.equal(nodeReads, 2)
+    assert.equal(await page.evaluate(() => window.controlledStreams.length), 1)
+  })
+
   test('A14 · terminal Refresh keeps the selected block and displays late measurements and zero', async (t) => {
     const page = await browser.newPage()
     t.after(() => page.close())
