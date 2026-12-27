@@ -27,8 +27,8 @@ export function executeCopy({ ownerId, ...options }: {
     },
     post: copyWorkflow,
     classify: failure => {
-      if (!(failure instanceof ApiError) || failure.status === 0 || failure.status >= 500) return 'uncertain'
-      return [400, 404, 413].includes(failure.status) ? 'definitive' : 'retain'
+      if (!(failure instanceof ApiError) || failure.status === 0 || failure.status === 408 || failure.status >= 500) return 'uncertain'
+      return 'retain'
     },
     createKey: () => crypto.randomUUID(),
   } })

@@ -13,7 +13,7 @@ export interface CopyDependencies<T extends CopyResult> {
   retire: (attempt: CopyWorkflowRequest) => Promise<boolean>
   lookup: (key: string, signal: AbortSignal) => Promise<T | null>
   post: (attempt: CopyWorkflowRequest, signal: AbortSignal) => Promise<T>
-  classify: (error: unknown) => 'uncertain' | 'definitive' | 'retain'
+  classify: (error: unknown) => 'uncertain' | 'retain'
   createKey: () => string
 }
 
@@ -72,15 +72,10 @@ export async function executeCopyIntent<T extends CopyResult>({ workflowId, vers
     result = await post(attempt, signal)
   } catch (failure) {
     signal.throwIfAborted()
-    const disposition = classify(failure)
-    if (disposition !== 'uncertain') {
-      // Only a definitive rejection on the first attempt can retire the new
-      // receipt. Never replace a request-key conflict or an ambiguous retry.
-      if (receipt.kind === 'empty' && disposition === 'definitive') {
-        if (await retire(attempt) && !signal.aborted) onReceipt(null)
-      }
-      throw failure
-    }
+    // Even the first POST may have been replayed in another tab. A 404
+    // can vary as a source workflow is restored; 400 and other pre-lock errors
+    // also do not prove the same key cannot commit. Retire only on confirmation.
+    if (classify(failure) !== 'uncertain') throw failure
     const recovered = await lookup(attempt.request_key, signal)
     signal.throwIfAborted()
     if (recovered) return confirm(recovered)

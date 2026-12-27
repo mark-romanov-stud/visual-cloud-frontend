@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
-import { appendCards, decodePin, matchesSection, reconcileCard, workflowListSearch } from '../../src/workflows/library-model.ts'
+import { appendCards, canOpenWorkflow, decodePin, matchesSection, reconcileCard, workflowListSearch } from '../../src/workflows/library-model.ts'
 import { decodeCopyIntent, validManagementName } from '../../src/workflows/copy-intent.ts'
 import { executeCopyIntent } from '../../src/workflows/copy-execution.ts'
 
@@ -51,6 +51,12 @@ test('Archive removes pin and active card, restore stays unpinned; independent c
   assert.equal(appendCards(first, [first[49], { ...pinned, id: 'pin-50' }]).length, 51)
 })
 
+test('Direct saved routes permit matching active metadata only', () => {
+  assert.equal(canOpenWorkflow(source, scope), true)
+  assert.equal(canOpenWorkflow({ ...source, archived_at: created }, scope), false)
+  assert.equal(canOpenWorkflow({ ...source, id: 'foreign-workflow' }, scope), false)
+})
+
 test('Copy intention validates names and UUIDs without accepting extra payload fields', () => {
   assert.equal(validManagementName(' '.repeat(5)), false)
   assert.equal(validManagementName('😀'.repeat(120)), true)
@@ -77,7 +83,7 @@ function copyHarness() {
     retire: async body => { if (receipt?.request_key !== body.request_key) return false; receipt = null; return true },
     lookup: async key => { lookups.push(key); return mode === 'confirmed' ? copyResult('Report copy') : null },
     post: async body => { postBodies.push({...body}); if (mode === 'ok') return copyResult(body.name); throw new Error(mode) },
-    classify: error => error.message === 'lost' ? 'uncertain' : error.message === 'invalid' ? 'definitive' : 'retain',
+    classify: error => error.message === 'lost' ? 'uncertain' : 'retain',
     createKey: () => { keys++; return key },
   }
   return {
@@ -124,14 +130,56 @@ test('Copy prevents stale dialog from replaying retired intent or automatically 
   assert.equal(h.state().keys, 1)
 })
 
-test('Only a definitive fresh rejection may retire a copy; uncertain retry rejection keeps original intent', async () => {
-  const h = copyHarness()
-  h.mode('invalid')
-  await assert.rejects(h.run(), /invalid/)
-  assert.equal(h.state().receipt,null)
-  h.mode('lost')
-  await assert.rejects(h.run(), /could not be confirmed/)
-  h.mode('invalid')
-  await assert.rejects(h.run(), /invalid/)
-  assert.equal(h.state().receipt.request_key,key)
+test('Generic 400 and 404 preserve the claimed copy even on the first attempt', async () => {
+  for (const rejection of ['pre-lock 400', 'early 404']) {
+    const h = copyHarness()
+    h.mode(rejection)
+    await assert.rejects(h.run(), new RegExp(rejection))
+    assert.equal(h.state().receipt.request_key,key)
+    h.mode('ok')
+    await h.run({ name:'Different copy name' })
+    assert.deepEqual(h.state().postBodies[0],h.state().postBodies[1])
+    assert.equal(h.state().keys,1)
+  }
+})
+
+test('Concurrent same-key retry can still succeed after first tab receives an early 404', async () => {
+  let receipt = null
+  let keys = 0
+  let writes = []
+  const firstStarted = Promise.withResolvers(), firstReply = Promise.withResolvers()
+  const secondStarted = Promise.withResolvers(), secondReply = Promise.withResolvers()
+  const dependencies = {
+    read: () => receipt ? {kind:'pending',value:receipt} : {kind:'empty'},
+    claim: async body => { if (receipt) return false; receipt = {...body}; return true },
+    retire: async body => { if (!receipt) return true; if (receipt.request_key !== body.request_key) return false; receipt=null;return true },
+    lookup: async () => null,
+    post: async body => {
+      writes.push({...body})
+      if (writes.length === 1) { firstStarted.resolve(); await firstReply.promise; throw new Error('early 404') }
+      secondStarted.resolve()
+      await secondReply.promise
+      return copyResult(body.name)
+    },
+    classify: () => 'retain',
+    createKey: () => { keys++;return key },
+  }
+  const run = expectedKey => executeCopyIntent({workflowId:scope,versionId,name:'Report copy',expectedKey,
+    signal:new AbortController().signal,onReceipt:()=>{},dependencies})
+  const first = assert.rejects(run(null), /early 404/)
+  await firstStarted.promise
+  // The second tab read the same claimed receipt and received a lookup 404.
+  const second = run(key)
+  await secondStarted.promise
+  firstReply.resolve()
+  await first
+  assert.equal(receipt.request_key,key)
+  // A fresh tab cannot mint another key while the first copy may still commit.
+  await assert.rejects(run(null), /pending copy changed/)
+  assert.equal(keys,1)
+  secondReply.resolve()
+  await second
+  assert.equal(receipt,null)
+  assert.equal(writes.length,2)
+  assert.deepEqual(writes[0],writes[1])
 })

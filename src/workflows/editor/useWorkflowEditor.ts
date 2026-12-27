@@ -4,6 +4,7 @@ import { readJournal } from '../../shared/recovery/journal'
 import { decodeSaveIntent } from './save-intent'
 import type { InputKind } from '../../contracts/capabilities'
 import { getOperations, getWorkflow, getWorkflowVersion, type Operation, type SaveResponse, workflowInputKind } from '../api'
+import { canOpenWorkflow } from '../library-model'
 import { connectionError, edgeId, fromCanonical, supportsOperation, type Block, type Diagnostic } from '../graph'
 import { diagnosticNode, errorText } from './diagnostics'
 import { clearEditorDraft, readEditorDraft, rememberEditorDraft } from './draft-recovery'
@@ -44,10 +45,13 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
       setLoading(true)
       setLoadError('')
       try {
-        const [catalog, workflow] = await Promise.all([
-          Promise.all([getOperations(controller.signal), ...(imageEnabled ? [getOperations(controller.signal, 'IMAGE')] : [])]).then(items => items.flat()),
-          workflowId ? getWorkflow(workflowId, controller.signal) : Promise.resolve(null),
-        ])
+        const workflow = workflowId ? await getWorkflow(workflowId, controller.signal) : null
+        if (controller.signal.aborted) return
+        if (workflow && workflowId && !canOpenWorkflow(workflow, workflowId)) {
+          setLoadError(workflow.id === workflowId ? 'Restore this archived workflow before editing.' : 'This workflow is unavailable.')
+          return
+        }
+        const catalog = (await Promise.all([getOperations(controller.signal), ...(imageEnabled ? [getOperations(controller.signal, 'IMAGE')] : [])])).flat()
         const version = workflow?.latest_version
           ? await getWorkflowVersion(workflow.latest_version.id, controller.signal)
           : null
@@ -229,7 +233,7 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
   const { saving, needsRecovery, receiptKey, sendSave } = useWorkflowSave({
     ownerId, initialReceipt, recoveredDraft: Boolean(recovered), recoveredKey: recovered?.pendingKey,
     onReceipt: key => rememberEditorDraft(ownerId, workflowId, { draft, savedName, notice: recoveryNotice, pendingKey: key }),
-    workflowId, latest, name, nodes, edges, loading,
+    workflowId, latest, name, nodes, edges, loading: loading || Boolean(loadError),
     showErrors, setMessage, onSaved: finishSave,
     clearSaveFeedback: () => {
       setErrors([])

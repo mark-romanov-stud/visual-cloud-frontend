@@ -14,11 +14,13 @@ demo mode; no new connected actions are simulated.
   Archiving removes the pin, and restoration does not reinstate it.
 - Connected management is enabled only by the session's workflow_management
   capability. Archived rows expose restoration, not edit, launch, pin or copy.
+  Direct saved editor and launch URLs check active metadata before loading a graph.
   Direct existing run links keep their original routing.
 - Copy requires a saved immutable version. The original source version, name
   and request_key are durably claimed in the owner-scoped mutation journal
   before POST. Ambiguous results are reconciled via the existing save receipt
-  endpoint; a 404 lookup cannot mint a new key. A conflicting retry retains its
+  endpoint; neither an early 404 nor a generic 400 can mint a new key, even
+  on the first request while another tab may be retrying it. A conflicting retry retains its
   original intention; a stale dialog cannot silently adopt another receipt.
   Confirmed copies are version 1 and do not inherit files, runs, or pins.
 

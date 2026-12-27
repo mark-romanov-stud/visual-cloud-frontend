@@ -1,4 +1,4 @@
-import type { WorkflowCard, WorkflowCardSummary, WorkflowListQuery, WorkflowSection } from '../contracts/workflows'
+import type { WorkflowCard, WorkflowCardSummary, WorkflowListQuery, WorkflowSection, WorkflowResponse } from '../contracts/workflows'
 
 /** An absent summary is not the same as a published workflow with zero steps. */
 export function decodeCardSummary(data: Record<string, unknown>): WorkflowCardSummary | undefined {
@@ -61,4 +61,10 @@ export function appendCards(previous: WorkflowCard[], next: WorkflowCard[]) {
     seen.add(item.id)
     return true
   })]
+}
+
+/** A saved graph may be reached by an old direct URL after archival.
+ * Only active, matching metadata permits editor/launch graph retrieval. */
+export function canOpenWorkflow(workflow: Pick<WorkflowResponse, 'id' | 'archived_at'>, expectedId: string): boolean {
+  return workflow.id === expectedId && workflow.archived_at === null
 }

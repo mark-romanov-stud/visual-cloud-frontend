@@ -30,6 +30,7 @@ async function fixturePage(t, cards, configure = {}) {
   let data = cards
   const requests = []
   const mutations = []
+  const resourceReads = []
   const receipts = new Map()
   const respond = (route, json, status = 200) => route.fulfill({ json, status, headers: cors }).catch(() => {})
   await page.route('**/api/v1/**', async route => {
@@ -53,6 +54,12 @@ async function fixturePage(t, cards, configure = {}) {
       if (params.sort === 'name_asc') filtered.sort((a,b)=>a.name.localeCompare(b.name))
       const from = params.cursor ? 50 : 0
       return respond(route,{items:filtered.slice(from,from + 50),next_cursor:filtered.length > from + 50 ? 'opaque+/= $' : null})
+    }
+    const detail = /^\/api\/v1\/workflows\/([^/]+)$/.exec(path)
+    if (method === 'GET' && detail) {
+      resourceReads.push(path)
+      const found=data.find(card=>card.id===detail[1])
+      return found ? respond(route,found) : respond(route,error('RESOURCE_UNAVAILABLE'),404)
     }
     const match = /^\/api\/v1\/workflows\/([^/]+)\/(pin|rename|archive|restore)$/.exec(path)
     if (match && method === 'POST') {
@@ -96,11 +103,12 @@ async function fixturePage(t, cards, configure = {}) {
         ? respond(route,{state:'SUCCEEDED',result})
         : respond(route,error('RESOURCE_UNAVAILABLE'),404)
     }
+    resourceReads.push(path)
     // Fail closed; every API call is local synthetic data, never a real backend.
     return respond(route,error('RESOURCE_UNAVAILABLE'),404)
   })
   await page.goto(origin + '/workflows')
-  return { page, requests, mutations, switchOwner(id, nextCards) { owner=id;data=nextCards } }
+  return { page, requests, mutations, resourceReads, switchOwner(id, nextCards) { owner=id;data=nextCards } }
 }
 
 const action = async (page, name, item) => {
@@ -223,4 +231,20 @@ test('Legacy pinned-list response stops traversal and never presents unverified 
   assert.equal(requests.filter(query=>query.cursor==='must-not-follow').length,0)
   await page.getByRole('button',{name:'Actions for Legacy workflow'}).click()
   assert.equal(await page.getByRole('menuitem',{name:'Pin',exact:true}).count(),0)
+})
+
+test('Direct archived editor/launch URLs reject owner metadata before version, graph or upload retrieval', async t => {
+  const archived = {...makeCard('Archived report'),archived_at:created}
+  const {page,resourceReads,mutations}=await fixturePage(t,[archived])
+  await page.goto(origin + '/workflows/' + archived.id + '/edit')
+  await page.getByRole('alert').getByText('Restore this archived workflow before editing.').waitFor()
+  assert.equal(await page.getByRole('button',{name:'Save',exact:true}).isDisabled(),true)
+  assert.equal(await page.getByRole('combobox',{name:'Input format',exact:true}).isDisabled(),true)
+  await page.goto(origin + '/workflows/' + archived.id + '/versions/' + archived.latest_version.id + '/launch')
+  await page.getByRole('alert').getByText('Restore this archived workflow before launching.').waitFor()
+  assert.equal(await page.getByRole('heading',{name:'Input file'}).count(),0)
+  assert.equal(await page.getByRole('button',{name:'Run workflow'}).count(),0)
+  assert.equal(resourceReads.filter(path=>path==='/api/v1/workflows/' + archived.id).length,2)
+  assert.equal(resourceReads.some(path=>/\/(workflow-versions|uploads|operations)(?:\/|$)/.test(path)),false)
+  assert.deepEqual(mutations,[])
 })
