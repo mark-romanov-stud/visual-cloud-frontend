@@ -9,6 +9,7 @@ import { useUploadRecovery } from './useUploadRecovery';
 import { useRunRecovery } from './useRunRecovery';
 
 export interface LaunchOptions {
+  ownerId: string;
   workflowId: string;
   versionId: string;
   navigate: (path: string) => void;
@@ -16,14 +17,14 @@ export interface LaunchOptions {
   capabilities: InputCapabilities;
 }
 
-export function useLaunchController({ workflowId, versionId, navigate, openAcceptedRun, capabilities }: LaunchOptions) {
+export function useLaunchController({ ownerId, workflowId, versionId, navigate, openAcceptedRun, capabilities }: LaunchOptions) {
   const { workflow, retryWorkflow } = useSavedWorkflow(workflowId, versionId, capabilities);
   const [priority, setPriority] = useState<Priority>('BALANCED');
   const [clock, setClock] = useState(Date.now);
   const { forecast, refreshForecast, resetForecast } = useLaunchForecast(versionId, setClock);
   const { upload, abortUpload, chooseUpload, transfer, stopWaiting, clearUpload } = useUploadRecovery(setClock, refreshForecast);
   const { run, notice, setNotice, launch, resetRun, isRunInFlight } = useRunRecovery({
-    upload, navigate, openAcceptedRun, refreshForecast, clearUpload, resetForecast,
+    ownerId, versionId, upload, navigate, openAcceptedRun, refreshForecast, clearUpload, resetForecast,
   });
 
   const fileExpiry = upload.kind === 'ready' ? upload.file.expiresAt : null;
@@ -72,7 +73,7 @@ export function useLaunchController({ workflowId, versionId, navigate, openAccep
     && forecastResult.versionId === versionId && forecastResult.inputId === readyFile.id
     && eligibleAfter(forecastResult.expiresAt, clock) ? forecastResult : null;
   const alternative = currentForecast?.alternatives.find((item) => item.priority === priority);
-  const locked = run.kind === 'sending' || run.kind === 'looking-up' || run.kind === 'uncertain';
+  const locked = run.kind === 'sending' || run.kind === 'looking-up' || run.kind === 'uncertain' || run.kind === 'blocked';
   const canRun = workflow.kind === 'loaded' && Boolean(alternative?.allowed) && !locked;
 
   function confirmRun() {
@@ -92,7 +93,7 @@ export function useLaunchController({ workflowId, versionId, navigate, openAccep
       priority,
       forecast_id: currentForecast.id,
       request_key: crypto.randomUUID(),
-    }, 'send');
+    }, 'new');
   }
 
   return {

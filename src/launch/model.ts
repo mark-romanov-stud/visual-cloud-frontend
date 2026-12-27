@@ -31,7 +31,7 @@ export type RunState =
   | { kind: 'idle' }
   | { kind: 'sending' | 'looking-up' }
   | { kind: 'uncertain'; intent: RunIntent; recovery: Recovery; problem: Problem }
-  | { kind: 'failed'; problem: Problem };
+  | { kind: 'failed' | 'blocked'; problem: Problem };
 
 export function fileLimitLabel(bytes: number) {
   const mib = bytes / (1024 * 1024);

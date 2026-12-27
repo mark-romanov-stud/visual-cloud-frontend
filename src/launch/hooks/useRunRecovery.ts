@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api';
-import { findRun, postRun, type RunIntent, type UploadedFile } from '../api';
-import { ambiguous, apiProblem, type Recovery, type RunState, type UploadState } from '../model';
+import { clearJournal, readJournal, writeJournal } from '../../shared/recovery/journal';
+import { findRun, postRun, priorities, type RunIntent, type UploadedFile } from '../api';
+import { apiProblem, type Recovery, type RunState, type UploadState } from '../model';
 
 interface RunRecoveryOptions {
+  ownerId: string;
+  versionId: string;
   upload: UploadState;
   navigate: (path: string) => void;
   openAcceptedRun: (id: string) => void;
@@ -12,58 +15,141 @@ interface RunRecoveryOptions {
   resetForecast: () => void;
 }
 
-export function useRunRecovery({ upload, navigate, openAcceptedRun, refreshForecast, clearUpload, resetForecast }: RunRecoveryOptions) {
-  const [run, setRun] = useState<RunState>({ kind: 'idle' });
+type LaunchMode = Recovery | 'new';
+
+function decodeIntent(value: unknown, versionId: string): RunIntent | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const data = value as Record<string, unknown>;
+  if (data.workflow_version_id !== versionId
+      || typeof data.request_key !== 'string' || !/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(data.request_key)
+      || typeof data.input_upload_id !== 'string' || !data.input_upload_id
+      || typeof data.forecast_id !== 'string' || !data.forecast_id
+      || !priorities.some(priority => priority === data.priority)) return null;
+  return {
+    workflow_version_id: versionId,
+    input_upload_id: data.input_upload_id,
+    priority: data.priority as RunIntent['priority'],
+    forecast_id: data.forecast_id,
+    request_key: data.request_key,
+  };
+}
+
+const storageProblem = {
+  message: 'Run recovery storage is unavailable or invalid. A new run is blocked to prevent duplicate execution. Restore browser storage or contact support before running again.',
+};
+
+function pending(intent: RunIntent): RunState {
+  return { kind: 'uncertain', intent, recovery: 'lookup',
+    problem: { message: 'A previous run request may have been accepted. Check its status before starting another run.' } };
+}
+
+function definitiveRejection(error: unknown): error is ApiError {
+  if (!(error instanceof ApiError)) return false;
+  // Authentication, transport and key conflicts cannot establish the disposition
+  // of a previously submitted request.
+  return (error.status === 409 && error.code === 'FORECAST_STALE')
+    || (error.status === 400 && error.code === 'INVALID_REQUEST')
+    || (error.status === 410 && ['UPLOAD_EXPIRED', 'UPLOAD_DELETED'].includes(error.code))
+    || (error.status === 422 && ['NO_ELIGIBLE_RUNTIME', 'FORECAST_UNAVAILABLE', 'INPUT_INVALID', 'INPUT_KIND_MISMATCH', 'GRAPH_INVALID'].includes(error.code));
+}
+
+export function useRunRecovery({ ownerId, versionId, upload, navigate, openAcceptedRun, refreshForecast, clearUpload, resetForecast }: RunRecoveryOptions) {
+  const decode = (value: unknown) => decodeIntent(value, versionId);
+  const read = () => readJournal(ownerId, 'run-start', versionId, decode);
+  const [run, setRun] = useState<RunState>(() => {
+    const receipt = read();
+    return receipt.kind === 'pending' ? pending(receipt.value)
+      : receipt.kind === 'unavailable' ? { kind: 'blocked', problem: storageProblem } : { kind: 'idle' };
+  });
   const [notice, setNotice] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
-  async function launch(intent: RunIntent, mode: Recovery) {
+  function retire(intent: RunIntent) {
+    return clearJournal(ownerId, 'run-start', versionId, decode, value => value.request_key === intent.request_key);
+  }
+
+  async function launch(requested: RunIntent, mode: LaunchMode) {
     if (controllerRef.current) return;
+    const receipt = read();
+    if (receipt.kind === 'unavailable') {
+      setRun({ kind: 'blocked', problem: storageProblem });
+      return;
+    }
+    const recovering = receipt.kind === 'pending';
+    const intent = recovering ? receipt.value : requested;
+    // A recovery control may be stale after another tab reconciles the receipt.
+    // It may not recreate the retired intent or generate a new request.
+    if (!recovering && mode !== 'new') {
+      setRun({ kind: 'idle' });
+      setNotice('The previous run is no longer pending. Review the workflow history before creating a new run.');
+      return;
+    }
     const controller = new AbortController();
     controllerRef.current = controller;
     const { signal } = controller;
-    const complete = (runId: string) => {
-      if (!signal.aborted) navigate(`/runs/${encodeURIComponent(runId)}`);
-    };
-    const lookup = async () => {
+
+    function complete(runId: string, fromLookup: boolean) {
       if (signal.aborted) return;
+      retire(intent);
+      if (fromLookup) navigate(`/runs/${encodeURIComponent(runId)}`);
+      else openAcceptedRun(runId);
+    }
+
+    async function lookup(retryIfMissing: boolean): Promise<boolean> {
+      if (signal.aborted) return false;
       setRun({ kind: 'looking-up' });
       try {
-        complete(await findRun(intent, signal));
+        complete(await findRun(intent, signal), true);
+        return false;
       } catch (error) {
-        if (signal.aborted) return;
-        const missing = error instanceof ApiError && error.status === 404;
+        if (signal.aborted) return false;
+        const missing = error instanceof ApiError && error.status === 404 && error.code === 'RESOURCE_UNAVAILABLE';
+        if (missing && retryIfMissing) return true;
         setRun({
           kind: 'uncertain', intent, recovery: missing ? 'send' : 'lookup',
           problem: missing
             ? { message: 'Run was not confirmed. Retry the same request to continue.' }
             : apiProblem(error, 'Run confirmation is unavailable. Check again before retrying.'),
         });
+        return false;
       }
-    };
+    }
+
     try {
-      if (mode === 'lookup') {
-        await lookup();
-        return;
+      if (recovering) {
+        // Only a deliberate retry of this exact receipt may resend after a fresh
+        // request-key lookup says missing. A new confirmation can only look up.
+        if (!await lookup(mode === 'send' && requested.request_key === intent.request_key)) return;
+        const latest = read();
+        if (latest.kind !== 'pending' || latest.value.request_key !== intent.request_key) {
+          setRun({ kind: 'blocked', problem: storageProblem });
+          return;
+        }
+      } else {
+        // Persist the immutable intent before making any network request.
+        if (!writeJournal(ownerId, 'run-start', versionId, intent)) {
+          setRun({ kind: 'blocked', problem: storageProblem });
+          return;
+        }
       }
       setNotice('');
       setRun({ kind: 'sending' });
       try {
-        const runId = await postRun(intent, signal);
-        if (!signal.aborted) openAcceptedRun(runId);
+        complete(await postRun(intent, signal), false);
       } catch (error) {
         if (signal.aborted) return;
-        if (ambiguous(error)) {
-          await lookup();
-        } else if (error instanceof ApiError && error.code === 'FORECAST_STALE' && upload.kind === 'ready') {
+        if (!definitiveRejection(error)) {
+          await lookup(false);
+        } else if (!retire(intent)) {
+          setRun({ kind: 'blocked', problem: storageProblem });
+        } else if (error.code === 'FORECAST_STALE' && upload.kind === 'ready') {
           setRun({ kind: 'idle' });
           setNotice('The forecast changed. Review the refreshed estimates and confirm Run again.');
           void refreshForecast(upload.file);
         } else {
-          const fileUnavailable = error instanceof ApiError && error.status === 410;
-          if (fileUnavailable) {
+          if (error.status === 410) {
             clearUpload();
             resetForecast();
           }
@@ -76,7 +162,9 @@ export function useRunRecovery({ upload, navigate, openAcceptedRun, refreshForec
   }
 
   function resetRun() {
-    setRun({ kind: 'idle' });
+    const receipt = read();
+    setRun(receipt.kind === 'pending' ? pending(receipt.value)
+      : receipt.kind === 'unavailable' ? { kind: 'blocked', problem: storageProblem } : { kind: 'idle' });
     setNotice('');
   }
 
