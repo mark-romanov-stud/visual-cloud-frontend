@@ -36,7 +36,7 @@ export function useSession(onRestored: () => void) {
   }, [attempt, onRestored])
 
   async function signOut() {
-    await api.request('auth', '/auth/logout', () => null, { method: 'POST' })
+    await api.requestNoContent('auth', '/auth/logout', { method: 'POST' })
     api.reset()
     setState({ status: 'guest' })
   }

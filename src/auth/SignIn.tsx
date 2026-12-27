@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ApiError, api, isMock } from '../api'
 import { Diagnostic, Feedback, LabelledInput } from '../shared/ui'
@@ -15,18 +15,24 @@ export function SignIn({ notice, registerLink, onSuccess }: {
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<ApiError | null>(null)
 
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting) return
+    if (request.current) return
+    const controller = new AbortController()
+    request.current = controller
     setSubmitting(true)
     setFailure(null)
     try {
-      const next = await api.request('auth', '/auth/login', decodeSession, api.json({ email, password }))
-      onSuccess(next)
+      const next = await api.request('auth', '/auth/login', decodeSession, { ...api.json({ email, password }), signal: controller.signal })
+      if (!controller.signal.aborted) onSuccess(next)
     } catch (error) {
-      setFailure(error instanceof ApiError ? error : new ApiError(0, 'NETWORK_ERROR', 'Could not sign in.'))
+      if (!controller.signal.aborted) setFailure(error instanceof ApiError ? error : new ApiError(0, 'NETWORK_ERROR', 'Could not sign in.'))
     } finally {
-      setSubmitting(false)
+      request.current = null
+      if (!controller.signal.aborted) setSubmitting(false)
     }
   }
 
@@ -35,10 +41,10 @@ export function SignIn({ notice, registerLink, onSuccess }: {
     <form className="login-form" onSubmit={submit} aria-busy={submitting}>
       <h1>Welcome back</h1>
       {notice && <Feedback className="muted" kind="status">{notice}</Feedback>}
-      <LabelledInput label="Email" id="email" type="email" autoComplete="username" required
+      <LabelledInput label="Email" id="email" type="email" autoComplete="username" required disabled={submitting}
         value={email} onChange={(event) => setEmail(event.currentTarget.value)}
         aria-invalid={invalid} aria-describedby={invalid ? 'login-error' : undefined} />
-      <LabelledInput label="Password" id="password" type="password" autoComplete="current-password" required
+      <LabelledInput label="Password" id="password" type="password" autoComplete="current-password" required disabled={submitting}
         value={password} onChange={(event) => setPassword(event.currentTarget.value)}
         aria-invalid={invalid} aria-describedby={invalid ? 'login-error' : undefined} />
       {failure && <Feedback id="login-error" className="error" kind="alert">
@@ -48,7 +54,7 @@ export function SignIn({ notice, registerLink, onSuccess }: {
       <button className="primary" type="submit" disabled={submitting}>
         {submitting ? 'Signing in…' : 'Sign in'}
       </button>
-      {registerLink}
+      {!submitting && registerLink}
     </form>
   </AuthLayout>
 }
