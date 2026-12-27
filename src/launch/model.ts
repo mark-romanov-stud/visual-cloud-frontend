@@ -29,7 +29,7 @@ export type ForecastState =
 
 export type RunState =
   | { kind: 'idle' }
-  | { kind: 'sending' | 'looking-up' }
+  | { kind: 'claiming' | 'sending' | 'looking-up' }
   | { kind: 'uncertain'; intent: RunIntent; recovery: Recovery; problem: Problem }
   | { kind: 'failed' | 'blocked'; problem: Problem };
 

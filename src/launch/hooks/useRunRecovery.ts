@@ -63,12 +63,24 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
   });
   const [notice, setNotice] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
-  const checkOnlyRef = useRef(false);
+  const checkOnlyKeyRef = useRef<string | null>(null);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   function retire(intent: RunIntent) {
     return retireJournal(ownerId, 'run-start', versionId, decode, value => value.request_key === intent.request_key);
+  }
+
+  function showChangedReceipt(receipt: ReturnType<typeof read>) {
+    if (receipt.kind === 'pending') {
+      setRun(pending(receipt.value));
+      setNotice('A different run request is now pending. Check its status explicitly before starting another run.');
+    } else if (receipt.kind === 'empty') {
+      setRun({ kind: 'idle' });
+      setNotice('The previous run is no longer pending. Review the workflow history before creating a new run.');
+    } else {
+      setRun({ kind: 'blocked', problem: storageProblem });
+    }
   }
 
   async function launch(requested: RunIntent, mode: LaunchMode) {
@@ -80,11 +92,12 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
     }
     const recovering = receipt.kind === 'pending';
     const intent = recovering ? receipt.value : requested;
-    // A recovery control may be stale after another tab reconciles the receipt.
-    // It may not recreate the retired intent or generate a new request.
-    if (!recovering && mode !== 'new') {
-      setRun({ kind: 'idle' });
-      setNotice('The previous run is no longer pending. Review the workflow history before creating a new run.');
+    // A stale control may not attach a different tab's newer intent to the
+    // action the user just confirmed. First surface the current receipt, then
+    // require explicit reconciliation of that exact intent.
+    if ((recovering && (mode === 'new' || requested.request_key !== intent.request_key))
+        || (!recovering && mode !== 'new')) {
+      showChangedReceipt(receipt);
       return;
     }
     const controller = new AbortController();
@@ -112,7 +125,7 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
       } catch (error) {
         if (signal.aborted) return false;
         const missing = error instanceof ApiError && error.status === 404 && error.code === 'RESOURCE_UNAVAILABLE';
-        const canRetry = missing && !checkOnlyRef.current;
+        const canRetry = missing && checkOnlyKeyRef.current !== intent.request_key;
         if (canRetry && retryIfMissing) return true;
         setRun({
           kind: 'uncertain', intent, recovery: canRetry ? 'send' : 'lookup',
@@ -133,10 +146,14 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
         if (!await lookup(mode === 'send' && requested.request_key === intent.request_key)) return;
         const latest = read();
         if (latest.kind !== 'pending' || latest.value.request_key !== intent.request_key) {
-          setRun({ kind: 'blocked', problem: storageProblem });
+          showChangedReceipt(latest);
           return;
         }
       } else {
+        // The confirmation freezes the submitted settings even if an existing
+        // cross-tab lock delays our journal claim.
+        setNotice('');
+        setRun({ kind: 'claiming' });
         // Persist the immutable intent before making any network request.
         const claimed = await claimJournal(ownerId, 'run-start', versionId, intent);
         if (signal.aborted) return;
@@ -146,7 +163,7 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
             : { kind: 'blocked', problem: storageProblem });
           return;
         }
-        checkOnlyRef.current = false;
+        checkOnlyKeyRef.current = null;
       }
       if (signal.aborted) return;
       setNotice('');
@@ -163,7 +180,7 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
           // definitive 4xx. A missing lookup immediately afterward cannot
           // prove the original will not commit.
           if (recovering && error instanceof ApiError && error.status >= 400 && error.status < 500) {
-            checkOnlyRef.current = true;
+            checkOnlyKeyRef.current = intent.request_key;
           }
           await lookup(false);
         } else {

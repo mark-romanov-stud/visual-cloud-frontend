@@ -73,7 +73,7 @@ export function useLaunchController({ ownerId, workflowId, versionId, navigate, 
     && forecastResult.versionId === versionId && forecastResult.inputId === readyFile.id
     && eligibleAfter(forecastResult.expiresAt, clock) ? forecastResult : null;
   const alternative = currentForecast?.alternatives.find((item) => item.priority === priority);
-  const locked = run.kind === 'sending' || run.kind === 'looking-up' || run.kind === 'uncertain' || run.kind === 'blocked';
+  const locked = run.kind === 'claiming' || run.kind === 'sending' || run.kind === 'looking-up' || run.kind === 'uncertain' || run.kind === 'blocked';
   const canRun = workflow.kind === 'loaded' && Boolean(alternative?.allowed) && !locked;
 
   function confirmRun() {

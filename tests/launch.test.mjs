@@ -585,6 +585,12 @@ test('REV-03 · competing tabs cannot claim distinct keys for one unresolved run
   await page.waitForFunction(async key =>
     (await navigator.locks.query()).pending.filter(lock => lock.name === key).length === 2, key)
   assert.equal(submissions.length, 0)
+  // Confirmation freezes mode and Run while the journal claim is queued.
+  for (const tab of [page, other]) {
+    await tab.getByRole('status').filter({ hasText: 'Preparing run submission' }).waitFor()
+    assert.ok(await tab.getByRole('button', { name: /Priority Balanced/ }).isDisabled())
+    assert.ok(await tab.getByRole('button', { name: 'Run workflow' }).isDisabled())
+  }
   await page.evaluate(() => window.releaseClaimGate())
   await submitted.promise
   await Promise.race([page, other].map(tab => tab.getByRole('button', { name: 'Check run status' }).waitFor()))
@@ -592,6 +598,7 @@ test('REV-03 · competing tabs cannot claim distinct keys for one unresolved run
   const winner = loser === page ? other : page
   assert.ok(await loser.getByRole('button', { name: 'Run workflow' }).isDisabled())
   assert.equal(submissions.length, 1)
+  assert.equal(submissions[0].priority, 'BALANCED')
   assert.deepEqual(JSON.parse(await page.evaluate(key => localStorage.getItem(key), key)), submissions[0])
   release.resolve()
   await winner.waitForURL(/\/runs\/[a-f\d-]+$/)
@@ -631,4 +638,93 @@ test('REV-03 · leaving launch while a receipt claim waits never sends after unm
   await page.getByRole('button', { name: 'Check run status' }).waitFor()
   assert.ok(await run.isDisabled())
   assert.equal(posts, 0)
+})
+
+
+test('REV-03 · stale recovery control requires explicit reconciliation of a replacement receipt', { timeout: 45_000 }, async t => {
+  const { page, version, fileInput, run } = await openLaunch(t)
+  const launchUrl = page.url()
+  const submissions = [], lookups = [], otherSubmissions = []
+  let firstAcceptedId
+  let allowLookups = false
+
+  await page.route('**/api/v1/runs', async route => {
+    const intent = route.request().postDataJSON()
+    submissions.push(intent)
+    if (submissions.length === 1) {
+      // The original run commits, but the client loses the response.
+      const response = await route.fetch()
+      assert.equal(response.status(), 201)
+      firstAcceptedId = (await response.json()).run_id
+      await route.abort()
+    } else if (submissions.length === 2) {
+      // The client's retry is rejected before resolving that accepted intent.
+      await route.fulfill({ status: 410, json: { error: {
+        code: 'UPLOAD_EXPIRED', message: 'Expired input', field_errors: [], retryable: false,
+      } } })
+    } else {
+      await route.continue()
+    }
+  })
+  await page.route('**/api/v1/workflow-versions/*/runs/by-request/*', async route => {
+    lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
+    if (allowLookups) await route.continue()
+    else await route.fulfill({ status: 404, json: { error: {
+      code: 'RESOURCE_UNAVAILABLE', message: 'Unavailable', field_errors: [], retryable: false,
+    } } })
+  })
+
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await run.click()
+  await page.getByRole('button', { name: 'Retry the same request' }).click()
+  await page.getByText('The retry was rejected, but the original request may still succeed.', { exact: false }).waitFor()
+  const staleControl = page.getByRole('button', { name: 'Check run status' })
+  await staleControl.waitFor()
+  const oldIntent = submissions[0]
+  assert.deepEqual(submissions[1], oldIntent)
+
+  // A second tab reconciles the old receipt, then starts a different intent.
+  const other = await page.context().newPage()
+  other.setDefaultTimeout(8000)
+  await other.goto(launchUrl)
+  await other.getByRole('button', { name: 'Check run status' }).click()
+  await other.waitForURL('**/runs/' + firstAcceptedId)
+  await other.goto(launchUrl)
+  await other.route('**/api/v1/runs', async route => {
+    otherSubmissions.push(route.request().postDataJSON())
+    // This second intent has not committed; it must remain retryable.
+    await route.abort()
+  })
+  await other.getByRole('region', { name: 'Input file' }).locator('input[type=file]').setInputFiles(empty)
+  await other.getByText('Approximate whole-workflow estimate').waitFor()
+  await other.getByRole('button', { name: /Priority Balanced/ }).click()
+  await other.getByRole('menuitemradio', { name: /Cheapest/ }).click()
+  await other.getByRole('button', { name: 'Run workflow' }).click()
+  await other.getByRole('button', { name: 'Retry the same request' }).waitFor()
+  const replacement = otherSubmissions[0]
+  assert.notEqual(replacement.request_key, oldIntent.request_key)
+  assert.notEqual(replacement.input_upload_id, oldIntent.input_upload_id)
+  assert.equal(replacement.priority, 'CHEAPEST')
+  assert.equal(replacement.workflow_version_id, version.id)
+
+  // Clicking the stale control for A must not lookup or submit B implicitly.
+  const previousLookups = [...lookups]
+  allowLookups = true
+  await staleControl.click()
+  await page.getByText('A different run request is now pending.', { exact: false }).waitFor()
+  assert.deepEqual(lookups, previousLookups)
+  assert.equal(submissions.length, 2)
+  assert.equal(page.url(), launchUrl)
+  assert.ok(await run.isDisabled())
+
+  // The explicitly confirmed replacement is not subject to A's check-only state.
+  await page.getByRole('button', { name: 'Check run status' }).click()
+  await page.getByRole('button', { name: 'Retry the same request' }).waitFor()
+  assert.equal(lookups.at(-1), replacement.request_key)
+  await page.getByRole('button', { name: 'Retry the same request' }).click()
+  await page.waitForURL(/\/runs\/[a-f\d-]+$/)
+  assert.equal(submissions.length, 3)
+  assert.deepEqual(submissions[2], replacement)
+  assert.equal(otherSubmissions.length, 1)
 })
