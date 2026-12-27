@@ -22,6 +22,8 @@ test('recovery journal isolates owner, operation, and version; clears only match
   setupStorage()
   assert.deepEqual(readJournal('alice', 'run-start', 'v1', decoder), { kind: 'empty' })
   assert.equal(writeJournal('alice', 'run-start', 'v1', first), true)
+  assert.equal(writeJournal('alice', 'run-start', 'v1', second), false)
+  assert.equal(writeJournal('alice', 'run-start', 'v1', first), true)
   assert.deepEqual(readJournal('alice', 'run-start', 'v1', decoder), { kind: 'pending', value: first })
   for (const [owner, operation, scope] of [['bob', 'run-start', 'v1'], ['alice', 'workflow-save', 'v1'], ['alice', 'run-start', 'v2']]) {
     assert.deepEqual(readJournal(owner, operation, scope, decoder), { kind: 'empty' })
