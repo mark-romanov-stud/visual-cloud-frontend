@@ -1,8 +1,9 @@
-import { Feedback, PageHeader, Panel } from '../shared/ui';
+import { PageHeader, Panel } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { imageDescription } from '../contracts/capabilities';
 import { api } from '../api';
+import { RunFreshness, type RunFreshnessState } from './RunFreshness';
 import { FileDownload } from './artifacts';
 import { decodeNodeDetails, isTerminal, type NodeDetails, type RunSnapshot } from './model';
 import { costLabel, dateLabel, durationLabel, readableEnvironment, readablePriority, RunStatus, sizeLabel } from './presentation';
@@ -127,37 +128,55 @@ function ExecutionAttempt({ attempt, decision }: { attempt: Attempt; decision?: 
   </section>;
 }
 
-export function RunNodeDetails({ snapshot, nodeId, close, refresh, stale }: {
-  snapshot: RunSnapshot; nodeId: string; close: () => void; refresh?: () => void; stale?: boolean;
+export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, refreshVersion }: {
+  snapshot: RunSnapshot; nodeId: string; close: () => void; refresh?: () => void;
+  freshness: RunFreshnessState; refreshVersion: number;
 }) {
   const runId = snapshot.run.id;
   const node = snapshot.workflow.nodes.find(item => item.id === nodeId);
   const state = snapshot.states.find(item => item.nodeId === nodeId);
   const executionId = state?.executionId;
-  const [details, setDetails] = useState<NodeDetails | null>(null);
-  const [error, setError] = useState(false);
-  const [revision, setRevision] = useState(0);
+  // The node endpoint describes the latest execution, not a historic SSE
+  // revision. Re-read only when this execution changes, the run terminates,
+  // or measurements are explicitly refreshed. Debounce a burst of transitions.
+  const executionKey = `${runId}/${nodeId}/${executionId ?? ''}`;
+  const requestKey = JSON.stringify([executionKey, state?.status, state?.currentAttempt,
+    state?.reason, state?.retryAt, isTerminal(snapshot.run.status), refreshVersion]);
+  const [loaded, setLoaded] = useState<{ executionKey: string; requestKey: string; revision: number;
+    details: NodeDetails; fetchedAt: string } | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const latestRevision = useRef(snapshot.revision);
   const back = useRef<HTMLButtonElement>(null);
 
+  const details = loaded?.executionKey === executionKey ? loaded.details : null;
+  const error = failedKey === requestKey;
+  const updating = !error && loaded?.requestKey !== requestKey;
+  const detailStatus = details?.status ?? state?.status ?? 'PENDING';
+  const detailAttempt = details?.attempts.reduce<number | null>((number, attempt) => Math.max(number ?? 0, attempt.number), null);
+  useEffect(() => { latestRevision.current = snapshot.revision; }, [snapshot.revision]);
   useEffect(() => { back.current?.focus(); }, []);
   useEffect(() => {
     const controller = new AbortController();
     const path = `/runs/${encodeURIComponent(runId)}/nodes/${encodeURIComponent(nodeId)}`;
-    setError(false);
-    void api.request('runs', path, decodeNodeDetails, { signal: controller.signal }).then(result => {
-      if (controller.signal.aborted) return;
-      if (result.runId !== runId || result.nodeId !== nodeId || (executionId !== undefined && result.executionId !== executionId)) {
-        throw new Error('Unexpected execution identity.');
-      }
-      setDetails(result);
-    }).catch(() => {
-      if (!controller.signal.aborted) {
-        setDetails(null);
-        setError(true);
-      }
-    });
-    return () => controller.abort();
-  }, [runId, nodeId, executionId, snapshot, revision]);
+    const timer = window.setTimeout(() => {
+      const revision = latestRevision.current;
+      setFailedKey(null);
+      void api.request('runs', path, decodeNodeDetails, { signal: controller.signal }).then(result => {
+        if (controller.signal.aborted) return;
+        if (result.runId !== runId || result.nodeId !== nodeId || (executionId !== undefined && result.executionId !== executionId)) {
+          throw new Error('Unexpected execution identity.');
+        }
+        setLoaded({ executionKey, requestKey, revision, details: result, fetchedAt: new Date().toISOString() });
+      }).catch(() => {
+        if (!controller.signal.aborted) {
+          setLoaded(null);
+          setFailedKey(requestKey);
+        }
+      });
+    }, 150);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [runId, nodeId, executionId, executionKey, requestKey, retry]);
 
   return <div className="page run-page" onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -172,19 +191,22 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, stale }: {
         <p className="muted">Run {runId.slice(0, 8)} · Saved version v{snapshot.workflow.version.version} · {node?.title}</p>
       </div>
       <div className="run-facts">
-        {refresh && <Button size="small" variant="outlined" onClick={refresh}>Refresh measurements</Button>}
+        {refresh && <Button size="small" variant="outlined" aria-disabled={freshness.refreshing} onClick={() => { if (!freshness.refreshing) refresh(); }}>Refresh measurements</Button>}
         <Button ref={back} size="small" variant="outlined" onClick={close}>Back to run</Button>
       </div>
     </PageHeader>
-    {stale && <Feedback kind="status" as="div" className="run-warning run-offline">
-      Connection interrupted. Last observed <time dateTime={snapshot.observedAt}>{dateLabel(snapshot.observedAt)}</time>.
-      Reconnecting…
-    </Feedback>}
+    <RunFreshness state={freshness} observedAt={snapshot.observedAt} />
     <div className="run-details-grid">
       <Panel as="section" className="run-panel" aria-label="Block summary">
         <h2>{node?.title ?? 'Workflow block'}</h2>
-        <RunStatus value={state?.status ?? details?.status ?? 'PENDING'} />
-        {state?.reason && <p className="run-warning">{state.reason}</p>}
+        <RunStatus value={detailStatus} />
+        {(details ? details.reason : state?.reason) && <p className="run-warning">{details ? details.reason : state?.reason}</p>}
+        {details && loaded && <p className="muted" data-detail-source="live">
+          Latest execution details fetched <time dateTime={loaded.fetchedAt}>{dateLabel(loaded.fetchedAt)}</time> independently of run replay (requested at graph revision {loaded.revision}).
+          {state?.status !== detailStatus && ` Graph revision ${snapshot.revision}: ${state?.status ?? 'unknown'}.`}
+          {updating && ' Updating details…'}
+        </p>}
+
         <dl className="run-data">
           <div><dt>Operation</dt><dd>{details ? `${details.operation.code} · v${details.operation.version}` : 'No data'}</dd></div>
           <div><dt>Rule</dt><dd>{details ? ruleDescription(details.operation) : 'No data'}</dd></div>
@@ -192,10 +214,9 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, stale }: {
             <dt>{name.replaceAll('_', ' ')}</dt><dd>{value == null ? 'No data' : typeof value === 'string' ? value : JSON.stringify(value)}</dd>
           </div>)}
           <div><dt>Workflow priority</dt><dd>{readablePriority(snapshot.run.priority)}</dd></div>
-          <div><dt>Current attempt</dt><dd>{state?.currentAttempt ?? 'No attempt yet'}</dd></div>
+          <div><dt>Current attempt</dt><dd>{(details ? detailAttempt : state?.currentAttempt) ?? 'No attempt yet'}</dd></div>
           {state?.retryAt && <div><dt>Retry scheduled</dt><dd>{dateLabel(state.retryAt)}</dd></div>}
         </dl>
-        {details?.reason && details.reason !== state?.reason && <p className="run-warning">{details.reason}</p>}
         {details && details.attempts.length > 0 &&
           details.attempts.map(attempt => <ExecutionAttempt key={attempt.id} attempt={attempt}
             decision={details.decisions.find(decision => decision.id === attempt.decisionId && decision.planNumber === attempt.number)} />)}
@@ -203,7 +224,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, stale }: {
       <div className="run-detail-decisions">
         {error && <Panel className="run-panel" role="alert">
           <p>Could not load this block’s details.</p>
-          <Button size="small" variant="outlined" onClick={() => setRevision(value => value + 1)}>Retry</Button>
+          <Button size="small" variant="outlined" onClick={() => setRetry(value => value + 1)}>Retry</Button>
         </Panel>}
         {!error && !details && <Panel className="run-panel" role="status">Loading execution details…</Panel>}
         {details && !details.decisions.length && <Panel className="run-panel">

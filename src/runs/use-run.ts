@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
 import { EVENT_SOURCE_CLOSED, type RunEventSource } from '../api/transport';
 import { decodeRunSnapshot, isTerminal, type RunSnapshot } from './model';
@@ -8,22 +8,32 @@ type RunRead = {
   stale: boolean;
   error: string | null;
   correlationId: string | null;
+  refreshError: string | null;
+  refreshing: boolean;
+  refreshVersion: number;
+  streamError: string | null;
 };
 
-const waiting: RunRead = { snapshot: null, stale: false, error: null, correlationId: null };
+const waiting: RunRead = { snapshot: null, stale: false, error: null, correlationId: null,
+  refreshError: null, refreshing: false, refreshVersion: 0, streamError: null };
 
 export function useRun(runId: string, replayFromStart: boolean) {
   const [state, setState] = useState<RunRead>(waiting);
   const [reload, setReload] = useState(0);
+  const latest = useRef<RunSnapshot | null>(null);
 
   useEffect(() => {
     const route = `/runs/${encodeURIComponent(runId)}`;
     const controller = new AbortController();
     const { signal } = controller;
     let stream: RunEventSource | null = null;
-    let current: RunSnapshot | null = null;
+    let current = latest.current?.run.id === runId ? latest.current : null;
     let replayFallback: RunSnapshot | null = null;
     let retryTimer: number | undefined;
+    let catchupTimer: number | undefined;
+    let recoveryDelay = 1000;
+    let recoveryFailures = 0;
+    let reconnecting = false;
     let probing = false;
     let denied = false;
     let paintFrame = 0;
@@ -36,7 +46,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
     }
 
     function publish(snapshot: RunSnapshot) {
-      setState(previous => ({ snapshot, stale: previous.stale, error: null, correlationId: null }));
+      setState(previous => ({ ...previous, snapshot, error: null, correlationId: null }));
     }
 
     function publishNext() {
@@ -65,13 +75,23 @@ export function useRun(runId: string, replayFromStart: boolean) {
       stream = null;
       window.clearTimeout(retryTimer);
       retryTimer = undefined;
+      window.clearTimeout(catchupTimer);
+      catchupTimer = undefined;
     }
 
     function accept(snapshot: RunSnapshot, { resync = false, replay = false } = {}) {
       if (signal.aborted || denied || snapshot.run.id !== runId) return;
       if (current && (snapshot.revision < current.revision || (!resync && snapshot.revision === current.revision))) return;
+      if (!current || snapshot.revision > current.revision) {
+        recoveryDelay = 1000;
+        recoveryFailures = 0;
+      }
       current = snapshot;
-      setState(previous => previous.stale ? { ...previous, stale: false } : previous);
+      latest.current = snapshot;
+      reconnecting = false;
+      window.clearTimeout(catchupTimer);
+      catchupTimer = undefined;
+      setState(previous => previous.stale || previous.streamError ? { ...previous, stale: false, streamError: null } : previous);
       if (replay && !resync && document.visibilityState === 'visible') {
         pending.push(snapshot);
         if (!paintFrame) publishNext();
@@ -82,12 +102,13 @@ export function useRun(runId: string, replayFromStart: boolean) {
       if (isTerminal(snapshot.run.status)) closeStream();
     }
 
-    function handleReadFailure(error: unknown) {
+    function handleReadFailure(error: unknown, explicitRefresh = false) {
       if (signal.aborted) return;
       const status = error instanceof ApiError ? error.status : null;
       const accessDenied = status === 401 || status === 403 || status === 404;
       if (accessDenied) {
         current = null;
+        latest.current = null;
         denied = true;
         clearPending();
         closeStream();
@@ -95,7 +116,9 @@ export function useRun(runId: string, replayFromStart: boolean) {
       const message = accessDenied ? 'This run is unavailable.' : 'Could not load the run.';
       const correlationId = error instanceof ApiError ? error.correlationId || null : null;
       setState(previous => current
-        ? { ...previous, stale: true }
+        ? explicitRefresh
+          ? { ...previous, refreshing: false, refreshError: 'Could not refresh measurements.', correlationId }
+          : { ...previous, refreshing: false, stale: true }
         : { ...waiting, error: message, correlationId });
     }
 
@@ -106,14 +129,43 @@ export function useRun(runId: string, replayFromStart: boolean) {
       });
     }
 
-    function scheduleReconnect() {
+    function markDisconnected() {
+      reconnecting = true;
+      setState(previous => ({ ...previous, stale: true }));
+    }
+
+    function scheduleReconnect(authoritative = false) {
       if (signal.aborted || denied || retryTimer !== undefined) return;
+      if (authoritative && ++recoveryFailures > 5) {
+        setState(previous => current
+          ? { ...previous, streamError: 'Could not recover the run automatically.' }
+          : { ...waiting, error: 'Could not recover the run automatically.' });
+        return;
+      }
+      const delay = recoveryDelay;
+      recoveryDelay = Math.min(recoveryDelay * 2, 15_000);
       retryTimer = window.setTimeout(() => {
         retryTimer = undefined;
-        if (!signal.aborted && !denied && (!current || !isTerminal(current.run.status))) {
-          openStream(current?.revision ?? 0);
-        }
-      }, 1000);
+        if (signal.aborted || denied || (current && isTerminal(current.run.status))) return;
+        if (authoritative) void recoverSnapshot();
+        else openStream(current?.revision ?? 0);
+      }, delay);
+    }
+
+    // A poisoned event is replayed indefinitely if we reopen at its preceding
+    // cursor. Only a validated GET may advance the cursor past that event.
+    async function recoverSnapshot() {
+      try {
+        const snapshot = await read();
+        if (signal.aborted || denied) return;
+        if (current && snapshot.revision < current.revision) throw new Error('Older run snapshot.');
+        replayFallback = null;
+        accept(snapshot, { resync: true });
+        if (!isTerminal(snapshot.run.status)) openStream(snapshot.revision);
+      } catch (error) {
+        handleReadFailure(error);
+        if (!signal.aborted && !denied) scheduleReconnect(true);
+      }
     }
 
     async function probeAccess() {
@@ -121,13 +173,14 @@ export function useRun(runId: string, replayFromStart: boolean) {
       probing = true;
       try {
         const snapshot = await read();
-        // Let SSE replay missing revisions on reconnect. The GET verifies access.
-        // A run already terminal when the server closed its stream can be recovered directly.
-        if (stream?.readyState === EVENT_SOURCE_CLOSED && isTerminal(snapshot.run.status)) {
-          accept(snapshot);
+        // Let normal SSE reconnect replay missing revisions. If the server
+        // closed the stream and the run is terminal, GET is sufficient.
+        if ((!stream || stream.readyState === EVENT_SOURCE_CLOSED) && isTerminal(snapshot.run.status)) {
+          accept(snapshot, { resync: true });
         }
       } catch (error) {
-        handleReadFailure(error);
+        const status = error instanceof ApiError ? error.status : null;
+        if (reconnecting || status === 401 || status === 403 || status === 404) handleReadFailure(error);
       } finally {
         probing = false;
       }
@@ -144,8 +197,8 @@ export function useRun(runId: string, replayFromStart: boolean) {
           replayFallback = null;
         }
         if (current && isTerminal(current.run.status)) return;
-        setState(previous => ({ ...previous, stale: true }));
-        scheduleReconnect();
+        markDisconnected();
+        scheduleReconnect(true);
         return;
       }
       stream = source;
@@ -162,17 +215,23 @@ export function useRun(runId: string, replayFromStart: boolean) {
           accept(snapshot, { resync, replay: true });
         } catch {
           closeStream();
-          setState(previous => ({ ...previous, stale: true }));
-          scheduleReconnect();
+          markDisconnected();
+          scheduleReconnect(true);
         }
       }
 
       source.addEventListener('run_snapshot', event => consume(event, false));
       source.addEventListener('resync', event => consume(event, true));
       source.onopen = () => {
-        if (stream === source && !signal.aborted) {
-          setState(previous => ({ ...previous, stale: false, error: null, correlationId: null }));
-        }
+        if (stream !== source || signal.aborted || !reconnecting) return;
+        // Opening headers only confirms transport. Give replay a chance, then
+        // verify the current data with GET if the stream has been silent.
+        window.clearTimeout(catchupTimer);
+        catchupTimer = window.setTimeout(() => {
+          if (stream !== source || signal.aborted || !reconnecting) return;
+          closeStream();
+          void recoverSnapshot();
+        }, 2000);
       };
       source.onerror = () => {
         if (stream !== source || signal.aborted) return;
@@ -185,7 +244,9 @@ export function useRun(runId: string, replayFromStart: boolean) {
           closeStream();
           scheduleReconnect();
         }
-        setState(previous => ({ ...previous, stale: true }));
+        markDisconnected();
+        window.clearTimeout(catchupTimer);
+        catchupTimer = undefined;
         void probeAccess();
         if (source.readyState === EVENT_SOURCE_CLOSED) scheduleReconnect();
       };
@@ -194,16 +255,25 @@ export function useRun(runId: string, replayFromStart: boolean) {
     document.addEventListener('visibilitychange', catchUpWhileHidden);
     void read().then(snapshot => {
       if (signal.aborted) return;
-      if (replayFromStart && reload === 0 && document.visibilityState === 'visible') {
+      if (current && snapshot.revision < current.revision) throw new Error('Older run snapshot.');
+      if (reload > 0) setState(previous => ({ ...previous, refreshing: false, refreshError: null, refreshVersion: previous.refreshVersion + 1 }));
+      if (replayFromStart && reload === 0 && !current && document.visibilityState === 'visible') {
         // A newly accepted run may have advanced before its first read.
         if (snapshot.revision === 0) accept(snapshot);
         else replayFallback = snapshot;
         openStream(0);
       } else {
-        accept(snapshot);
+        accept(snapshot, { resync: true });
         if (!isTerminal(snapshot.run.status)) openStream(snapshot.revision);
       }
-    }).catch(handleReadFailure);
+    }).catch(error => {
+      const terminalRefresh = reload > 0 && current !== null && isTerminal(current.run.status);
+      handleReadFailure(error, terminalRefresh);
+      if (reload > 0 && current && !isTerminal(current.run.status) && !denied) {
+        markDisconnected();
+        scheduleReconnect(true);
+      }
+    });
 
     return () => {
       controller.abort();
@@ -213,5 +283,8 @@ export function useRun(runId: string, replayFromStart: boolean) {
     };
   }, [runId, replayFromStart, reload]);
 
-  return { ...state, refresh: () => setReload(previous => previous + 1) };
+  return { ...state, refresh: () => {
+    setState(previous => ({ ...previous, refreshing: true, refreshError: null, streamError: null }));
+    setReload(previous => previous + 1);
+  } };
 }
