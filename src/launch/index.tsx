@@ -8,7 +8,7 @@ import { RunSettingsPanel } from './components/RunSettingsPanel';
 import './launch.css';
 
 export function Launch(props: LaunchOptions) {
-  return <LaunchScreen key={`${props.workflowId}/${props.versionId}`} {...props} />;
+  return <LaunchScreen key={`${props.ownerId}/${props.workflowId}/${props.versionId}`} {...props} />;
 }
 
 function LaunchScreen(props: LaunchOptions) {

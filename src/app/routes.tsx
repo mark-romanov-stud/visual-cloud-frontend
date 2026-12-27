@@ -63,7 +63,7 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
       </Suspense>
     case 'launch':
       return <Suspense fallback={<Feedback kind="status">Loading launch…</Feedback>}>
-        <Launch workflowId={route.workflowId} versionId={route.versionId} navigate={move} openAcceptedRun={openAcceptedRun} capabilities={session.capabilities} />
+        <Launch ownerId={session.user.id} workflowId={route.workflowId} versionId={route.versionId} navigate={move} openAcceptedRun={openAcceptedRun} capabilities={session.capabilities} />
       </Suspense>
     case 'run':
       return <Suspense fallback={<Feedback kind="status">Loading run…</Feedback>}>
