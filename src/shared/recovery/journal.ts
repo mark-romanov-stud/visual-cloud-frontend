@@ -62,3 +62,32 @@ export function clearJournal<T>(
     return false
   }
 }
+
+/**
+ * Serialize receipt claims and retirements across tabs in the same browser
+ * origin. The lock covers only synchronous storage operations, never the API
+ * request. A browser without Web Locks cannot safely claim/retire a receipt.
+ */
+async function withJournalLock(
+  ownerId: string, operation: RecoveryOperation, scope: string, change: () => boolean,
+): Promise<boolean> {
+  try {
+    if (!navigator.locks) return false
+    return await navigator.locks.request(storageKey(ownerId, operation, scope), { mode: 'exclusive' }, change)
+  } catch {
+    return false
+  }
+}
+
+export function claimJournal<T>(
+  ownerId: string, operation: RecoveryOperation, scope: string, value: T,
+): Promise<boolean> {
+  return withJournalLock(ownerId, operation, scope, () => writeJournal(ownerId, operation, scope, value))
+}
+
+export function retireJournal<T>(
+  ownerId: string, operation: RecoveryOperation, scope: string,
+  decode: (value: unknown) => T | null, matches: (value: T) => boolean,
+): Promise<boolean> {
+  return withJournalLock(ownerId, operation, scope, () => clearJournal(ownerId, operation, scope, decode, matches))
+}
