@@ -215,7 +215,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
           </div>)}
           <div><dt>Workflow priority</dt><dd>{readablePriority(snapshot.run.priority)}</dd></div>
           <div><dt>Current attempt</dt><dd>{(details ? detailAttempt : state?.currentAttempt) ?? 'No attempt yet'}</dd></div>
-          {state?.retryAt && <div><dt>Retry scheduled</dt><dd>{dateLabel(state.retryAt)}</dd></div>}
+          {state?.retryAt && <div><dt>Retry scheduled (graph revision {snapshot.revision})</dt><dd>{dateLabel(state.retryAt)}</dd></div>}
         </dl>
         {details && details.attempts.length > 0 &&
           details.attempts.map(attempt => <ExecutionAttempt key={attempt.id} attempt={attempt}
