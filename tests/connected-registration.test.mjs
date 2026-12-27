@@ -31,7 +31,7 @@ async function mockApi(page, { enabled = true, status = 200, register = () => ({
 async function openForm(page) {
   await page.goto(origin + '/login')
   await page.getByRole('link', { name: 'Create an account', exact: true }).click()
-  await page.getByRole('heading', { name: 'Create an account' }).waitFor()
+  await page.getByRole('heading', { name: 'Create your account' }).waitFor()
   assert.match(page.url(), /\/register$/)
 }
 async function fill(page, password = 'example-password-15', confirm = password) {
@@ -92,9 +92,9 @@ for (const [status, enabled] of [[200, false], [404, false], [503, false]]) {
     const page = await browser.newPage(); t.after(() => page.close())
     const requests = await mockApi(page, { status, enabled })
     await page.goto(origin + '/register')
-    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
     assert.equal(await page.getByRole('link', { name: 'Create an account' }).count(), 0)
-    assert.equal(await page.getByRole('heading', { name: 'Create an account' }).count(), 0)
+    assert.equal(await page.getByRole('heading', { name: 'Create your account' }).count(), 0)
     await page.getByLabel('Email').fill('existing@example.invalid')
     await page.getByLabel('Password', { exact: true }).fill('example-password-15')
     await page.getByRole('button', { name: 'Sign in' }).click()
@@ -102,3 +102,42 @@ for (const [status, enabled] of [[200, false], [404, false], [503, false]]) {
     assert.equal(requests.length, 0)
   })
 }
+
+test('FE-2.1 / FE-2.3a: light and dark auth, mobile touch targets, theme survives reload', { timeout: 30_000 }, async t => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', hasTouch: true, isMobile: true })
+  t.after(() => page.close())
+  await mockApi(page)
+  await page.goto(origin + '/login')
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
+  const check = async mode => {
+    assert.equal(await page.locator('html').getAttribute('data-theme'), mode)
+    const result = await page.evaluate(() => {
+      const button = document.querySelector('.login-form button[type=submit]')
+      const rect = button.getBoundingClientRect()
+      const style = getComputedStyle(button)
+      function luminance(color) {
+        const channels = color.match(/\d+/g).slice(0, 3).map(Number).map(v => {
+          const n = v / 255
+          return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+      }
+      const colors = [luminance(style.color), luminance(style.backgroundColor)].sort((a,b) => b-a)
+      return { width: rect.width, height: rect.height, overflow: document.documentElement.scrollWidth > innerWidth, contrast: (colors[0]+0.05)/(colors[1]+0.05) }
+    })
+    assert.ok(result.height >= 44 && result.width >= 44)
+    assert.equal(result.overflow, false)
+    assert.ok(result.contrast >= 4.5, 'Primary button contrast')
+  }
+  await check('dark')
+  await page.getByRole('button', { name: 'Switch to light theme' }).click()
+  await check('light')
+  await page.getByRole('link', { name: 'Create an account', exact: true }).click()
+  await page.getByRole('heading', { name: 'Create your account' }).waitFor()
+  await check('light')
+  await page.reload()
+  await page.getByRole('heading', { name: 'Create your account' }).waitFor()
+  await check('light')
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+  await check('dark')
+})

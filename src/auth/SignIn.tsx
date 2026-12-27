@@ -33,7 +33,7 @@ export function SignIn({ notice, registerLink, onSuccess }: {
   const invalid = failure?.code === 'INVALID_CREDENTIALS'
   return <AuthLayout showMode={isMock}>
     <form className="login-form" onSubmit={submit} aria-busy={submitting}>
-      <h1>Sign in</h1>
+      <h1>Welcome back</h1>
       {notice && <Feedback className="muted" kind="status">{notice}</Feedback>}
       <LabelledInput label="Email" id="email" type="email" autoComplete="username" required
         value={email} onChange={(event) => setEmail(event.currentTarget.value)}

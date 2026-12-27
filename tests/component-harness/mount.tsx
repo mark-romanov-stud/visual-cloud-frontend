@@ -43,10 +43,10 @@ switch (component) {
     break;
   }
   case 'mui-focus': {
-    const { Button, CssBaseline, ThemeProvider } = await import('@mui/material');
-    const { theme } = await import('../../src/app/theme');
+    const { Button } = await import('@mui/material');
+    const { ThemeRoot } = await import('../../src/app/ThemeRoot');
     await import('../../src/style.css');
-    root.render(<ThemeProvider theme={theme}><CssBaseline /><Button variant="outlined">Open workflow</Button></ThemeProvider>);
+    root.render(<ThemeRoot><Button variant="outlined">Open workflow</Button></ThemeRoot>);
     break;
   }
   default:

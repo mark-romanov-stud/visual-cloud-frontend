@@ -78,7 +78,13 @@ test('BE-14 discards stale response and restarts invalid cursor', async t => {
   await page.getByLabel('Search workflows').fill('Photos')
   await row(page, 'Photos').waitFor()
   old.resolve()
+  const restarted = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/workflows' && url.searchParams.get('q') === 'Photos' &&
+      !url.searchParams.has('cursor') && response.status() === 200
+  })
   await page.getByRole('button', { name: 'Load more' }).click()
+  await restarted
   await page.getByRole('button', { name: 'Load more' }).waitFor({ state: 'hidden' })
   await row(page, 'Photos').waitFor()
   assert.equal(await row(page, 'Orders').count(), 0)

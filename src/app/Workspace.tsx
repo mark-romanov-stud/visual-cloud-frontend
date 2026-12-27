@@ -4,6 +4,7 @@ import { ApiError, isMock } from '../api'
 import type { Session } from '../auth/session'
 import { Brand, Feedback, ModeBadge } from '../shared/ui'
 import { Link } from './Link'
+import { ThemeToggle } from '../shared/ui/ThemeToggle'
 import { move, requestNavigation } from './location'
 import { resolveWorkspaceRoute, routeAvailability, WorkspaceRouteView } from './routes'
 
@@ -65,7 +66,7 @@ export function Workspace({ session, path, signOut }: {
     </aside>
     <div className="workspace-main">
       <header className="topbar"><span>Workspace</span>
-        {isMock && <ModeBadge />}</header>
+        <div className="topbar-actions">{isMock && <ModeBadge />}<ThemeToggle /></div></header>
       {error && <Feedback className="session-error error" kind="alert">{error}</Feedback>}
       <main id="main-content" tabIndex={-1} key={path}>
         <WorkspaceRouteView route={route} session={session} acceptedRunId={acceptedRunId} openAcceptedRun={openAcceptedRun} />

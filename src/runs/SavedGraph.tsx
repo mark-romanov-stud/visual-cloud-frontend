@@ -67,7 +67,7 @@ export function SavedGraph({ snapshot, open }: {
         proOptions={{ hideAttribution: true }}
         forceColorMode="dark"
       >
-        <Background gap={18} size={1} color="#303033" />
+        <Background gap={18} size={1} color="var(--line)" />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>

@@ -49,7 +49,7 @@ test('A01 · protected return, safe credentials error, reload and confirmed logo
   const session = expectResponse(page, endpoints.session, 'GET')
   await page.goto(protectedUrl)
   assert.equal((await session).status(), 401)
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
   assert.equal(page.url(), protectedUrl)
   assert.equal(await page.getByRole('navigation', { name: 'Workspace' }).count(), 0)
 
@@ -82,7 +82,7 @@ test('A01 · protected return, safe credentials error, reload and confirmed logo
   await logoutButton.click()
   const logout = expectResponse(page, endpoints.logout, 'POST')
   await confirmation.getByRole('button', { name: 'Discard draft' }).click()
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
   assert.equal((await logout).status(), 204)
   assert.equal(page.url(), origin + '/login')
   assert.equal(await page.getByLabel('Workflow name').count(), 0)
@@ -141,7 +141,7 @@ for (const endSession of ['logout', 'expired']) {
       assert.equal(page.url(), runUrl)
     }
 
-    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
     assert.equal(await page.getByRole('status', { name: 'Run status' }).count(), 0)
     assert.equal(await page.getByRole('navigation', { name: 'Workspace' }).count(), 0)
     await page.waitForFunction(() => window.a01Streams.length === 1 &&

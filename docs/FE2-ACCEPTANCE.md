@@ -1,0 +1,40 @@
+# FE 2.0 integration and acceptance
+
+Reference: FE 2.0 staging handoff dated 2026-12-27. The starting revision is
+`dd9117c2e66d7bd20df073c3d79e83565e5e0e93`. The connected application
+uses the real same-origin API; synthetic browser scenarios do not constitute
+staging acceptance.
+
+## BE-14 workflow summaries and query (FE-2.4b)
+
+- Handoff manifest: 33/33 SHA-256 files verified.
+- Staging through the local Vite proxy: authenticated owner, nine workflow
+  summaries, all six explicit sort values returned HTTP 200, search by an
+  existing workflow name and sorting in the UI, then sign-out.
+- No workflow, run or account was created in this smoke check.
+- Synthetic browser and contract tests cover opaque pagination, literal
+  server search, duplicate operation codes, stale responses, invalid cursor
+  recovery and legacy responses. No per-card graph requests are needed.
+- The live collection fits on one page. Cross-page search is verified by
+  synthetic responses, not a live multi-page staging dataset.
+
+## Theme foundation and connected authentication (FE-2.1 / FE-2.3a)
+
+- Light and dark MUI palettes, shared CSS surface/semantic tokens, a theme
+  preference, accessible brand symbol and keyboard-focus indicator.
+- Login and registration use the redesigned centered form and preserve the
+  existing availability, validation, error-handling and redirect contracts.
+- Local browser fixtures verify the registration flag, invalid inputs,
+  normalized request, HTTP 204, redirect, empty workspace, 400/409/429/403,
+  both themes, mobile primary-button contrast and size, and persisted theme.
+- Eight local screenshots cover both auth routes, two themes and widths of
+  1440 and 390 CSS pixels. These depict fixture-backed UI, not staging
+  deployment. New post-redesign live registration is not part of this check.
+- Regression: 58/60 initially passed; two test-harness issues were corrected
+  (theme provider import and cursor-restart synchronization). Related rerun:
+  17/17 passed, including both previously failing tests. TypeScript, ESLint
+  and the connected production build passed.
+
+Remaining R1 work includes navigation, shared adaptive settings/step and file
+components, visual library and new-workflow entry, Research, and combined
+browser acceptance. No backend-dependent action is simulated in connected mode.

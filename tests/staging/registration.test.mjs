@@ -48,7 +48,7 @@ test('Staging registration: one synthetic account, 204, empty workspace, duplica
     page.on('request', r => { if (r.url() === endpoint('/auth/register') && r.method() === 'POST') posts++ })
     await page.goto(origin + '/login')
     await page.getByRole('link', { name: 'Create an account', exact: true }).click()
-    await page.getByRole('heading', { name: 'Create an account' }).waitFor()
+    await page.getByRole('heading', { name: 'Create your account' }).waitFor()
     await fillRegistration(page, account, 'mismatch')
     await page.getByRole('button', { name: 'Create account' }).click()
     await page.getByText('Passwords do not match.', { exact: true }).waitFor()
@@ -77,7 +77,7 @@ test('Staging registration: one synthetic account, 204, empty workspace, duplica
     await page.getByRole('link', { name: 'Back to sign in' }).click()
     await login(page, existing)
     await page.getByRole('button', { name: 'Sign out' }).click()
-    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
     console.log('Verified: flag, client validation, HTTP 204, guest session, empty workspace, HTTP 409, existing login/logout. One synthetic account created; no workflows or runs.')
   } finally { await browser.close() }
 })
