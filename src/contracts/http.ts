@@ -1,5 +1,6 @@
 /** Browser-facing HTTP types (BE-11 CSV and BE-12 IMAGE). */
 import type { ImageFormat, InputKind } from './capabilities';
+import type { ProfileFields } from './session-features';
 export type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
 export type JsonObject = { [key: string]: JsonValue };
 
@@ -11,6 +12,8 @@ export interface CursorPage<T> {
 export type ErrorCode =
   | 'INVALID_REQUEST' | 'AUTH_REQUIRED' | 'INVALID_CREDENTIALS' | 'ORIGIN_FORBIDDEN'
   | 'REGISTRATION_UNAVAILABLE' | 'REGISTRATION_RATE_LIMITED'
+  | 'EMAIL_VERIFICATION_REQUIRED' | 'EMAIL_VERIFICATION_INVALID' | 'EMAIL_VERIFICATION_RATE_LIMITED'
+  | 'PASSWORD_RESET_INVALID' | 'PASSWORD_RESET_RATE_LIMITED'
   | 'RESOURCE_UNAVAILABLE' | 'VERSION_CONFLICT' | 'REQUEST_KEY_CONFLICT' | 'FORECAST_STALE'
   | 'REQUEST_TOO_LARGE' | 'UPLOAD_EXPIRED' | 'UPLOAD_DELETED' | 'UPLOAD_TOO_LARGE'
   | 'UNSUPPORTED_FILE_TYPE' | 'INPUT_INVALID' | 'INPUT_KIND_MISMATCH' | 'IMAGE_INVALID'
@@ -44,13 +47,14 @@ export interface RegistrationRequest {
 }
 
 export interface SessionResponse {
-  user: { id: string; email: string; username: string };
+  user: { id: string; email: string; username: string } & ProfileFields;
   capabilities: {
     registration: boolean;
-    workflow_management: false;
+    workflow_management: boolean;
+    profile_editing?: boolean;
     history: false;
     detailed_measurements: false;
-    cancellation: false;
+    cancellation: boolean;
     mobile_saved_run: false;
     research: false;
     supported_input_kinds: InputKind[];
