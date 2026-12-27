@@ -2,23 +2,21 @@ import { EdgeChangeset, NodeChangeset, type Connection, type Edge, type OnEdgesC
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { InputKind } from '../../contracts/capabilities'
 import { getOperations, getWorkflow, getWorkflowVersion, launchPath, type Operation, type SaveResponse, workflowInputKind } from '../api'
-import { connectionError, defaultsFor, edgeId, fromCanonical, supportsOperation, type Block, type Diagnostic } from '../graph'
+import { connectionError, edgeId, fromCanonical, supportsOperation, type Block, type Diagnostic } from '../graph'
 import { diagnosticNode, errorText } from './diagnostics'
 import { useDirtyNavigation } from './useDirtyNavigation'
 import { useWorkflowSave } from './useWorkflowSave'
 import type { WorkflowEditorProps } from './types'
+import { appendBlock, loadDraft, moveDraftBlock, newDraft, orderedBlocks, removeDraftBlocks, replaceDraftFormat, selectDraftBlock, MAX_BLOCKS } from './draft-model'
 
 export function useWorkflowEditor({ workflowId, navigate, capabilities, initialDraft }: WorkflowEditorProps) {
-  const [kind, setKind] = useState<InputKind>(initialDraft && capabilities.kinds.includes(initialDraft.kind) ? initialDraft.kind : 'CSV')
   const imageEnabled = capabilities.kinds.includes('IMAGE')
+  const [draft, setDraft] = useState(() => newDraft(initialDraft?.name ?? '',
+    initialDraft && capabilities.kinds.includes(initialDraft.kind) ? initialDraft.kind : 'CSV'))
+  const { kind, nodes, edges, name, latest, selected } = draft
   const [operations, setOperations] = useState<Operation[]>([])
   const [knownOperations, setKnownOperations] = useState(new Map<string, Operation>())
-  const [nodes, setNodes] = useState<Block[]>([])
-  const [edges, setEdges] = useState<Edge[]>([])
-  const [name, setName] = useState(initialDraft?.name ?? '')
-  const [latest, setLatest] = useState<{ id: string; version: number } | null>(null)
-  const [selected, setSelected] = useState<string | null>(null)
-  const [chosenTarget, setChosenTarget] = useState('')
+  const [pendingKind, setPendingKind] = useState<InputKind | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [loadCount, setLoadCount] = useState(0)
@@ -46,24 +44,21 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities, initialD
           : null
         if (controller.signal.aborted) return
         if (version && version.workflow_id !== workflowId) throw new Error('Invalid workflow ownership.')
-        if (version) {
-          const inputKind = workflowInputKind(version)
-          if (!inputKind || (inputKind === 'IMAGE' && !imageEnabled)) {
-            setLoadError('The saved workflow requires an input type that is not available in this session.')
-            return
-          }
-          setKind(inputKind)
+        const inputKind = version ? workflowInputKind(version) : null
+        if (version && (!inputKind || (inputKind === 'IMAGE' && !imageEnabled))) {
+          setLoadError('The saved workflow requires an input type that is not available in this session.')
+          return
         }
         const allOperations = new Map([...catalog, ...(version?.operations ?? [])].map((operation) => [operation.id, operation]))
         setKnownOperations(allOperations)
         setOperations(catalog.filter(supportsOperation))
-        if (workflow) setName(workflow.name)
-        setLatest(version)
-        if (version) {
-          const graph = fromCanonical(version.graph, allOperations)
-          setNodes(graph.nodes.map((node, index) => index === 0 ? { ...node, selected: true } : node))
-          setEdges(graph.edges)
-          setSelected(graph.nodes[0]?.id ?? null)
+        if (workflow) {
+          const graph = version ? fromCanonical(version.graph, allOperations) : { nodes: [], edges: [] }
+          if (!orderedBlocks(graph.nodes, graph.edges)) {
+            setLoadError('The saved workflow is not a single sequential chain.')
+            return
+          }
+          setDraft(previous => loadDraft(previous, workflow.name, inputKind ?? previous.kind, graph, version) ?? previous)
         }
       } catch (error) {
         if (!controller.signal.aborted) setLoadError(errorText(error, 'The editor could not be loaded.'))
@@ -87,96 +82,78 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities, initialD
     setMessage(summary)
     const firstNode = next.map((item) => diagnosticNode(item, nodes)).find(Boolean)
     if (firstNode) {
-      setSelected(firstNode)
-      setNodes((current) => current.map((node) => ({ ...node, selected: node.id === firstNode })))
+      setDraft(previous => selectDraftBlock(previous, firstNode))
     }
     window.requestAnimationFrame(() => diagnostics.current?.focus())
   }
 
   function addBlock(operation: Operation) {
-    if (nodes.length >= 30 || saving) return
+    if (nodes.length >= MAX_BLOCKS || saving || operation.input_kind !== kind) return
     const id = crypto.randomUUID()
-    const row = Math.floor(nodes.length / 4)
-    const position = { x: 30 + (nodes.length % 4) * 184, y: 42 + row * 125 }
-    setNodes((current) => [
-      ...current.map((node) => ({ ...node, selected: false })),
-      {
-        id,
-        position,
-        type: 'operation',
-        selected: true,
-        data: {
-          operationId: operation.id,
-          operation,
-          title: operation.title,
-          parameters: defaultsFor(operation),
-        },
-      },
-    ])
-    setSelected(id)
-    setChosenTarget('')
+    setDraft(previous => appendBlock(previous, operation, id))
     markDirty()
   }
 
   function connect({ source, target }: Pick<Connection, 'source' | 'target'>) {
-    if (saving) return
-    const error = connectionError(nodes, edges, source, target)
-    if (error) {
-      setMessage(error)
-      return
-    }
-    setEdges((current) => [...current, { id: edgeId(source, target), source, target }])
-    setChosenTarget('')
-    markDirty()
+    if (saving || edges.some(edge => edge.source === source && edge.target === target)) return
+    setMessage(connectionError(nodes, edges, source, target) ??
+      'Connections follow the step order. Move a block instead.')
   }
 
   const changeNodes: OnNodesChange<Block> = (changes) => {
-    const relevant = saving
-      ? new NodeChangeset<Block>(changes.toArray().filter((change) => change.type !== 'position' && change.type !== 'remove'))
-      : changes
-    const removed = new Set(relevant.getByType('remove').map((change) => change.id))
-    const nextSelected = relevant.getByType('select').find((change) => change.selected)
-    if (nextSelected) {
-      setSelected(nextSelected.id)
-      setChosenTarget('')
-    }
-    setNodes((current) => relevant.applyTo(current))
-    if (removed.size) {
-      setEdges((current) => current.filter((edge) => !removed.has(edge.source) && !removed.has(edge.target)))
-      if (selected && removed.has(selected)) setSelected(null)
-      setErrors((current) => current.filter((item) => !item.node_client_id || !removed.has(item.node_client_id)))
-    }
-    if (removed.size || relevant.getByType('position').some((change) => change.position)) {
-      markDirty()
-    }
+    const relevant = new NodeChangeset<Block>(changes.toArray().filter(change =>
+      change.type !== 'add' && change.type !== 'replace' &&
+      (!saving || (change.type !== 'position' && change.type !== 'remove'))))
+    const removed = new Set(relevant.getByType('remove').map(change => change.id))
+    const withoutRemoval = new NodeChangeset<Block>(relevant.toArray().filter(change => change.type !== 'remove'))
+    const nextSelected = relevant.getByType('select').find(change => change.selected)
+    setDraft(previous => {
+      const updated = { ...previous, nodes: withoutRemoval.applyTo(previous.nodes) }
+      const next = removed.size ? removeDraftBlocks(updated, removed) : updated
+      if (nextSelected && !removed.has(nextSelected.id)) return selectDraftBlock(next, nextSelected.id)
+      if (relevant.getByType('select').some(change => change.id === next.selected && !change.selected)) {
+        return selectDraftBlock(next, null)
+      }
+      return next
+    })
+    if (removed.size) setErrors(current => current.filter(item => !item.node_client_id || !removed.has(item.node_client_id)))
+    if (removed.size || relevant.getByType('position').some(change => change.position)) markDirty()
   }
 
   const changeEdges: OnEdgesChange<Edge> = (changes) => {
-    const relevant = saving ? new EdgeChangeset<Edge>(changes.toArray().filter((change) => change.type !== 'remove')) : changes
-    if (relevant.getByType('select').some((change) => change.selected)) setSelected(null)
-    setEdges((current) => relevant.applyTo(current))
-    if (relevant.getByType('remove').length) markDirty()
+    const selection = new EdgeChangeset<Edge>(changes.toArray().filter(change => change.type === 'select'))
+    if (changes.getByType('remove').length) setMessage('Connections follow the step order. Delete or move a block instead.')
+    setDraft(previous => {
+      const edges = selection.applyTo(previous.edges)
+      return selection.getByType('select').some(change => change.selected)
+        ? selectDraftBlock({ ...previous, edges }, null) : { ...previous, edges }
+    })
   }
 
   function updateBlock(nodeId: string, updater: (node: Block) => Block) {
-    setNodes((current) => current.map((node) => node.id === nodeId ? updater(node) : node))
-    setErrors((current) => current.filter((item) => diagnosticNode(item, nodes) !== nodeId))
+    if (saving) return
+    setDraft(previous => ({ ...previous, nodes: previous.nodes.map(node => node.id === nodeId ? updater(node) : node) }))
+    setErrors(current => current.filter(item => diagnosticNode(item, nodes) !== nodeId))
     markDirty()
   }
 
   function removeBlock(nodeId: string) {
-    changeNodes(new NodeChangeset<Block>([{ type: 'remove', id: nodeId }]))
+    if (saving) return
+    setDraft(previous => removeDraftBlocks(previous, new Set([nodeId])))
+    setErrors(current => current.filter(item => item.node_client_id !== nodeId))
+    markDirty()
   }
 
-  function removeConnection(id: string) {
-    changeEdges(new EdgeChangeset<Edge>([{ type: 'remove', id }]))
+  function moveBlock(nodeId: string, direction: -1 | 1) {
+    if (saving || moveDraftBlock(draft, nodeId, direction) === draft) return
+    setDraft(previous => moveDraftBlock(previous, nodeId, direction))
+    setErrors([])
+    markDirty()
   }
 
   function openRun(response: SaveResponse) {
     const graph = fromCanonical(response.graph, knownOperations)
-    setNodes(graph.nodes)
-    setEdges(graph.edges)
-    setLatest(response.version)
+    setDraft(previous => loadDraft(previous, response.workflow.name, previous.kind, graph, response.version) ?? previous)
     navigation.clearDirty()
     navigate(launchPath(response.workflow.id, response.version.id))
   }
@@ -213,22 +190,34 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities, initialD
   const current = nodes.find((node) => node.id === selected)
   const selectedEdge = edges.find((edge) => edge.selected)
   const selectedErrors = errors.filter((item) => diagnosticNode(item, nodes) === selected)
-  const outgoing = current && edges.find((edge) => edge.source === current.id)
+  const ordered = orderedBlocks(nodes, edges) ?? []
 
   function changeName(next: string) {
-    setName(next)
+    setDraft(previous => ({ ...previous, name: next }))
     setErrors((currentErrors) => currentErrors.filter((item) => item.path !== 'name'))
     markDirty()
   }
 
   function changeKind(next: InputKind) {
-    setKind(next)
-    setSelected(null)
+    if (saving || next === kind || !capabilities.kinds.includes(next)) return
+    if (nodes.length > 0) {
+      setPendingKind(next)
+      return
+    }
+    setDraft(previous => replaceDraftFormat(previous, next))
+    markDirty()
+  }
+
+  function confirmKind() {
+    if (!pendingKind || saving) return
+    setDraft(previous => replaceDraftFormat(previous, pendingKind))
+    setPendingKind(null)
+    setErrors([])
+    markDirty()
   }
 
   function selectBlock(id: string) {
-    setSelected(id)
-    setChosenTarget('')
+    setDraft(previous => selectDraftBlock(previous, id))
   }
 
   function changeParameter(currentId: string, key: string, value: unknown) {
@@ -250,12 +239,12 @@ export function useWorkflowEditor({ workflowId, navigate, capabilities, initialD
   return {
     kind, imageEnabled, visibleOperations, nodes, name, latest, saving, loading, loadError,
     dirty: navigation.dirty, message, errors, hasConflict, correlationId, copied, diagnostics,
-    displayNodes, displayEdges, current, selectedEdge, selectedErrors, outgoing, chosenTarget,
+    displayNodes, displayEdges, current, selectedEdge, selectedErrors, ordered, pendingKind,
     addBlock, connect, changeNodes, changeEdges, changeName, changeKind, selectBlock,
-    clearSelection: () => setSelected(null),
-    selectTarget: setChosenTarget,
+    clearSelection: () => setDraft(previous => selectDraftBlock(previous, null)),
+    confirmKind, cancelKind: () => setPendingKind(null),
     changeBlockTitle: (id: string, title: string) => updateBlock(id, (node) => ({ ...node, data: { ...node.data, title } })),
-    changeParameter, removeBlock, removeConnection, sendSave, copyDiagnostics,
+    changeParameter, removeBlock, moveBlock, sendSave, copyDiagnostics,
     retryLoad: () => setLoadCount((count) => count + 1),
     leaveRequested: navigation.leaveTo !== null,
     stay: navigation.stay,

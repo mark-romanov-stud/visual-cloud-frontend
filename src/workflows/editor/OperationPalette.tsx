@@ -4,25 +4,23 @@ import type { InputKind } from '../../contracts/capabilities'
 import type { Operation } from '../api'
 import { Field } from './BlockParameters'
 import { operationIcons } from '../../shared/ui'
-import type { SavedVersionSummary } from './types'
 
 interface PaletteProps {
   kind: InputKind
   imageEnabled: boolean
   nodeCount: number
-  latest: SavedVersionSummary | null
   saving: boolean
   visibleOperations: Operation[]
   changeKind: (next: InputKind) => void
   addBlock: (operation: Operation) => void
 }
 
-export function OperationPalette({ kind, imageEnabled, nodeCount, latest, saving, visibleOperations, changeKind, addBlock }: PaletteProps) {
+export function OperationPalette({ kind, imageEnabled, nodeCount, saving, visibleOperations, changeKind, addBlock }: PaletteProps) {
   return (
     <aside className="panel wf-palette" aria-label="Operations">
       <h2>Operations</h2>
       {imageEnabled && <Field label="Input kind">
-        <select value={kind} disabled={saving || nodeCount > 0 || !!latest} onChange={(event) => changeKind(event.target.value === 'IMAGE' ? 'IMAGE' : 'CSV')}>
+        <select value={kind} disabled={saving} onChange={(event) => changeKind(event.target.value === 'IMAGE' ? 'IMAGE' : 'CSV')}>
           <option value="CSV">CSV</option><option value="IMAGE">IMAGE</option>
         </select>
       </Field>}

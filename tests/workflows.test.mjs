@@ -54,12 +54,6 @@ async function addBlock(page, operation) {
   await page.getByRole('button', { name: `Add ${operation} block` }).click()
 }
 
-async function connectBlocks(page, source, target) {
-  await block(page, source).click()
-  await page.getByLabel('Connect to').selectOption({ label: target })
-  await page.getByRole('button', { name: 'Connect', exact: true }).click()
-}
-
 async function createSingleBlockWorkflow(page, title) {
   await newEditor(page, title)
   await addBlock(page, 'Validate')
@@ -182,10 +176,9 @@ test('A02 · a four-block graph saves and reopens with canonical parameters and 
   assert.equal(await page.getByLabel('Workflow name').inputValue(), title)
   assert.equal(writes.length, 0, 'Draft creation does not create a server workflow')
   for (const operation of ['Validate', 'Filter', 'Transform', 'Export']) await addBlock(page, operation)
-  await connectBlocks(page, 'Validate', 'Filter')
-  await connectBlocks(page, 'Filter', 'Transform')
+  await block(page, 'Filter').click()
   await page.getByLabel('Value', { exact: true }).fill('10.25')
-  await connectBlocks(page, 'Transform', 'Export')
+  await page.waitForFunction(() => document.querySelectorAll('.react-flow__edge').length === 3)
   await saveButton(page).click()
   await page.waitForURL(/\/launch$/)
   const versionId = /\/versions\/([^/]+)\/launch/.exec(page.url())?.[1]
@@ -325,4 +318,67 @@ test('A03 · lost response after commit recovers through Save lookup without a d
   assert.equal(workflows.status(), 200)
   const { items } = await workflows.json()
   assert.deepEqual(items.filter(item => item.name === title).map(item => item.id), [result.workflow.id])
+})
+
+test('FE-2.5a: editor moves a step and heals deletion, saved edges follow new sequence', async t=>{
+  const {page}=await mockSession(t)
+  await newEditor(page,uniqueTitle())
+  for(const name of ['Validate','Filter','Transform','Export']) await addBlock(page,name)
+  await block(page,'Transform').click()
+  await page.getByRole('button',{name:'Move earlier'}).click()
+  await block(page,'Filter').click()
+  await page.getByRole('button',{name:'Delete block'}).click()
+  await page.waitForFunction(()=>document.querySelectorAll('.react-flow__edge').length===2)
+  const save=page.waitForResponse(r=>r.url()===apiPath('/workflows')&&r.request().method()==='POST')
+  await saveButton(page).click()
+  const response=await save
+  assert.equal(response.status(),201)
+  const graph=response.request().postDataJSON().graph
+  const titles=new Map(graph.nodes.map(n=>[n.client_id,n.title]))
+  assert.deepEqual(graph.edges.map(e=>[titles.get(e.source_client_id),titles.get(e.target_client_id)]),
+    [['Validate','Transform'],['Transform','Export']])
+})
+
+test('FE-2.5a: changing input format requires explicit confirmation, cancel preserves draft', async t=>{
+  const {page}=await mockSession(t)
+  const session=fixtures.scenarios.find(s=>s.id==='session-active').response
+  await page.route(apiPath('/auth/session'),route=>route.fulfill({json:{...session,capabilities:{...session.capabilities,supported_input_kinds:['CSV','IMAGE'],supported_image_formats:['JPEG','PNG'],max_image_pixels:20000000}}}))
+  const image={...fixtures.operations.items[0],id:randomUUID(),code:'resize',title:'Resize',input_kind:'IMAGE',output_kind:'IMAGE',parameter_contract:{}}
+  await page.route(apiPath('/operations?input_kind=IMAGE'),route=>route.fulfill({json:{items:[image],next_cursor:null}}))
+  await newEditor(page,uniqueTitle())
+  await addBlock(page,'Validate')
+  await page.getByLabel('Input kind').selectOption('IMAGE')
+  const confirm=page.getByRole('dialog',{name:'Change input format?'})
+  await confirm.waitFor()
+  await confirm.getByRole('button',{name:'Keep current format'}).click()
+  assert.equal(await page.getByLabel('Input kind').inputValue(),'CSV')
+  await block(page,'Validate').waitFor()
+  await page.getByLabel('Input kind').selectOption('IMAGE')
+  await confirm.getByRole('button',{name:'Change format',exact:true}).click()
+  await page.getByRole('button',{name:'Add Resize block'}).waitFor()
+  assert.equal(await block(page,'Validate').count(),0)
+  assert.equal(await page.getByLabel('Input kind').inputValue(),'IMAGE')
+})
+
+test('FE-2.5a: browser Back requires explicit discard and preserves draft on Escape', async t=>{
+  const {page}=await mockSession(t)
+  await page.goto(origin+'/workflows')
+  await page.getByRole('button',{name:'New workflow'}).click()
+  await page.getByRole('dialog',{name:'New workflow'}).getByLabel('Workflow name').fill('Browser back draft')
+  await page.getByRole('button',{name:'Create draft'}).click()
+  await page.getByLabel('Workflow name').waitFor()
+  await addBlock(page,'Validate')
+  await page.evaluate(()=>history.back())
+  const discard=page.getByRole('dialog',{name:'Discard unsaved changes?'})
+  await discard.waitFor()
+  await page.keyboard.press('Escape')
+  await discard.waitFor({state:'hidden'})
+  await page.waitForURL(/\/workflows\/new$/)
+  assert.equal(await page.getByLabel('Workflow name').inputValue(),'Browser back draft')
+  await block(page,'Validate').waitFor()
+  await page.evaluate(()=>history.back())
+  await discard.waitFor()
+  await discard.getByRole('button',{name:'Discard draft'}).click()
+  await page.waitForURL(/\/workflows$/)
+  await page.getByRole('heading',{name:'My workflows'}).waitFor()
 })

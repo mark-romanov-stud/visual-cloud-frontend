@@ -1,3 +1,4 @@
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
 import { EditorToolbar } from './editor/EditorToolbar'
 import { EditorFeedback } from './editor/EditorFeedback'
 import { EditorDraftFields } from './editor/EditorDraftFields'
@@ -27,17 +28,22 @@ export function WorkflowEditor(props: WorkflowEditorProps) {
           saving={editor.saving} errors={editor.errors} changeName={editor.changeName} />
         <div className="wf-editor-layout">
           <OperationPalette kind={editor.kind} imageEnabled={editor.imageEnabled} nodeCount={editor.nodes.length}
-            latest={editor.latest} saving={editor.saving} visibleOperations={editor.visibleOperations}
+            saving={editor.saving} visibleOperations={editor.visibleOperations}
             changeKind={editor.changeKind} addBlock={editor.addBlock} />
           <WorkflowCanvas nodeCount={editor.nodes.length} displayNodes={editor.displayNodes} displayEdges={editor.displayEdges}
             saving={editor.saving} changeNodes={editor.changeNodes} changeEdges={editor.changeEdges}
             connect={editor.connect} selectBlock={editor.selectBlock} clearSelection={editor.clearSelection} />
           <WorkflowInspector current={editor.current} selectedEdge={editor.selectedEdge} selectedErrors={editor.selectedErrors}
-            outgoing={editor.outgoing} chosenTarget={editor.chosenTarget} nodes={editor.nodes} saving={editor.saving}
-            changeBlockTitle={editor.changeBlockTitle} changeParameter={editor.changeParameter} selectTarget={editor.selectTarget}
-            connect={editor.connect} removeBlock={editor.removeBlock} removeConnection={editor.removeConnection} />
+            ordered={editor.ordered} saving={editor.saving}
+            changeBlockTitle={editor.changeBlockTitle} changeParameter={editor.changeParameter}
+            removeBlock={editor.removeBlock} moveBlock={editor.moveBlock} />
         </div>
       </>}
+      <Dialog open={editor.pendingKind !== null} onClose={editor.cancelKind} aria-labelledby="format-confirm-title">
+        <DialogTitle id="format-confirm-title">Change input format?</DialogTitle>
+        <DialogContent>Changing to {editor.pendingKind} removes the incompatible operations from this draft. The last saved version is not changed.</DialogContent>
+        <DialogActions><Button onClick={editor.cancelKind}>Keep current format</Button><Button onClick={editor.confirmKind} color="error">Change format</Button></DialogActions>
+      </Dialog>
       <DiscardDialog open={editor.leaveRequested} stay={editor.stay} discardDraft={editor.discardDraft} />
     </section>
   )
