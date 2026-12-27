@@ -66,7 +66,7 @@ npm run build
 npx playwright install chromium
 ```
 
-For component and full frontend regression commands, see [testing and acceptance](docs/ACCEPTANCE.md). The repository includes isolated component tests, domain and contract checks, and browser workflows. Production demo smoke tests are available on the separate demo branch.
+For component and full frontend regression commands, see [testing and acceptance](docs/ACCEPTANCE.md). The repository includes isolated component tests, domain and contract checks, browser workflows, a connected production artifact smoke and a CI secret scan. Production demo smoke tests are available on the separate demo branch.
 
 ## Documentation
 
