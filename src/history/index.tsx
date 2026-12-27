@@ -1,5 +1,5 @@
 import { Feedback, PageHeader, Panel } from '../shared/ui';
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import Button from '@mui/material/Button'
 import scenarios from '../../fixtures/ui-scenarios.json'
 import type { DraftHistoryPage, DraftResultAvailability } from '../contracts/proposed'
@@ -24,6 +24,23 @@ const resultLabels: Partial<Record<DraftResultAvailability, string>> = {
   UNAVAILABLE: 'Unavailable',
 }
 
+
+function historyRow(item: HistoryFixtureItem) {
+  return {
+    id: item.run_id,
+    path: '/runs/' + encodeURIComponent(item.run_id),
+    shortId: item.run_id.length > 12 ? item.run_id.slice(0, 8) + '…' + item.run_id.slice(-4) : item.run_id,
+    status: item.status,
+    version: 'v' + item.workflow_version.version,
+    versionId: item.workflow_version.id,
+    accepted: dateLabel(item.accepted_at),
+    finished: dateLabel(item.finished_at),
+    priority: readablePriority(item.priority),
+    result: item.result_availability === 'AVAILABLE' || item.result_availability === 'UNAVAILABLE'
+      ? resultLabels[item.result_availability] : item.result_availability,
+  }
+}
+
 export default function History({ userId, navigate }: {
   userId: string
   navigate: (path: string) => void
@@ -46,8 +63,14 @@ export default function History({ userId, navigate }: {
   const filtered = items.filter(item => (!status || item.status === status) && (!priority || item.priority === priority))
   // The supplied response is a single page. Split the same demo rows only for the pagination scenario.
   const pageSize = scenario === 'paged' ? 1 : Math.max(1, items.length)
-  const visible = filtered.slice(page * pageSize, (page + 1) * pageSize)
+  const visible = filtered.slice(page * pageSize, (page + 1) * pageSize).map(historyRow)
   const canAdvance = (page + 1) * pageSize < filtered.length
+
+  function openRun(event: MouseEvent<HTMLAnchorElement>, path: string) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    navigate(path)
+  }
 
   return <section className="page history-page">
     <PageHeader>
@@ -87,26 +110,19 @@ export default function History({ userId, navigate }: {
       </Panel>
       {visible.length ? <Panel className="run-table-wrap">
         <ul className="history-cards" aria-label="Run history">
-          {visible.map(item => {
-            const path = '/runs/' + encodeURIComponent(item.run_id)
-            const shortId = item.run_id.length > 12 ? item.run_id.slice(0, 8) + '…' + item.run_id.slice(-4) : item.run_id
-            const result = item.result_availability === 'AVAILABLE' || item.result_availability === 'UNAVAILABLE'
-              ? resultLabels[item.result_availability] : item.result_availability
-            return <li className="history-card" key={item.run_id}>
-              <div className="history-card-top"><a href={path} aria-label={'Open run ' + item.run_id} title={item.run_id} onClick={event => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                event.preventDefault()
-                navigate(path)
-              }}>{shortId}</a><RunStatus value={item.status} /></div>
-              <dl className="history-card-fields">
-                <div><dt>Version</dt><dd>v{item.workflow_version.version}</dd></div>
-                <div><dt>Priority</dt><dd>{readablePriority(item.priority)}</dd></div>
-                <div><dt>Accepted</dt><dd>{dateLabel(item.accepted_at)}</dd></div>
-                <div><dt>Finished</dt><dd>{dateLabel(item.finished_at)}</dd></div>
-                <div><dt>Result</dt><dd>{result}</dd></div>
-              </dl>
-            </li>
-          })}
+          {visible.map(row => <li className="history-card" key={row.id}>
+            <div className="history-card-top">
+              <a href={row.path} aria-label={'Open run ' + row.id} title={row.id} onClick={event => openRun(event, row.path)}>{row.shortId}</a>
+              <RunStatus value={row.status} />
+            </div>
+            <dl className="history-card-fields">
+              <div><dt>Version</dt><dd>{row.version}</dd></div>
+              <div><dt>Priority</dt><dd>{row.priority}</dd></div>
+              <div><dt>Accepted</dt><dd>{row.accepted}</dd></div>
+              <div><dt>Finished</dt><dd>{row.finished}</dd></div>
+              <div><dt>Result</dt><dd>{row.result}</dd></div>
+            </dl>
+          </li>)}
         </ul>
         <table className="run-table" aria-label="Run history">
           <thead><tr>
@@ -114,23 +130,13 @@ export default function History({ userId, navigate }: {
             <th scope="col">Accepted</th><th scope="col">Finished</th>
             <th scope="col">Priority</th><th scope="col">Result</th>
           </tr></thead>
-          <tbody>{visible.map(item => {
-            const path = '/runs/' + encodeURIComponent(item.run_id)
-            return <tr key={item.run_id}>
-              <th scope="row"><a href={path} onClick={event => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                event.preventDefault()
-                navigate(path)
-              }}>{item.run_id}</a></th>
-              <td><RunStatus value={item.status} /></td>
-              <td title={item.workflow_version.id}>v{item.workflow_version.version}</td>
-              <td>{dateLabel(item.accepted_at)}</td><td>{dateLabel(item.finished_at)}</td>
-              <td>{readablePriority(item.priority)}</td>
-              <td>{item.result_availability === 'AVAILABLE' || item.result_availability === 'UNAVAILABLE'
-                ? resultLabels[item.result_availability]
-                : item.result_availability}</td>
-            </tr>
-          })}</tbody>
+          <tbody>{visible.map(row => <tr key={row.id}>
+            <th scope="row"><a href={row.path} onClick={event => openRun(event, row.path)}>{row.id}</a></th>
+            <td><RunStatus value={row.status} /></td>
+            <td title={row.versionId}>{row.version}</td>
+            <td>{row.accepted}</td><td>{row.finished}</td>
+            <td>{row.priority}</td><td>{row.result}</td>
+          </tr>)}</tbody>
         </table>
       </Panel> : <Feedback kind="status">{items.length ? 'No runs match these filters.' : 'No runs yet.'}</Feedback>}
       {(page > 0 || canAdvance) && <nav className="toolbar" aria-label="History pages">
