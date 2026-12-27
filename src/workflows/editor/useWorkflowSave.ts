@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Edge } from '@xyflow/react'
 import { ApiError } from '../../api'
-import { readJournal, claimJournal, retireJournal } from '../../shared/recovery/journal'
+import { readJournal, claimJournal, retireJournal, type JournalRead } from '../../shared/recovery/journal'
 import { lookupSave, saveWorkflow, type SaveResponse } from '../api'
 import { graphPayload, validateDraft, type Block, type Diagnostic } from '../graph'
 import { errorText, isUnknownOutcome } from './diagnostics'
@@ -10,6 +10,10 @@ import type { SavedVersionSummary } from './types'
 
 interface SaveOptions {
   ownerId: string
+  initialReceipt: JournalRead<SaveIntent>
+  recoveredDraft: boolean
+  recoveredKey?: string | null
+  onReceipt: (key: string | null) => void
   workflowId?: string
   latest: SavedVersionSummary | null
   name: string
@@ -23,12 +27,24 @@ interface SaveOptions {
   onSaved: (response: SaveResponse, changed: boolean) => void
 }
 
-export function useWorkflowSave({ ownerId, workflowId, latest, name, nodes, edges, loading, showErrors, clearSaveFeedback, saveApiFailure, setMessage, onSaved }: SaveOptions) {
+export function useWorkflowSave({ ownerId, initialReceipt, recoveredDraft, recoveredKey, onReceipt, workflowId, latest, name, nodes, edges, loading, showErrors, clearSaveFeedback, saveApiFailure, setMessage, onSaved }: SaveOptions) {
   const [saving, setSaving] = useState(false)
   const request = useRef<AbortController | null>(null)
   const scope = workflowId ?? 'new'
   const read = () => readJournal(ownerId, 'workflow-save', scope, decodeSaveIntent)
-  const [needsRecovery, setNeedsRecovery] = useState(() => read().kind !== 'empty')
+  const [receiptKey, setReceiptKey] = useState<string | null>(() => recoveredDraft ? recoveredKey ?? null
+    : initialReceipt.kind === 'pending' ? initialReceipt.value.key : null)
+  const expectedKey = useRef(receiptKey)
+  const [needsRecovery, setNeedsRecovery] = useState(() => initialReceipt.kind !== 'empty' || Boolean(recoveredKey))
+  function recordKey(key: string | null) {
+    expectedKey.current = key
+    setReceiptKey(key)
+    onReceipt(key)
+  }
+  function staleReceipt() {
+    setNeedsRecovery(true)
+    setMessage('This save was reconciled or replaced in another tab, or belongs to a different draft. Your edits are unchanged. Return to Workflows to review the saved graph, or reload this editor to reconcile the pending save explicitly.')
+  }
 
   useEffect(() => () => request.current?.abort(), [])
 
@@ -38,6 +54,11 @@ export function useWorkflowSave({ ownerId, workflowId, latest, name, nodes, edge
     const receipt = read()
     if (receipt.kind === 'unavailable') {
       setMessage('The previous save record cannot be read. Saving is paused to avoid creating a duplicate. Restore browser storage and try again.')
+      return
+    }
+    if ((receipt.kind === 'pending' && receipt.value.key !== expectedKey.current) ||
+        (receipt.kind === 'empty' && (expectedKey.current !== null || needsRecovery))) {
+      staleReceipt()
       return
     }
     const graph = graphPayload(nodes, edges)
@@ -76,6 +97,7 @@ export function useWorkflowSave({ ownerId, workflowId, latest, name, nodes, edge
         return
       }
       setNeedsRecovery(false)
+      recordKey(null)
       onSaved(response, JSON.stringify(content) !== JSON.stringify(attempt.content))
     }
     async function lookup(): Promise<SaveResponse | null> {
@@ -88,21 +110,29 @@ export function useWorkflowSave({ ownerId, workflowId, latest, name, nodes, edge
     }
 
     try {
-      // Serialize the durable claim across tabs before the network can accept it.
-      // A stale tab may not replace another tab's newer pending key.
-      const claimed = await claimJournal(ownerId, 'workflow-save', scope, attempt)
-      if (lifetime.signal.aborted) return
-      if (!claimed) {
-        setNeedsRecovery(read().kind !== 'empty')
-        setMessage('The save record cannot be claimed. Saving is paused to avoid creating a duplicate. Check browser storage or another pending save, then try again.')
-        return
-      }
-      setNeedsRecovery(true)
-      if (receipt.kind === 'pending') {
+      if (receipt.kind === 'empty') {
+        // A new intent must be claimed across tabs before the network mutation.
+        const claimed = await claimJournal(ownerId, 'workflow-save', scope, attempt)
+        if (lifetime.signal.aborted) return
+        if (!claimed) {
+          setNeedsRecovery(read().kind !== 'empty')
+          setMessage('The save record cannot be claimed. Saving is paused to avoid creating a duplicate. Check browser storage or another pending save, then try again.')
+          return
+        }
+        recordKey(attempt.key)
+        setNeedsRecovery(true)
+      } else {
+        // Never recreate a retired key or automatically attach an unrelated draft to another tab's save.
+        const stillPending = () => {
+          const current = read()
+          return current.kind === 'pending' && current.value.key === attempt.key
+        }
+        if (!stillPending()) { staleReceipt(); return }
         const recovered = await lookup()
         if (lifetime.signal.aborted) return
         if (recovered) { await finishSave(recovered); return }
-        // 404 alone is not evidence the original POST failed. Replay the exact key and content.
+        // A stale 404 does not prove the POST failed; only replay the exact key if still pending.
+        if (!stillPending()) { staleReceipt(); return }
       }
       try {
         await finishSave(await originalPost())
@@ -116,7 +146,7 @@ export function useWorkflowSave({ ownerId, workflowId, latest, name, nodes, edge
             const definitive = (error.status === 409 && error.code === 'VERSION_CONFLICT') ||
               (error.status === 422 && ['GRAPH_INVALID', 'PARAMETERS_INVALID'].includes(error.code)) ||
               (receipt.kind === 'empty' && [400, 409, 422].includes(error.status))
-            if (definitive && await retire() && !lifetime.signal.aborted) setNeedsRecovery(false)
+            if (definitive && await retire() && !lifetime.signal.aborted) { setNeedsRecovery(false); recordKey(null) }
           }
           throw error
         }
@@ -138,5 +168,5 @@ export function useWorkflowSave({ ownerId, workflowId, latest, name, nodes, edge
       if (!lifetime.signal.aborted) setSaving(false)
     }
   }
-  return { saving, needsRecovery, sendSave }
+  return { saving, needsRecovery, receiptKey, sendSave }
 }

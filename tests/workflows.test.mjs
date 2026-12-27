@@ -670,3 +670,63 @@ test('REV-01 · pending version reload with lookup 404 replays the submitted gra
   assert.equal(posts.length, 2)
   assert.deepEqual(posts[1], posts[0])
 })
+
+test('REV-01 · separate tabs cannot duplicate, replace or attach an unrelated draft to a pending create', async t => {
+  const { page: first, context } = await mockSession(t)
+  const unrelated = await context.newPage()
+  unrelated.setDefaultTimeout(8_000)
+  const originalName = uniqueTitle(), separateName = uniqueTitle()
+  await newEditor(first, originalName)
+  await addBlock(first, 'Validate')
+  await newEditor(unrelated, separateName)
+  await addBlock(unrelated, 'Export')
+  await closeSettings(unrelated)
+  const posts = [], lookups = []
+  let loseLookup = true
+  await context.route(apiPath('/workflows'), async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    posts.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    assert.equal(response.status(), 201)
+    await route.abort()
+  })
+  await context.route('**/api/v1/workflow-saves/*', route => {
+    lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
+    return loseLookup ? route.abort() : route.continue()
+  })
+  await saveDraft(first)
+  await first.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  await saveDraft(unrelated)
+  await unrelated.getByRole('alert').filter({ hasText: 'belongs to a different draft' }).waitFor()
+  assert.equal(await unrelated.getByLabel('Workflow name').inputValue(), separateName)
+  await block(unrelated, 'Export').waitFor()
+  assert.equal(posts.length, 1)
+  assert.equal(lookups.length, 1)
+
+  const hydrated = await context.newPage()
+  hydrated.setDefaultTimeout(8_000)
+  await hydrated.goto(origin + '/workflows/new')
+  await block(hydrated, 'Validate').waitFor()
+  assert.equal(await hydrated.getByLabel('Workflow name').inputValue(), originalName)
+  loseLookup = false
+  await saveDraft(first)
+  await first.waitForURL(/\/workflows$/)
+  await saveDraft(hydrated)
+  await hydrated.getByRole('alert').filter({ hasText: 'reconciled or replaced in another tab' }).waitFor()
+  assert.equal(posts.length, 1)
+  assert.equal(lookups.length, 2)
+
+  // A new unresolved intent in the same slot must not be adopted by the stale tab either.
+  loseLookup = true
+  await newEditor(first, uniqueTitle())
+  await addBlock(first, 'Export')
+  await saveDraft(first)
+  await first.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  assert.equal(posts.length, 2)
+  assert.notEqual(posts[1].request_key, posts[0].request_key)
+  await saveDraft(hydrated)
+  await hydrated.getByRole('alert').filter({ hasText: 'reconciled or replaced in another tab' }).waitFor()
+  assert.equal(posts.length, 2)
+  assert.equal(lookups.length, 3)
+  assert.equal(await hydrated.getByLabel('Workflow name').inputValue(), originalName)
+})
