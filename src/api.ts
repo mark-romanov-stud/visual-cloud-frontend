@@ -1,6 +1,6 @@
 import type { RunEventSource, Service, Transport } from './api/transport'
 import { createHttpTransport } from './api/http-transport'
-import { readBoundedBody } from './api/bounded-body'
+import { readBoundedBody, readBoundedErrorBody } from './api/bounded-body'
 export type { Service } from './api/transport'
 type Decoder<T> = (value: unknown) => T
 
@@ -236,6 +236,7 @@ export const api = {
     return httpTransport.eventSource(path)
   },
   async download(path: string, caller?: AbortSignal, maximumBytes?: number) {
+    const owner = session.signal
     return bounded(caller, uploadTimeoutMs, async signal => {
       const transport = await getTransport()
       signal.throwIfAborted()
@@ -245,14 +246,10 @@ export const api = {
         if (!response.ok) {
           // Keep the real HTTP status, including 401/404/410, even when an
           // erroneous response has a missing, malformed, or oversized body.
-          let body: unknown
-          try {
-            const boundedError = await readBoundedBody(response, signal, 65_536, tooLarge)
-            body = parseErrorResponse(await boundedError.text())
-          } catch {
-            signal.throwIfAborted()
-          }
-          signal.throwIfAborted()
+          const raw = await readBoundedErrorBody(response, signal, owner, caller, 65_536, tooLarge)
+          owner.throwIfAborted()
+          caller?.throwIfAborted()
+          const body = raw === undefined ? undefined : parseErrorResponse(raw)
           throw apiError(response.status, body, response.headers.get('Retry-After') ?? undefined)
         }
         return readBoundedBody(response, signal, maximumBytes, tooLarge)

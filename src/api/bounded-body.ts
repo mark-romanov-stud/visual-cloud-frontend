@@ -11,6 +11,11 @@ export async function readBoundedBody(response: Response, signal: AbortSignal, m
   }
   const reader = response.body?.getReader()
   if (!reader) return new Blob([], { type })
+  // Abort must interrupt a pending read even for streams whose transport does
+  // not automatically propagate fetch cancellation. Do not await underlying
+  // cancellation, which can itself stall.
+  const cancel = () => { void reader.cancel().catch(() => undefined) }
+  signal.addEventListener('abort', cancel, { once: true })
   const chunks: BlobPart[] = []
   let total = 0
   try {
@@ -25,7 +30,32 @@ export async function readBoundedBody(response: Response, signal: AbortSignal, m
     signal.throwIfAborted()
     return new Blob(chunks, { type })
   } catch (error) {
-    void reader.cancel().catch(() => undefined)
+    cancel()
     throw error
-  } finally { reader.releaseLock() }
+  } finally {
+    signal.removeEventListener('abort', cancel)
+    reader.releaseLock()
+  }
+}
+
+/** Error headers are authoritative even if the body stalls. Preserve the
+ * request deadline's known HTTP status, but never publish after an explicit
+ * owner or caller abort. */
+export async function readBoundedErrorBody(response: Response, request: AbortSignal, owner: AbortSignal,
+  caller: AbortSignal | undefined, maximumBytes: number, tooLarge: () => Error, timeoutMs = 2_000): Promise<string | undefined> {
+  const deadline = new AbortController()
+  const timer = setTimeout(() => deadline.abort(), timeoutMs)
+  const signal = AbortSignal.any([request, deadline.signal])
+  let body: string | undefined
+  try {
+    const blob = await readBoundedBody(response, signal, maximumBytes, tooLarge)
+    body = await blob.text()
+  } catch {
+    // Missing, oversized, malformed or stalled bodies fall back to status.
+  } finally {
+    clearTimeout(timer)
+  }
+  owner.throwIfAborted()
+  caller?.throwIfAborted()
+  return body
 }
