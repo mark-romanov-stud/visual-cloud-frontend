@@ -165,7 +165,7 @@ test('FE-2.5c · mobile catalog and shared IMAGE fields respect selected format'
   await page.route(origin + '/api/v1/operations?input_kind=IMAGE', route => route.fulfill({ json: { items: [image], next_cursor: null } }))
   await page.goto(origin + '/workflows/new')
   await page.getByLabel('Workflow name').fill('Mobile image chain')
-  await page.getByLabel('Input kind').selectOption('IMAGE')
+  await page.getByLabel('Input format', {exact:true}).selectOption('IMAGE')
   await page.setViewportSize(mobile)
   await page.getByRole('button', { name: 'Add node', exact: true }).click()
   await sheet(page).getByRole('heading', { name: 'Add node · IMAGE', exact: true }).waitFor()

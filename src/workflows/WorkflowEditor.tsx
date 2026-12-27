@@ -1,7 +1,8 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, useMediaQuery } from '@mui/material'
 import { EditorToolbar } from './editor/EditorToolbar'
 import { EditorFeedback } from './editor/EditorFeedback'
 import { DesktopWorkflowEditor } from './editor/DesktopWorkflowEditor'
+import { MobileWorkflowEditor } from './editor/MobileWorkflowEditor'
 import { DiscardDialog } from './editor/DiscardDialog'
 import { useWorkflowEditor } from './editor/useWorkflowEditor'
 import type { WorkflowEditorProps } from './editor/types'
@@ -10,6 +11,7 @@ import './workflows.css'
 
 export function WorkflowEditor(props: WorkflowEditorProps) {
   const editor = useWorkflowEditor(props)
+  const mobile = useMediaQuery('(max-width: 689px)')
   const { workflowId, navigate } = props
   return (
     <section className="page wf-page wf-editor wf-editor-full">
@@ -21,7 +23,7 @@ export function WorkflowEditor(props: WorkflowEditorProps) {
         errors={editor.errors} nodes={editor.nodes} diagnostics={editor.diagnostics} workflowId={workflowId}
         hasConflict={editor.hasConflict} correlationId={editor.correlationId} copied={editor.copied}
         retryLoad={editor.retryLoad} copyDiagnostics={editor.copyDiagnostics} />
-      {!editor.loading && !editor.loadError && <DesktopWorkflowEditor editor={editor} />}
+      {!editor.loading && !editor.loadError && (mobile ? <MobileWorkflowEditor editor={editor} /> : <DesktopWorkflowEditor editor={editor} />)}
       <Dialog open={editor.pendingKind !== null} onClose={editor.cancelKind} aria-labelledby="format-confirm-title">
         <DialogTitle id="format-confirm-title">Change input format?</DialogTitle>
         <DialogContent>Changing to {editor.pendingKind} removes the incompatible operations from this draft. The last saved version is not changed.</DialogContent>

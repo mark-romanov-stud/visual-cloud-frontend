@@ -217,3 +217,22 @@ state. The connected UI does not invent a recommendation or price.
 Existing recovery keys and duplicate-submit protections remain in place.
 Targeted Launch E2E: 6/6; types, lint and connected build pass. Eight local
 screenshots in `submission-fe2/r2-launch`. FE-2.6b remains awaiting backend.
+
+## R2 combined desktop/mobile editor (FE-2.5c)
+
+The mobile editor component and CSS were independently implemented at
+`12e0760`, then integrated at `bcad4ea`. The breakpoint switches between
+desktop and mobile views while the route owns a single controller. The
+mobile vertical chain uses the same operation catalogue and parameter
+validation, with add/settings bottom sheets, move up/down and delete.
+Desktop settings open beside the selected node when space permits,
+otherwise the overlay remains inside the viewport. The toolbar is shared.
+
+The integrated regression passed 26/26 targeted checks, including real
+local mock Save→library→Play, canonical order after reordering/deleting,
+desktop-to-phone and phone-to-desktop parameter/selection preservation,
+320 px no overflow, 44 px controls, Escape focus restoration, CSV and
+IMAGE catalogue handling, and no resize-triggered network writes or dirty
+changes. Nine related component/mobile checks passed after visual toolbar
+and overlay improvements. Local screenshots are recorded in
+`submission-fe2/r2-desktop` and `submission-fe2/r2-mobile`.
