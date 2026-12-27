@@ -30,7 +30,7 @@ export function readJournal<T>(
   }
 }
 
-export function writeJournal<T>(
+function writeJournal<T>(
   ownerId: string, operation: RecoveryOperation, scope: string, value: T,
 ): boolean {
   try {
@@ -48,7 +48,7 @@ export function writeJournal<T>(
 }
 
 /** Only retire a receipt that still describes the same original intent. */
-export function clearJournal<T>(
+function clearJournal<T>(
   ownerId: string, operation: RecoveryOperation, scope: string,
   decode: (value: unknown) => T | null, matches: (value: T) => boolean,
 ): boolean {
