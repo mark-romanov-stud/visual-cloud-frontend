@@ -27,7 +27,7 @@ export function GuestAuth({ path, notice, onSignIn }: { path: string; notice?: s
         <Link to="/login">Back to sign in</Link></section>
     </AuthLayout>
   }
-  return <SignIn notice={created ? 'Account created. Sign in with your email and password.' : notice}
+  return <SignIn key={path} notice={created ? 'Account created. Sign in with your email and password.' : notice}
     registerLink={enabled || demo ? <Link to="/register">{demo ? 'Create demo account' : 'Create an account'}</Link> : undefined}
     onSuccess={onSignIn} />
 }

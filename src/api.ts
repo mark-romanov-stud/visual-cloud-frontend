@@ -70,8 +70,38 @@ function url(service: Service, path: string) {
   return (isMock ? '' : origins[service].replace(/\/$/, '')) + '/api/v1' + path
 }
 
-function activeSignal(signal?: AbortSignal | null) {
-  return signal ? AbortSignal.any([session.signal, signal]) : session.signal
+type RequestOptions = RequestInit & { timeoutMs?: number }
+const defaultTimeoutMs = 30_000
+const uploadTimeoutMs = 120_000
+
+function networkFailure(message = 'Could not connect to the service.') {
+  return new ApiError(0, 'NETWORK_ERROR', message, [], undefined, undefined, true)
+}
+
+/** Keep one deadline active until the response body has been consumed. A timeout
+ * does not establish whether a mutation succeeded; callers reconcile by key. */
+async function bounded<T>(caller: AbortSignal | null | undefined, timeoutMs: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const owner = session.signal
+  const deadline = new AbortController()
+  const timer = setTimeout(() => deadline.abort(new DOMException('Request timed out', 'TimeoutError')), timeoutMs)
+  const signal = AbortSignal.any([owner, deadline.signal, ...(caller ? [caller] : [])])
+  try {
+    signal.throwIfAborted()
+    return await run(signal)
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    if (owner.aborted) throw owner.reason
+    if (caller?.aborted) {
+      if (caller.reason instanceof DOMException && caller.reason.name === 'TimeoutError') {
+        throw networkFailure('The service response timed out. Please try again.')
+      }
+      throw caller.reason
+    }
+    if (deadline.signal.aborted) throw networkFailure('The service response timed out. Please try again.')
+    throw networkFailure()
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 function decodeFieldError(value: unknown): FieldError {
@@ -123,7 +153,7 @@ function decodeResponse<T>(decode: Decoder<T>, value: unknown): T {
   }
 }
 
-function parseResponse(raw: string): unknown {
+function parseErrorResponse(raw: string): unknown {
   try {
     return JSON.parse(raw)
   } catch {
@@ -139,16 +169,28 @@ function getTransport(): Promise<Transport> {
   return Promise.resolve(httpTransport)
 }
 
-async function fetchResponse(service: Service, path: string, init?: RequestInit) {
-  const signal = activeSignal(init?.signal)
-  try {
-    const transport = await getTransport()
-    if (signal.aborted) throw signal.reason
-    return await transport.request(service, path, { ...init, signal })
-  } catch (error) {
-    if (signal.aborted) throw error
-    throw new ApiError(0, 'NETWORK_ERROR', 'Could not connect to the service.', [], undefined, undefined, true)
+function unexpectedResponse(): ApiError {
+  return new ApiError(502, 'UNEXPECTED_RESPONSE', 'The service returned an unexpected response.')
+}
+
+async function checkResponse(response: Response, signal: AbortSignal) {
+  if (!response.ok) {
+    const body = parseErrorResponse(await response.text())
+    signal.throwIfAborted()
+    throw apiError(response.status, body, response.headers.get('Retry-After') ?? undefined)
   }
+}
+
+async function readJson<T>(response: Response, signal: AbortSignal, decode: Decoder<T>) {
+  await checkResponse(response, signal)
+  signal.throwIfAborted()
+  // The mock cancel endpoint also has a documented 204 response.
+  if (response.status === 204) return decodeResponse(decode, undefined)
+  const raw = await response.text()
+  signal.throwIfAborted()
+  let body: unknown
+  try { body = JSON.parse(raw) } catch { throw unexpectedResponse() }
+  return decodeResponse(decode, body)
 }
 
 export const api = {
@@ -160,36 +202,47 @@ export const api = {
   json(payload: unknown): RequestInit {
     return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
   },
-  async request<T>(service: Service, path: string, decode: Decoder<T>, init?: RequestInit) {
-    const response = await fetchResponse(service, path, init)
-    if (response.status === 204) return decodeResponse(decode, undefined)
-    const body = parseResponse(await response.text())
-    if (!response.ok) throw apiError(response.status, body, response.headers.get('Retry-After') ?? undefined)
-    return decodeResponse(decode, body)
+  async request<T>(service: Service, path: string, decode: Decoder<T>, options: RequestOptions = {}) {
+    const { signal: caller, timeoutMs = defaultTimeoutMs, ...init } = options
+    return bounded(caller, timeoutMs, async signal => {
+      const transport = await getTransport()
+      signal.throwIfAborted()
+      const response = await transport.request(service, path, { ...init, signal })
+      return readJson(response, signal, decode)
+    })
+  },
+  async requestNoContent(service: Service, path: string, options: RequestOptions = {}) {
+    const { signal: caller, timeoutMs = defaultTimeoutMs, ...init } = options
+    return bounded(caller, timeoutMs, async signal => {
+      const transport = await getTransport()
+      signal.throwIfAborted()
+      const response = await transport.request(service, path, { ...init, signal })
+      await checkResponse(response, signal)
+      signal.throwIfAborted()
+      if (response.status !== 204) throw unexpectedResponse()
+    })
   },
   async upload<T>(service: Service, path: string, decode: Decoder<T>, formData: FormData,
-    options?: { signal?: AbortSignal; onProgress?: (loaded: number, total: number | null) => void }) {
-    const signal = activeSignal(options?.signal)
-    let response: Response
-    try {
-      if (signal.aborted) throw signal.reason
+    options?: { signal?: AbortSignal; timeoutMs?: number; onProgress?: (loaded: number, total: number | null) => void }) {
+    return bounded(options?.signal, options?.timeoutMs ?? uploadTimeoutMs, async signal => {
       const transport = await getTransport()
-      if (signal.aborted) throw signal.reason
-      response = await transport.upload(service, path, formData, { signal, onProgress: options?.onProgress })
-    } catch (error) {
-      if (signal.aborted || error instanceof ApiError) throw error
-      throw new ApiError(0, 'NETWORK_ERROR', 'Could not connect to the upload service.', [], undefined, undefined, true)
-    }
-    const body = parseResponse(await response.text())
-    if (!response.ok) throw apiError(response.status, body, response.headers.get('Retry-After') ?? undefined)
-    return decodeResponse(decode, body)
+      signal.throwIfAborted()
+      const response = await transport.upload(service, path, formData, { signal, onProgress: options?.onProgress })
+      return readJson(response, signal, decode)
+    })
   },
   eventSource(path: string): RunEventSource {
     return httpTransport.eventSource(path)
   },
-  async download(path: string, signal?: AbortSignal) {
-    const response = await fetchResponse('uploads', path, { signal })
-    if (!response.ok) throw apiError(response.status, parseResponse(await response.text()))
-    return response.blob()
+  async download(path: string, caller?: AbortSignal) {
+    return bounded(caller, uploadTimeoutMs, async signal => {
+      const transport = await getTransport()
+      signal.throwIfAborted()
+      const response = await transport.request('uploads', path, { signal })
+      await checkResponse(response, signal)
+      const bytes = await response.blob()
+      signal.throwIfAborted()
+      return bytes
+    })
   },
 }
