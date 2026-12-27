@@ -16,10 +16,11 @@ interface FeedbackProps {
   correlationId: string | null
   copied: boolean
   retryLoad: () => void
+  requestRefresh: () => void
   copyDiagnostics: () => void
 }
 
-export function EditorFeedback({ loading, loadError, message, errors, nodes, diagnostics, workflowId, hasConflict, correlationId, copied, retryLoad, copyDiagnostics }: FeedbackProps) {
+export function EditorFeedback({ loading, loadError, message, errors, nodes, diagnostics, workflowId, hasConflict, correlationId, copied, retryLoad, requestRefresh, copyDiagnostics }: FeedbackProps) {
   return <>
     {loading && <Feedback as="div" kind="status" className="panel wf-state">Loading the editor…</Feedback>}
     {loadError && <Feedback as="div" kind="alert" className="panel wf-state"><p>{loadError}</p><Button variant="outlined" onClick={retryLoad}>Try again</Button></Feedback>}
@@ -36,9 +37,12 @@ export function EditorFeedback({ loading, loadError, message, errors, nodes, dia
           </ul>
         )}
         {hasConflict && workflowId && (
-          <a href={`/workflows/${encodeURIComponent(workflowId)}/edit`} target="_blank" rel="noopener">
-            Review the latest version in a new tab
-          </a>
+          <div className="wf-inspector-actions">
+            <Button size="small" variant="outlined" onClick={requestRefresh}>Reload latest version</Button>
+            <a href={`/workflows/${encodeURIComponent(workflowId)}/edit`} target="_blank" rel="noopener">
+              Review the latest version in a new tab
+            </a>
+          </div>
         )}
         {correlationId && (
           <Button size="small" variant="text" onClick={copyDiagnostics}>{copied ? 'Diagnostics ID copied' : `Copy diagnostics ID: ${correlationId}`}</Button>

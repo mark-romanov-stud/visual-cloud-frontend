@@ -1,9 +1,9 @@
+import { useState } from 'react'
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, useMediaQuery } from '@mui/material'
 import { EditorToolbar } from './editor/EditorToolbar'
 import { EditorFeedback } from './editor/EditorFeedback'
-import { EditorDraftFields } from './editor/EditorDraftFields'
-import { OperationPalette } from './editor/OperationPalette'
-import { WorkflowCanvas } from './editor/WorkflowCanvas'
-import { WorkflowInspector } from './editor/WorkflowInspector'
+import { DesktopWorkflowEditor } from './editor/DesktopWorkflowEditor'
+import { MobileWorkflowEditor } from './editor/MobileWorkflowEditor'
 import { DiscardDialog } from './editor/DiscardDialog'
 import { useWorkflowEditor } from './editor/useWorkflowEditor'
 import type { WorkflowEditorProps } from './editor/types'
@@ -12,32 +12,36 @@ import './workflows.css'
 
 export function WorkflowEditor(props: WorkflowEditorProps) {
   const editor = useWorkflowEditor(props)
+  const [refresh, setRefresh] = useState(false)
+  const mobile = useMediaQuery('(max-width: 689px)')
   const { workflowId, navigate } = props
   return (
-    <section className="page wf-page wf-editor">
-      <EditorToolbar name={editor.name} workflowId={workflowId} navigate={navigate}
+    <section className="page wf-page wf-editor wf-editor-full">
+      <EditorToolbar name={editor.name} workflowId={workflowId} navigate={navigate} kind={editor.kind} kinds={props.capabilities.kinds}
+        errors={editor.errors} changeName={editor.changeName} changeKind={editor.changeKind}
         loading={editor.loading} loadError={editor.loadError} saving={editor.saving}
-        dirty={editor.dirty} latest={editor.latest} sendSave={editor.sendSave} />
+        dirty={editor.dirty} needsRecovery={editor.needsRecovery} blockedName={editor.savedName !== undefined} latest={editor.latest} sendSave={editor.sendSave} />
       <EditorFeedback loading={editor.loading} loadError={editor.loadError} message={editor.message}
         errors={editor.errors} nodes={editor.nodes} diagnostics={editor.diagnostics} workflowId={workflowId}
         hasConflict={editor.hasConflict} correlationId={editor.correlationId} copied={editor.copied}
-        retryLoad={editor.retryLoad} copyDiagnostics={editor.copyDiagnostics} />
-      {!editor.loading && !editor.loadError && <>
-        <EditorDraftFields nodes={editor.nodes} workflowId={workflowId} name={editor.name}
-          saving={editor.saving} errors={editor.errors} changeName={editor.changeName} />
-        <div className="wf-editor-layout">
-          <OperationPalette kind={editor.kind} imageEnabled={editor.imageEnabled} nodeCount={editor.nodes.length}
-            latest={editor.latest} saving={editor.saving} visibleOperations={editor.visibleOperations}
-            changeKind={editor.changeKind} addBlock={editor.addBlock} />
-          <WorkflowCanvas nodeCount={editor.nodes.length} displayNodes={editor.displayNodes} displayEdges={editor.displayEdges}
-            saving={editor.saving} changeNodes={editor.changeNodes} changeEdges={editor.changeEdges}
-            connect={editor.connect} selectBlock={editor.selectBlock} clearSelection={editor.clearSelection} />
-          <WorkflowInspector current={editor.current} selectedEdge={editor.selectedEdge} selectedErrors={editor.selectedErrors}
-            outgoing={editor.outgoing} chosenTarget={editor.chosenTarget} nodes={editor.nodes} saving={editor.saving}
-            changeBlockTitle={editor.changeBlockTitle} changeParameter={editor.changeParameter} selectTarget={editor.selectTarget}
-            connect={editor.connect} removeBlock={editor.removeBlock} removeConnection={editor.removeConnection} />
-        </div>
-      </>}
+        retryLoad={editor.retryLoad} requestRefresh={() => setRefresh(true)} copyDiagnostics={editor.copyDiagnostics} />
+      {editor.recoveryNotice && <div role="status" className="panel wf-state">{editor.recoveryNotice}</div>}
+      {editor.savedName !== undefined && <div role="alert" className="panel wf-state">
+        The workflow was created as “{editor.savedName}”. Your edited name “{editor.name}” cannot be submitted as a new version. Continue using the saved name to keep editing the graph.
+        <Button onClick={editor.acceptSavedName}>Use saved name</Button>
+      </div>}
+      {!editor.loading && !editor.loadError && (mobile ? <MobileWorkflowEditor editor={editor} /> : <DesktopWorkflowEditor editor={editor} />)}
+      <Dialog open={editor.pendingKind !== null} onClose={editor.cancelKind} aria-labelledby="format-confirm-title">
+        <DialogTitle id="format-confirm-title">Change input format?</DialogTitle>
+        <DialogContent>Changing to {editor.pendingKind} removes the incompatible operations from this draft. The last saved version is not changed.</DialogContent>
+        <DialogActions><Button onClick={editor.cancelKind}>Keep current format</Button><Button onClick={editor.confirmKind} color="error">Change format</Button></DialogActions>
+      </Dialog>
+      <Dialog open={refresh} onClose={() => setRefresh(false)} aria-labelledby="refresh-version-title">
+        <DialogTitle id="refresh-version-title">Reload latest version?</DialogTitle>
+        <DialogContent>Reloading the latest saved graph will discard your unsaved changes.</DialogContent>
+        <DialogActions><Button autoFocus onClick={() => setRefresh(false)}>Keep draft</Button>
+          <Button onClick={() => { setRefresh(false); editor.refreshLatest() }} color="error">Discard and reload</Button></DialogActions>
+      </Dialog>
       <DiscardDialog open={editor.leaveRequested} stay={editor.stay} discardDraft={editor.discardDraft} />
     </section>
   )

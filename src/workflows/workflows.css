@@ -77,9 +77,7 @@
   justify-content: flex-end;
 }
 
-.wf-card-label,
-.wf-narrow-note,
-.wf-graph-preview {
+.wf-card-label {
   display: none;
 }
 
@@ -94,38 +92,6 @@
   white-space: nowrap;
 }
 
-.wf-crumb,
-.wf-editor-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.wf-crumb {
-  color: var(--muted, #aaa);
-  font-size: 12px;
-}
-
-.wf-crumb button {
-  color: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.wf-editor-title {
-  gap: 12px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.wf-editor-title h1 {
-  overflow-wrap: anywhere;
-}
-
 .wf-version,
 .wf-block-status {
   border-radius: 5px;
@@ -135,43 +101,17 @@
   font-size: 11px;
 }
 
-.wf-editor-layout {
-  display: grid;
-  grid-template-columns: minmax(130px, 185px) minmax(0, 1fr) minmax(210px, 252px);
-  align-items: stretch;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.wf-palette,
 .wf-inspector,
 .wf-diagnostics {
   padding: 11px;
 }
 
-.wf-editor-layout h2 {
-  margin: 0 0 4px;
-  font-size: 15px;
-  line-height: 1.3;
-}
-
-.wf-caption,
-.wf-canvas-header {
+.wf-caption {
   color: var(--muted, #aaa);
   font-size: 11px;
   text-transform: uppercase;
-}
-
-.wf-caption {
   display: block;
   margin-bottom: 7px;
-}
-
-.wf-palette > .MuiButton-root {
-  display: flex;
-  width: 100%;
-  justify-content: flex-start;
-  margin-bottom: 4px;
 }
 
 .wf-field {
@@ -180,10 +120,6 @@
   min-width: 0;
   font-size: 12px;
   margin-bottom: 7px;
-}
-
-.wf-editor > .wf-field {
-  max-width: 300px;
 }
 
 .wf-field input,
@@ -229,34 +165,6 @@
   background: var(--bg, #181818);
 }
 
-.wf-canvas-header,
-.wf-canvas-note,
-.wf-canvas-empty {
-  z-index: 2;
-  position: absolute;
-  pointer-events: none;
-}
-
-.wf-canvas-header {
-  inset: 8px 10px auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.wf-canvas-note {
-  bottom: 9px;
-  left: 39px;
-  right: 10px;
-  font-size: 11px;
-}
-
-.wf-canvas-empty {
-  inset: 44% 10px auto;
-  text-align: center;
-  margin: 0;
-}
-
 .wf-canvas .react-flow {
   position: absolute;
   inset: 0;
@@ -279,17 +187,6 @@
   background: var(--surface, #202020);
   color: var(--text, #ececec);
   border: 1px solid var(--border, #3c3c3c);
-}
-
-.wf-block-title {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 7px;
-}
-
-.wf-block-title svg {
-  flex: 0 0 auto;
 }
 
 .wf-block strong {
@@ -323,47 +220,10 @@
   margin-top: 9px;
 }
 
-.wf-connect {
-  display: flex;
-  align-items: end;
-  gap: 5px;
-}
-
-.wf-connect .wf-field {
-  flex: 1;
-  margin-bottom: 0;
-}
-
-@media (max-width: 980px),
-       (max-width: 1180px) and (pointer: coarse),
-       (max-width: 1180px) and (any-pointer: coarse) {
-  .wf-editor-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .wf-palette {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .wf-palette h2,
-  .wf-palette .wf-caption,
-  .wf-palette > .MuiButton-root {
-    margin: 0;
-  }
-
-  .wf-palette > .MuiButton-root {
-    width: auto;
-  }
-}
-
 @media (pointer: coarse), (any-pointer: coarse), (max-width: 650px) {
   .wf-page .MuiButton-root,
   .wf-dialog .MuiButton-root,
-  .wf-field :is(input, select),
-  .wf-crumb button {
+  .wf-field :is(input, select) {
     min-width: var(--touch-target, 44px);
     min-height: var(--touch-target, 44px);
   }
@@ -378,37 +238,9 @@
     height: var(--touch-target, 44px);
   }
 
-  .wf-canvas-note {
-    left: calc(var(--touch-target, 44px) + 24px);
-  }
 }
 
 @media (max-width: 650px), (max-width: 900px) and (max-height: 500px) and (pointer: coarse) {
-  .wf-page .wf-authoring,
-  .wf-editor > .wf-field,
-  .wf-editor-layout {
-    display: none;
-  }
-
-  .wf-narrow-note,
-  .wf-graph-preview {
-    display: block;
-  }
-
-  .wf-graph-preview ul {
-    display: grid;
-    gap: 8px;
-    padding: 0;
-    margin: 0;
-    list-style: none;
-  }
-
-  .wf-graph-preview li {
-    display: grid;
-    gap: 2px;
-    overflow-wrap: anywhere;
-  }
-
   .wf-table thead {
     position: absolute;
     width: 1px;
@@ -491,4 +323,55 @@ button.wf-title-button:not(.MuiButtonBase-root):hover { background: transparent;
 @media (max-width: 689px), (pointer: coarse) {
   button.wf-title-button:not(.MuiButtonBase-root) { min-height: 44px; min-width: 44px; }
   .wf-view-controls { margin-inline-start: 0; }
+}
+
+/* R2 focused editor: a toolbar, one canvas, and transient controls. */
+.wf-editor-full { min-height: calc(100dvh - 54px); width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; }
+.wf-editor-toolbar { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.wf-editor-path { display: flex; align-items: center; gap: 8px; flex: 1 1 300px; min-width: 0; }
+.wf-editor-path h1 { font-size: 16px; line-height: 1.3; min-width: 0; overflow-wrap: anywhere; }
+button.wf-editor-crumb:not(.MuiButtonBase-root) { background: transparent; padding: 6px 8px; border: 1px solid var(--line); font-weight: 500; color: var(--muted); min-height: 40px; }
+.wf-editor-name { min-width: 0; flex: 1 1 auto; }
+.wf-editor-name input { width: 100%; max-width: 370px; min-height: 40px; padding: 6px 10px; font-weight: 600; background: var(--panel); border-color: var(--line); }
+.wf-editor-toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wf-format-control { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); padding: 0 8px; border-radius: 10px; min-height: 40px; color: var(--muted); }
+.wf-format-control select { min-width: 70px; padding: 4px 3px; border: 0; background: transparent; font-weight: 600; }
+.wf-editor-save.MuiButton-root { min-height: 40px; padding-inline: 20px; border-radius: 9px; }
+.wf-desktop-editor { position: relative; flex: 1 1 auto; min-width: 0; min-height: 470px; display: flex; }
+.wf-desktop-editor .wf-canvas-full { flex: 1 1 auto; min-width: 0; min-height: max(410px, calc(100dvh - 142px)); border-radius: 12px; background: var(--canvas); }
+.wf-canvas-count { position: absolute; right: 16px; bottom: 12px; z-index: 2; pointer-events: none; font-size: 12px; }
+.wf-canvas-add { position: absolute; top: 16px; left: 16px; z-index: 3; display: grid; justify-items: center; gap: 10px; }
+.wf-canvas-add .MuiButton-root { background: var(--panel); min-height: 44px; border-color: var(--line); box-shadow: 0 2px 5px #0001; }
+.wf-canvas-add--first { top: 50%; left: 50%; transform: translate(-50%,-50%); }
+.wf-canvas-add--first .MuiButton-root { border-radius: 99px; padding: 10px 20px; font-size: 14px; }
+.wf-canvas-add--first span.muted { font-size: 12px; white-space: nowrap; }
+.wf-block { width: max-content; min-width: 128px; max-width: 170px; padding: 0; border-radius: 12px; box-shadow: 0 2px 5px #0001; }
+.wf-block-trigger:not(.MuiButtonBase-root) { border: 0; background: transparent; color: var(--text); width: 100%; min-width: 128px; max-width: 170px; min-height: 94px; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 7px; }
+.wf-block-trigger strong { display: block; min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; font-size: 13px; }
+.wf-block-trigger small { white-space: normal; overflow-wrap: anywhere; }
+.wf-block-symbol { color: var(--primary); background: color-mix(in srgb,var(--primary) 12%,transparent); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; }
+.wf-block-selected, .wf-canvas .react-flow__node:focus-visible .wf-block { outline: 2px solid var(--primary); outline-offset: 2px; }
+.wf-inspector-overlay { padding: 0; }
+.wf-inspector-overlay .wf-inspector-actions { display: flex; flex-wrap: wrap; align-items: center; }
+.wf-canvas-full .react-flow__edge-interaction { pointer-events: none; }
+@media(max-width: 689px), (pointer:coarse) {
+  button.wf-editor-crumb:not(.MuiButtonBase-root), .wf-editor-name input, .wf-format-control select, .wf-editor-save.MuiButton-root { min-height: 44px; }
+  .wf-format-control select, .wf-editor-name input { font-size: 16px; }
+}
+@media(max-width: 689px) {
+  .wf-editor-full { padding: 8px 12px 16px; min-height: calc(100dvh - 52px); }
+  .wf-editor-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+  .wf-editor-path { width: 100%; }
+  .wf-editor-toolbar-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+  .wf-editor-toolbar-actions .wf-version { margin: 0; justify-self: start; overflow-wrap: anywhere; }
+  .wf-format-control { gap: 4px; padding-inline: 5px; font-size: 11px; }
+  .wf-format-control select { min-width: 56px; padding-inline: 0; font-size: 14px; }
+  .wf-editor-save.MuiButton-root { padding-inline: 12px; }
+
+}
+
+.wf-canvas-full .react-flow__controls-button { width: 36px; height: 36px; color: var(--text); }
+.wf-canvas-full .react-flow__controls-button svg { width: 16px; height: 16px; max-width: 16px; max-height: 16px; fill: currentColor; }
+@media (pointer:coarse) {
+  .wf-canvas-full .react-flow__controls-button { width: 44px; height: 44px; }
 }

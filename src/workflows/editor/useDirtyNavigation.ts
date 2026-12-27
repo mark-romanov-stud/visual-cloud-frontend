@@ -6,10 +6,11 @@ interface LeaveIntent {
   resume?: () => void
 }
 
-export function useDirtyNavigation(navigate: WorkflowEditorProps['navigate'], initiallyDirty = false) {
+export function useDirtyNavigation(navigate: WorkflowEditorProps['navigate'], initiallyDirty = false, onDiscard?: () => void) {
   const [dirty, setDirty] = useState(initiallyDirty)
   const [leaveTo, setLeaveTo] = useState<LeaveIntent | null>(null)
   const dirtyRef = useRef(initiallyDirty)
+  const editorPath = useRef(window.location.pathname)
 
   useEffect(() => {
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -21,7 +22,7 @@ export function useDirtyNavigation(navigate: WorkflowEditorProps['navigate'], in
       if (!dirtyRef.current || !(event instanceof CustomEvent)) return
       const path: unknown = event.detail?.path
       const resume: unknown = event.detail?.resume
-      if (typeof path === 'string' && path !== window.location.pathname) {
+      if (typeof path === 'string' && path !== editorPath.current) {
         event.preventDefault()
         setLeaveTo({ path, ...(typeof resume === 'function' ? { resume: () => resume() } : {}) })
       }
@@ -46,7 +47,8 @@ export function useDirtyNavigation(navigate: WorkflowEditorProps['navigate'], in
 
   function discardDraft() {
     if (!leaveTo) return
-    dirtyRef.current = false
+    clearDirty()
+    onDiscard?.()
     setLeaveTo(null)
     if (leaveTo.resume) leaveTo.resume()
     else navigate(leaveTo.path)

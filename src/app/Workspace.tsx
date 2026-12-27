@@ -17,6 +17,7 @@ export function Workspace({ session, path, signOut }: {
   const route = resolveWorkspaceRoute(path)
   const research = route.kind === 'research'
   const historyView = route.kind === 'history'
+  const focused = route.kind === 'editor' || route.kind === 'launch'
 
   useEffect(() => {
     if (acceptedRunId && path !== `/runs/${encodeURIComponent(acceptedRunId)}`) setAcceptedRunId(null)
@@ -44,13 +45,13 @@ export function Workspace({ session, path, signOut }: {
     }
   }
 
-  return <div className={collapsed ? 'workspace workspace--collapsed' : 'workspace'}>
+  return <div className={focused ? 'workspace workspace--focused' : collapsed ? 'workspace workspace--collapsed' : 'workspace'}>
     <a className="skip" href="#main-content">Skip to content</a>
-    <WorkspaceNavigation session={session} collapsed={collapsed} toggle={() => setCollapsed(value => !value)}
+    <WorkspaceNavigation session={session} focused={focused} collapsed={!focused && collapsed} toggle={() => setCollapsed(value => !value)}
       research={research} history={historyView} signingOut={signingOut} logout={logout} />
     <div className="workspace-main">
-      <header className="topbar"><span>Workspace</span>
-        <div className="topbar-actions">{isMock && <ModeBadge />}<ThemeToggle /></div></header>
+      {!focused && <header className="topbar"><span>Workspace</span>
+        <div className="topbar-actions">{isMock && <ModeBadge />}<ThemeToggle /></div></header>}
       {error && <Feedback className="session-error error" kind="alert">{error}</Feedback>}
       <main id="main-content" tabIndex={-1} key={path}>
         <WorkspaceRouteView route={route} session={session} acceptedRunId={acceptedRunId} openAcceptedRun={openAcceptedRun} />

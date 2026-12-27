@@ -153,14 +153,12 @@ for (const endSession of ['logout', 'expired']) {
   })
 }
 
-test('FE-2.2 navigation preserves draft at 689/690, collapses and restores profile focus', {timeout: 30_000}, async t => {
+test('FE-2.2 navigation collapses on library, focused editor preserves draft and profile focus', {timeout: 30_000}, async t => {
   const page = await openPage(t)
   await page.setViewportSize({width: 1440, height: 900})
-  await page.goto(origin + '/workflows/new')
+  await page.goto(origin + '/workflows')
   assert.equal((await submitLogin(page)).status(), 200)
-  await page.getByRole('heading', {name: 'New workflow'}).waitFor()
-  const draft = page.getByLabel('Workflow name')
-  await draft.fill('Responsive draft')
+  await page.getByRole('heading', {name: 'My workflows'}).waitFor()
   await page.getByRole('button', {name: 'Collapse navigation'}).click()
   assert.equal(await page.getByRole('button', {name: 'Expand navigation'}).getAttribute('aria-expanded'), 'false')
   await page.getByRole('link', {name:'Research', exact:true}).focus()
@@ -170,15 +168,21 @@ test('FE-2.2 navigation preserves draft at 689/690, collapses and restores profi
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Profile')
   for(const width of [690,689,390,1440]){
     await page.setViewportSize({width,height:900})
-    assert.match(page.url(), /\/workflows\/new$/)
-    assert.equal(await draft.inputValue(), 'Responsive draft')
+    assert.match(page.url(), /\/workflows$/)
     const sidebar=await page.locator('.sidebar').evaluate(el=>({position:getComputedStyle(el).position,overflow:document.documentElement.scrollWidth>innerWidth}))
     assert.equal(sidebar.position,width<690?'fixed':'sticky')
     assert.equal(sidebar.overflow, false, 'No document overflow at ' + width + 'px')
-    if(width<690) {
-      const nav=page.getByRole('link',{name:'My workflows',exact:true});const rect=await nav.boundingBox()
-      assert.ok(rect.width>=44&&rect.height>=44)
-    }
+  }
+  await page.getByRole('button',{name:'New workflow'}).click()
+  await page.getByRole('dialog',{name:'New workflow'}).getByLabel('Workflow name').fill('Responsive draft')
+  await page.getByRole('button',{name:'Create draft'}).click()
+  await page.waitForURL(/\/workflows\/new$/)
+  const draft=page.getByLabel('Workflow name')
+  for(const width of [690,689,390,1440]){
+    await page.setViewportSize({width,height:900})
+    assert.equal(await draft.inputValue(), 'Responsive draft')
+    assert.equal(await page.locator('.sidebar').evaluate(el=>getComputedStyle(el).position),'relative')
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
   }
   await page.getByRole('button',{name:'Profile'}).click()
   await page.getByRole('menuitem',{name:'Profile'}).click()

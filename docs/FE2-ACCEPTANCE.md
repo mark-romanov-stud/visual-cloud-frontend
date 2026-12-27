@@ -176,3 +176,54 @@ Final combined R1 verification: **65/65** tests passed, zero skipped.
 Offline B2/NFR03 evaluator: 2/2; TypeScript, ESLint and connected build passed
 without warnings. The local frontend R1 implementation is complete. Joint
 INT-01 and INT-02 still require PR agreement and the real multi-page dataset.
+
+## R2 draft foundation (FE-2.5a)
+
+The route now owns one atomic DraftState (name, input kind, nodes, edges,
+saved version, selection). Order is derived from the directed chain, not
+array position or visual coordinates. Appending connects the terminal block;
+deleting reconnects adjacent blocks; moving a block swaps its two canvas
+slots and rewrites edges while preserving IDs and parameter values. Unsupported
+operations, malformed chains and the 31st block are rejected. Explicit input
+format confirmation is required to clear incompatible steps; the last saved
+version remains valid until a new successful Save. The existing optimistic
+version check and idempotent retry/lookup flow are retained. The dirty guard
+also handles browser Back/Forward through the internal history index.
+
+The related draft model/browser tests cover first/middle/last deletion, reorder,
+position collision, 30-block limit, format cancel/confirm, typed connections,
+save/reopen, stale version conflict, lost save response and Escape versus
+confirmed Back navigation. All targeted failures were corrected and rerun;
+TypeScript and ESLint pass. No live staging data was created.
+
+## R2 desktop editor checkpoint
+
+FE-2.5b replaces the permanent operation palette/inspector with a focused
+full-width editor route, breadcrumb and Input format/Create/Save toolbar,
+right-click or keyboard-accessible catalog, and anchored operation settings.
+The existing React Flow graph, draft controller, selection/validation
+and recovery remain intact. Create/Save returns to the updated library;
+Play prepares the immutable saved version. Global navigation and the
+profile/logout guard remain available in a compact header.
+Desktop regression covered context menu, keyboard settings, long titles,
+canonical edge persistence, stale conflict, lost save, and explicit format
+confirmation. Mobile integration is checked separately.
+
+## R2 combined desktop/mobile editor (FE-2.5c)
+
+The mobile editor component and CSS were independently implemented at
+`12e0760`, then integrated at `bcad4ea`. The breakpoint switches between
+desktop and mobile views while the route owns a single controller. The
+mobile vertical chain uses the same operation catalogue and parameter
+validation, with add/settings bottom sheets, move up/down and delete.
+Desktop settings open beside the selected node when space permits,
+otherwise the overlay remains inside the viewport. The toolbar is shared.
+
+The integrated regression passed 26/26 targeted checks, including real
+local mock Save→library→Play, canonical order after reordering/deleting,
+desktop-to-phone and phone-to-desktop parameter/selection preservation,
+320 px no overflow, 44 px controls, Escape focus restoration, CSV and
+IMAGE catalogue handling, and no resize-triggered network writes or dirty
+changes. Nine related component/mobile checks passed after visual toolbar
+and overlay improvements. Local screenshots are recorded in
+`submission-fe2/r2-desktop` and `submission-fe2/r2-mobile`.

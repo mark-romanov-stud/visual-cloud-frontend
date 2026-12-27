@@ -38,7 +38,7 @@ function block(page, name) {
 }
 
 function saveButton(page) {
-  return page.getByRole('button', { name: 'Save', exact: true })
+  return page.getByRole('button', { name: /^(Save|Create)$/ })
 }
 
 function uniqueTitle() {
@@ -50,24 +50,34 @@ async function newEditor(page, title) {
   await page.getByLabel('Workflow name').fill(title)
 }
 
+async function closeSettings(page) {
+  const panel=page.getByRole('dialog',{name:'Block settings',exact:true})
+  if(await panel.count()) {
+    await panel.getByRole('button',{name:'Done',exact:true}).click()
+    await panel.waitFor({state:'hidden'})
+  }
+}
+async function configureBlock(page,name) {
+  await closeSettings(page)
+  await page.getByRole('button',{name:'Configure '+name,exact:true}).click()
+  await page.getByRole('dialog',{name:'Block settings',exact:true}).waitFor()
+}
 async function addBlock(page, operation) {
-  await page.getByRole('button', { name: `Add ${operation} block` }).click()
+  await closeSettings(page)
+  await page.getByRole('button',{name:/^Add (first )?node$/}).click()
+  await page.getByRole('menuitem', { name: `Add ${operation} block` }).click()
+  await page.getByRole('dialog',{name:'Block settings',exact:true}).waitFor()
 }
-
-async function connectBlocks(page, source, target) {
-  await block(page, source).click()
-  await page.getByLabel('Connect to').selectOption({ label: target })
-  await page.getByRole('button', { name: 'Connect', exact: true }).click()
-}
+async function saveDraft(page){await closeSettings(page);await saveButton(page).click()}
 
 async function createSingleBlockWorkflow(page, title) {
   await newEditor(page, title)
   await addBlock(page, 'Validate')
-  await saveButton(page).click()
-  await page.waitForURL(/\/launch$/)
-  const match = /\/workflows\/([^/]+)\/versions\/([^/]+)\/launch$/.exec(page.url())
-  assert.ok(match)
-  return { workflowId: match[1], versionId: match[2] }
+  const saved = page.waitForResponse(r=>r.url()===apiPath('/workflows')&&r.request().method()==='POST')
+  await saveDraft(page)
+  const result=await (await saved).json()
+  await page.waitForURL(/\/workflows$/)
+  return { workflowId: result.workflow.id, versionId: result.version.id }
 }
 
 test('VCP-01-03 · list loading, retry and empty state', async (t) => {
@@ -182,11 +192,12 @@ test('A02 · a four-block graph saves and reopens with canonical parameters and 
   assert.equal(await page.getByLabel('Workflow name').inputValue(), title)
   assert.equal(writes.length, 0, 'Draft creation does not create a server workflow')
   for (const operation of ['Validate', 'Filter', 'Transform', 'Export']) await addBlock(page, operation)
-  await connectBlocks(page, 'Validate', 'Filter')
-  await connectBlocks(page, 'Filter', 'Transform')
+  await configureBlock(page, 'Filter')
   await page.getByLabel('Value', { exact: true }).fill('10.25')
-  await connectBlocks(page, 'Transform', 'Export')
-  await saveButton(page).click()
+  await page.waitForFunction(() => document.querySelectorAll('.react-flow__edge').length === 3)
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
+  await page.getByRole('button',{name:'Open '+title,exact:true}).click()
   await page.waitForURL(/\/launch$/)
   const versionId = /\/versions\/([^/]+)\/launch/.exec(page.url())?.[1]
   assert.ok(versionId)
@@ -200,11 +211,11 @@ test('A02 · a four-block graph saves and reopens with canonical parameters and 
 
   await page.goto(origin + '/workflows')
   await page.getByRole('button', { name: 'Edit ' + title }).click()
-  await block(page, 'Filter').click()
+  await configureBlock(page, 'Filter')
   assert.equal(await page.getByLabel('Value', { exact: true }).inputValue(), '10.25')
   assert.equal(await page.locator('.react-flow__edge').count(), 3)
   await page.getByText('Changes saved · v1').waitFor()
-  assert.ok(await page.getByRole('button', { name: 'Prepare run' }).isEnabled())
+  assert.equal(await page.getByRole('button', { name: 'Prepare run' }).count(),0)
 })
 
 test('A03 · draft validation rejects empty, oversized, cyclic and incompatible graphs', () => {
@@ -229,8 +240,9 @@ test('A03 · local and server diagnostics keep the draft visible', { timeout: 30
   await addBlock(page, 'Filter')
   const threshold = page.getByLabel(/^Value/)
   await threshold.fill('')
-  await saveButton(page).click()
+  await saveDraft(page)
   await page.getByRole('alert').filter({ hasText: 'Enter a numeric value.' }).waitFor()
+  await configureBlock(page,'Filter')
   assert.equal(await threshold.inputValue(), '')
   assert.equal(await threshold.getAttribute('aria-invalid'), 'true')
 
@@ -254,12 +266,13 @@ test('A03 · local and server diagnostics keep the draft visible', { timeout: 30
     })
   })
   await threshold.fill('15')
-  await saveButton(page).click()
+  await saveDraft(page)
   await page.getByRole('alert').filter({ hasText: 'Use a supported threshold.' }).waitFor()
+  assert.ok(await page.getByRole('button', { name: /Copy diagnostics ID/ }).isVisible())
+  await configureBlock(page,'Filter')
   assert.equal(await threshold.inputValue(), '15')
   assert.equal(await threshold.getAttribute('aria-invalid'), 'true')
-  assert.ok(await page.getByRole('button', { name: /Copy diagnostics ID/ }).isVisible())
-  assert.ok(await page.getByRole('button', { name: 'Prepare run' }).isDisabled())
+  assert.equal(await page.getByRole('button', { name: 'Prepare run' }).count(),0)
 })
 
 test('A03 · two editors preserve a stale draft on version conflict', { timeout: 45_000 }, async (t) => {
@@ -269,17 +282,20 @@ test('A03 · two editors preserve a stale draft on version conflict', { timeout:
   const second = await context.newPage()
   second.setDefaultTimeout(8_000)
   await Promise.all([page.goto(path), second.goto(path)])
+  await Promise.all([configureBlock(page,'Validate'),configureBlock(second,'Validate')])
   await Promise.all([
     page.getByLabel('Display name').fill('First draft'),
     second.getByLabel('Display name').fill('Second draft'),
   ])
-  await saveButton(page).click()
-  await page.waitForURL(/\/launch$/)
-  await saveButton(second).click()
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
+  await saveDraft(second)
   await second.getByRole('alert').filter({ hasText: 'A newer version is available.' }).waitFor()
-  assert.equal(await second.getByLabel('Display name').inputValue(), 'Second draft')
   const review = second.getByRole('link', { name: 'Review the latest version in a new tab' })
   assert.equal(await review.getAttribute('target'), '_blank')
+  await configureBlock(second,'Second draft')
+  assert.equal(await second.getByLabel('Display name').inputValue(), 'Second draft')
+  await closeSettings(second)
 
   const oldVersion = await page.request.get(apiPath('/workflow-versions/' + ids.versionId))
   assert.equal(oldVersion.status(), 200)
@@ -290,7 +306,17 @@ test('A03 · two editors preserve a stale draft on version conflict', { timeout:
   await dialog.waitFor()
   await second.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
+  await configureBlock(second,'Second draft')
   assert.equal(await second.getByLabel('Display name').inputValue(), 'Second draft')
+  await closeSettings(second)
+  await second.getByRole('button', { name: 'Reload latest version' }).click()
+  const refresh = second.getByRole('dialog', { name: 'Reload latest version?' })
+  await refresh.getByRole('button', { name: 'Keep draft' }).click()
+  await block(second, 'Second draft').waitFor()
+  await second.getByRole('button', { name: 'Reload latest version' }).click()
+  await refresh.getByRole('button', { name: 'Discard and reload' }).click()
+  await block(second, 'First draft').waitFor()
+  await second.getByText('Changes saved · v2', { exact: true }).waitFor()
 })
 
 test('A03 · lost response after commit recovers through Save lookup without a duplicate', { timeout: 30_000 }, async (t) => {
@@ -311,8 +337,8 @@ test('A03 · lost response after commit recovers through Save lookup without a d
     lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
     await route.continue()
   })
-  await saveButton(page).click()
-  await page.waitForURL(/\/launch$/)
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
   assert.equal(keys.length, 1)
   assert.deepEqual(lookups, keys)
   const found = await page.request.get(apiPath('/workflow-saves/' + keys[0]))
@@ -320,9 +346,387 @@ test('A03 · lost response after commit recovers through Save lookup without a d
   const { result } = await found.json()
   assert.equal(result.workflow.name, title)
   assert.equal(result.version.version, 1)
+  await page.getByRole('button',{name:'Open '+title,exact:true}).click()
+  await page.waitForURL(/\/launch$/)
   assert.equal(page.url(), origin + '/workflows/' + result.workflow.id + '/versions/' + result.version.id + '/launch')
   const workflows = await page.request.get(apiPath('/workflows'))
   assert.equal(workflows.status(), 200)
   const { items } = await workflows.json()
   assert.deepEqual(items.filter(item => item.name === title).map(item => item.id), [result.workflow.id])
+})
+
+test('FE-2.5a: editor moves a step and heals deletion, saved edges follow new sequence', async t=>{
+  const {page}=await mockSession(t)
+  await newEditor(page,uniqueTitle())
+  for(const name of ['Validate','Filter','Transform','Export']) await addBlock(page,name)
+  await configureBlock(page,'Transform')
+  await page.getByRole('button',{name:'Move earlier'}).click()
+  await configureBlock(page,'Filter')
+  await page.getByRole('button',{name:'Delete block'}).click()
+  await page.waitForFunction(()=>document.querySelectorAll('.react-flow__edge').length===2)
+  const save=page.waitForResponse(r=>r.url()===apiPath('/workflows')&&r.request().method()==='POST')
+  await saveDraft(page)
+  const response=await save
+  assert.equal(response.status(),201)
+  const graph=response.request().postDataJSON().graph
+  const titles=new Map(graph.nodes.map(n=>[n.client_id,n.title]))
+  assert.deepEqual(graph.edges.map(e=>[titles.get(e.source_client_id),titles.get(e.target_client_id)]),
+    [['Validate','Transform'],['Transform','Export']])
+})
+
+test('FE-2.5a: changing input format requires explicit confirmation, cancel preserves draft', async t=>{
+  const {page}=await mockSession(t)
+  const session=fixtures.scenarios.find(s=>s.id==='session-active').response
+  await page.route(apiPath('/auth/session'),route=>route.fulfill({json:{...session,capabilities:{...session.capabilities,supported_input_kinds:['CSV','IMAGE'],supported_image_formats:['JPEG','PNG'],max_image_pixels:20000000}}}))
+  const image={...fixtures.operations.items[0],id:randomUUID(),code:'resize',title:'Resize',input_kind:'IMAGE',output_kind:'IMAGE',parameter_contract:{}}
+  await page.route(apiPath('/operations?input_kind=IMAGE'),route=>route.fulfill({json:{items:[image],next_cursor:null}}))
+  await newEditor(page,uniqueTitle())
+  await addBlock(page,'Validate')
+  await closeSettings(page)
+  await page.getByLabel('Input format',{exact:true}).selectOption('IMAGE')
+  const confirm=page.getByRole('dialog',{name:'Change input format?'})
+  await confirm.waitFor()
+  await confirm.getByRole('button',{name:'Keep current format'}).click()
+  await confirm.waitFor({state:'hidden'})
+  assert.equal(await page.getByLabel('Input format',{exact:true}).inputValue(),'CSV')
+  await block(page,'Validate').waitFor()
+  await closeSettings(page)
+  await page.getByLabel('Input format',{exact:true}).selectOption('IMAGE')
+  await confirm.getByRole('button',{name:'Change format',exact:true}).click()
+  await page.getByRole('button',{name:/^Add (first )?node$/}).click()
+  await page.getByRole('menuitem',{name:'Add Resize block'}).waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(await block(page,'Validate').count(),0)
+  assert.equal(await page.getByLabel('Input format',{exact:true}).inputValue(),'IMAGE')
+})
+
+test('FE-2.5a: browser Back requires explicit discard and preserves draft on Escape', async t=>{
+  const {page}=await mockSession(t)
+  await page.goto(origin+'/workflows')
+  await page.getByRole('button',{name:'New workflow'}).click()
+  await page.getByRole('dialog',{name:'New workflow'}).getByLabel('Workflow name').fill('Browser back draft')
+  await page.getByRole('button',{name:'Create draft'}).click()
+  await page.getByLabel('Workflow name').waitFor()
+  await addBlock(page,'Validate')
+  await closeSettings(page)
+  await page.evaluate(()=>history.back())
+  const discard=page.getByRole('dialog',{name:'Discard unsaved changes?'})
+  await discard.waitFor()
+  await page.keyboard.press('Escape')
+  await discard.waitFor({state:'hidden'})
+  await page.waitForURL(/\/workflows\/new$/)
+  assert.equal(await page.getByLabel('Workflow name').inputValue(),'Browser back draft')
+  await block(page,'Validate').waitFor()
+  await page.evaluate(()=>history.back())
+  await discard.waitFor()
+  await discard.getByRole('button',{name:'Discard draft'}).click()
+  await page.waitForURL(/\/workflows$/)
+  await page.getByRole('heading',{name:'My workflows'}).waitFor()
+})
+
+test('FE-2.5b: context menu and keyboard-accessible node settings, no permanent panels', async t=>{
+  const {page}=await mockSession(t)
+  await newEditor(page,uniqueTitle())
+  const canvas=page.getByRole('region',{name:'Workflow graph'})
+  await canvas.locator('.react-flow__pane').click({button:'right',position:{x:80,y:80}})
+  await page.getByRole('menuitem',{name:'Add Validate block'}).click()
+  const panel=page.getByRole('dialog',{name:'Block settings'})
+  await panel.waitFor()
+  await page.getByLabel('Display name').fill('A very long operation title that must wrap across multiple lines')
+  await page.getByRole('button',{name:'Done',exact:true}).click()
+  await panel.waitFor({state:'hidden'})
+  const control=page.getByRole('button',{name:'Configure A very long operation title that must wrap across multiple lines'})
+  await control.focus()
+  await page.keyboard.press('Enter')
+  await panel.waitFor()
+  await page.keyboard.press('Escape')
+  await panel.waitFor({state:'hidden'})
+  assert.equal(await page.getByLabel('Display name').count(),0)
+  assert.equal(await page.getByRole('complementary',{name:'Operations'}).count(),0)
+  assert.equal(await page.getByRole('button',{name:'Prepare run'}).count(),0)
+})
+
+test('REV-01 · ambiguous create is reconciled before edited graph becomes a new version', async t => {
+  const { page } = await mockSession(t)
+  const title = uniqueTitle()
+  await newEditor(page, title)
+  await addBlock(page, 'Validate')
+  const creates = [], lookups = []
+  let firstLookup = true
+  await page.route(apiPath('/workflows'), async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    creates.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    assert.equal(response.status(), 201)
+    await route.abort()
+  })
+  await page.route('**/api/v1/workflow-saves/*', async route => {
+    lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
+    if (firstLookup) { firstLookup = false; return route.abort() }
+    return route.continue()
+  })
+  await saveDraft(page)
+  await page.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  await configureBlock(page, 'Validate')
+  await page.getByLabel('Display name').fill('Edited after outage')
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows\/[^/]+\/edit$/)
+  await page.getByRole('status').filter({ hasText: 'Earlier save confirmed' }).waitFor()
+  await block(page, 'Edited after outage').waitFor()
+  assert.equal(creates.length, 1)
+  assert.deepEqual(lookups, [creates[0].request_key, creates[0].request_key])
+  const path = new URL(page.url()).pathname.replace('/edit', '/versions')
+  const original = await page.request.get(apiPath('/workflow-saves/' + creates[0].request_key))
+  const { result } = await original.json()
+  const second = page.waitForResponse(r => r.url() === apiPath(path) && r.request().method() === 'POST')
+  await saveDraft(page)
+  const response = await second
+  assert.equal(response.status(), 201)
+  assert.equal(response.request().postDataJSON().base_version_id, result.version.id)
+  assert.equal(response.request().postDataJSON().graph.nodes[0].title, 'Edited after outage')
+  await page.waitForURL(/\/workflows$/)
+  const library = await (await page.request.get(apiPath('/workflows'))).json()
+  assert.equal(library.items.filter(item => item.name === title).length, 1)
+})
+
+test('REV-01 · ambiguous version save recovers latest base and preserves subsequent edits', async t => {
+  const { page } = await mockSession(t)
+  const ids = await createSingleBlockWorkflow(page, uniqueTitle())
+  const path = `/workflows/${ids.workflowId}/versions`
+  await page.goto(origin + `/workflows/${ids.workflowId}/edit`)
+  await configureBlock(page, 'Validate')
+  await page.getByLabel('Display name').fill('Accepted version')
+  const posts = []
+  await page.route(apiPath(path), async route => {
+    posts.push(route.request().postDataJSON())
+    if (posts.length > 1) return route.continue()
+    const response = await route.fetch()
+    assert.equal(response.status(), 201)
+    await route.abort()
+  })
+  let firstLookup = true
+  await page.route('**/api/v1/workflow-saves/*', route => {
+    if (firstLookup) { firstLookup = false; return route.abort() }
+    return route.continue()
+  })
+  await saveDraft(page)
+  await page.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  await configureBlock(page, 'Accepted version')
+  await page.getByLabel('Display name').fill('Latest local edit')
+  await saveDraft(page)
+  await page.getByRole('status').filter({ hasText: 'Earlier save confirmed as v2' }).waitFor()
+  await block(page, 'Latest local edit').waitFor()
+  assert.equal(posts.length, 1)
+  const { result } = await (await page.request.get(apiPath('/workflow-saves/' + posts[0].request_key))).json()
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
+  assert.equal(posts.length, 2)
+  assert.equal(posts[1].base_version_id, result.version.id)
+  assert.equal(posts[1].graph.nodes[0].title, 'Latest local edit')
+})
+
+test('REV-02/07 · expiry retains same-owner draft and hides it from a different owner', async t => {
+  const { page } = await mockSession(t)
+  const title = uniqueTitle()
+  await page.goto(origin + '/workflows')
+  await page.getByRole('button', { name: 'New workflow' }).click()
+  await page.getByRole('dialog', { name: 'New workflow' }).getByLabel('Workflow name').fill(title)
+  await page.getByRole('button', { name: 'Create draft' }).click()
+  await addBlock(page, 'Validate')
+  await page.getByLabel('Required columns (comma-separated)').fill('price,other')
+  await addBlock(page, 'Export')
+  await page.getByLabel('Display name').fill('Private step')
+  await closeSettings(page)
+  await page.route(apiPath('/workflows'), route => route.request().method() !== 'POST' ? route.continue() : route.fulfill({ status: 401,
+    json: { error: { code: 'AUTH_REQUIRED', message: 'Session expired', field_errors: [] } } }))
+  async function expire() {
+    await saveDraft(page)
+    await page.getByText('Your session ended. Sign in to continue.', { exact: true }).waitFor()
+  }
+  async function login() {
+    await page.getByLabel('Email', { exact: true }).fill('demo@example.test')
+    await page.getByLabel('Password', { exact: true }).fill('demo-password')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  }
+  await expire()
+  await login()
+  await block(page, 'Private step').waitFor()
+  assert.equal(await page.getByLabel('Workflow name').inputValue(), title)
+  await configureBlock(page, 'Validate')
+  assert.equal(await page.getByLabel('Required columns (comma-separated)').inputValue(), 'price,other')
+  await closeSettings(page)
+  await expire()
+  // Simulate a different successful identity in the browser, without involving external auth.
+  await page.route(apiPath('/auth/login'), async route => {
+    const response = await route.fetch()
+    const session = await response.json()
+    await route.fulfill({ response, json: { ...session, user: { ...session.user, id: randomUUID(), username: 'other-owner' } } })
+  })
+  await login()
+  await page.getByRole('button', { name: 'Add first node' }).waitFor()
+  assert.equal(await page.getByLabel('Workflow name').inputValue(), '')
+  assert.equal(await block(page, 'Private step').count(), 0)
+})
+
+test('REV-05 · block display title validates API limit in desktop and mobile', async t => {
+  const { page } = await mockSession(t)
+  await newEditor(page, uniqueTitle())
+  await addBlock(page, 'Validate')
+  await page.getByLabel('Display name').fill('A'.repeat(81))
+  await page.getByText('Use at most 80 characters.', { exact: true }).waitFor()
+  await closeSettings(page)
+  let count = 0
+  await page.route(apiPath('/workflows'), route => { if (route.request().method() === 'POST') count++; return route.continue() })
+  await saveDraft(page)
+  await page.getByRole('alert').filter({ hasText: 'Use at most 80 characters.' }).waitFor()
+  assert.equal(count, 0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: /Edit .*step 1/ }).click()
+  await page.getByText('Use at most 80 characters.', { exact: true }).last().waitFor()
+  await page.getByLabel('Display name').fill('A'.repeat(80))
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await saveButton(page).click()
+  await page.waitForURL(/\/workflows$/)
+  assert.equal(count, 1)
+})
+
+test('REV-01 · lookup 404 replays exact original intent and generic pre-lock 400 does not retire it', async t => {
+  const { page } = await mockSession(t)
+  const title = uniqueTitle()
+  await newEditor(page, title)
+  await addBlock(page, 'Validate')
+  const posts = []
+  await page.route(apiPath('/workflows'), route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    posts.push(route.request().postDataJSON())
+    if (posts.length === 1) return route.abort()
+    if (posts.length === 2) return route.fulfill({ status: 400,
+      json: { error: { code: 'INVALID_REQUEST', message: 'Temporary gateway rejection.', field_errors: [] } } })
+    return route.continue()
+  })
+  await saveDraft(page)
+  await page.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  await configureBlock(page, 'Validate')
+  await page.getByLabel('Display name').fill('Edited after 404')
+  await saveDraft(page)
+  await page.getByRole('alert').filter({ hasText: 'Temporary gateway rejection.' }).waitFor()
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows\/[^/]+\/edit$/)
+  await block(page, 'Edited after 404').waitFor()
+  assert.equal(posts.length, 3)
+  assert.deepEqual(posts[1], posts[0])
+  assert.deepEqual(posts[2], posts[0])
+})
+
+test('REV-01 · pending create reload restores original graph rather than an empty dirty draft', async t => {
+  const { page } = await mockSession(t)
+  const title = uniqueTitle()
+  await newEditor(page, title)
+  await addBlock(page, 'Validate')
+  await page.getByLabel('Display name').fill('Originally submitted')
+  let creates = 0
+  let firstLookup = true
+  await page.route(apiPath('/workflows'), async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    creates++
+    const response = await route.fetch()
+    assert.equal(response.status(), 201)
+    await route.abort()
+  })
+  await page.route('**/api/v1/workflow-saves/*', route => {
+    if (firstLookup) { firstLookup = false; return route.abort() }
+    return route.continue()
+  })
+  await saveDraft(page)
+  await page.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  page.once('dialog', dialog => dialog.accept())
+  await page.reload()
+  await block(page, 'Originally submitted').waitFor()
+  assert.equal(await page.getByLabel('Workflow name').inputValue(), title)
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
+  assert.equal(creates, 1)
+})
+
+test('REV-01 · pending version reload with lookup 404 replays the submitted graph, not old canonical version', async t => {
+  const { page } = await mockSession(t)
+  const ids = await createSingleBlockWorkflow(page, uniqueTitle())
+  await page.goto(origin + `/workflows/${ids.workflowId}/edit`)
+  await configureBlock(page, 'Validate')
+  await page.getByLabel('Display name').fill('Submitted before reload')
+  const posts = []
+  await page.route(apiPath(`/workflows/${ids.workflowId}/versions`), route => {
+    posts.push(route.request().postDataJSON())
+    return posts.length === 1 ? route.abort() : route.continue()
+  })
+  await saveDraft(page)
+  await page.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  page.once('dialog', dialog => dialog.accept())
+  await page.reload()
+  await block(page, 'Submitted before reload').waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Configure Validate', exact: true }).count(), 0)
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
+  assert.equal(posts.length, 2)
+  assert.deepEqual(posts[1], posts[0])
+})
+
+test('REV-01 · separate tabs cannot duplicate, replace or attach an unrelated draft to a pending create', async t => {
+  const { page: first, context } = await mockSession(t)
+  const unrelated = await context.newPage()
+  unrelated.setDefaultTimeout(8_000)
+  const originalName = uniqueTitle(), separateName = uniqueTitle()
+  await newEditor(first, originalName)
+  await addBlock(first, 'Validate')
+  await newEditor(unrelated, separateName)
+  await addBlock(unrelated, 'Export')
+  await closeSettings(unrelated)
+  const posts = [], lookups = []
+  let loseLookup = true
+  await context.route(apiPath('/workflows'), async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    posts.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    assert.equal(response.status(), 201)
+    await route.abort()
+  })
+  await context.route('**/api/v1/workflow-saves/*', route => {
+    lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
+    return loseLookup ? route.abort() : route.continue()
+  })
+  await saveDraft(first)
+  await first.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  await saveDraft(unrelated)
+  await unrelated.getByRole('alert').filter({ hasText: 'belongs to a different draft' }).waitFor()
+  assert.equal(await unrelated.getByLabel('Workflow name').inputValue(), separateName)
+  await block(unrelated, 'Export').waitFor()
+  assert.equal(posts.length, 1)
+  assert.equal(lookups.length, 1)
+
+  const hydrated = await context.newPage()
+  hydrated.setDefaultTimeout(8_000)
+  await hydrated.goto(origin + '/workflows/new')
+  await block(hydrated, 'Validate').waitFor()
+  assert.equal(await hydrated.getByLabel('Workflow name').inputValue(), originalName)
+  loseLookup = false
+  await saveDraft(first)
+  await first.waitForURL(/\/workflows$/)
+  await saveDraft(hydrated)
+  await hydrated.getByRole('alert').filter({ hasText: 'reconciled or replaced in another tab' }).waitFor()
+  assert.equal(posts.length, 1)
+  assert.equal(lookups.length, 2)
+
+  // A new unresolved intent in the same slot must not be adopted by the stale tab either.
+  loseLookup = true
+  await newEditor(first, uniqueTitle())
+  await addBlock(first, 'Export')
+  await saveDraft(first)
+  await first.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  assert.equal(posts.length, 2)
+  assert.notEqual(posts[1].request_key, posts[0].request_key)
+  await saveDraft(hydrated)
+  await hydrated.getByRole('alert').filter({ hasText: 'reconciled or replaced in another tab' }).waitFor()
+  assert.equal(posts.length, 2)
+  assert.equal(lookups.length, 3)
+  assert.equal(await hydrated.getByLabel('Workflow name').inputValue(), originalName)
 })

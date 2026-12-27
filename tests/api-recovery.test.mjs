@@ -155,3 +155,63 @@ test('API deadline includes response body and distinguishes explicit aborts', as
   assert.equal(report.aborted.name, 'AbortError')
   assert.equal(report.reset.name, 'AbortError')
 })
+
+test('Authentication changes revalidate other tabs and abort stale API work', async t => {
+  const context = await browser.newContext(); t.after(() => context.close())
+  const alice = { ...session, user: { ...session.user, id: 'alice', username: 'Alice' } }
+  const bob = { ...session, user: { ...session.user, id: 'bob', username: 'Bob' } }
+  let active = null
+  const checks = new Map()
+  let pendingStarted
+  const started = new Promise(resolve => { pendingStarted = resolve })
+  let release
+  const gate = new Promise(resolve => { release = resolve }); t.after(release)
+  await context.route('**/api/v1/**', async route => {
+    const request = route.request(), path = new URL(request.url()).pathname
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    let answer
+    if (path === '/api/v1/auth/session') {
+      const page = request.frame().page()
+      checks.set(page, (checks.get(page) ?? 0) + 1)
+      answer = active ? { json: active } : { status: 401, json: body('AUTH_REQUIRED') }
+    } else if (path === '/api/v1/auth/login') {
+      active = bob; answer = { json: active }
+    } else if (path === '/api/v1/auth/logout') {
+      active = null; answer = { status: 204 }
+    } else if (path === '/api/v1/auth/registration') answer = { json: { enabled: true } }
+    else if (path === '/api/v1/workflows') answer = { json: { items: [], next_cursor: null } }
+    else if (path === '/api/v1/pending-request') {
+      pendingStarted(); await gate
+      return route.fulfill({ json: {}, headers: cors }).catch(() => {})
+    } else throw new Error('Unexpected request: ' + path)
+    return route.fulfill({ ...answer, headers: cors })
+  })
+  const login = await context.newPage()
+  await login.goto(origin + '/login')
+  await login.getByRole('heading', { name: 'Welcome back' }).waitFor()
+  // The shared session is restored as Alice in another tab; the first tab still
+  // has its earlier guest UI. Logging in there as Bob rotates the shared cookie.
+  active = alice
+  const workspace = await context.newPage()
+  await workspace.goto(origin + '/workflows')
+  await workspace.getByText('Alice', { exact: true }).waitFor()
+  const outcome = workspace.evaluate(async () => {
+    const { api } = await import('/src/api.ts')
+    try { await api.request('auth', '/pending-request', value => value); return 'completed' }
+    catch (error) { return error.name }
+  })
+  await started
+  await login.getByLabel('Email', { exact: true }).fill('bob@example.invalid')
+  await login.getByLabel('Password', { exact: true }).fill('example-password-15')
+  await login.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await workspace.getByText('Bob', { exact: true }).waitFor()
+  assert.equal(await workspace.getByText('Alice', { exact: true }).count(), 0)
+  assert.equal(await outcome, 'AbortError')
+  release()
+  await login.getByRole('button', { name: 'Profile' }).click()
+  await login.getByRole('menuitem', { name: 'Log out' }).click()
+  await workspace.getByRole('heading', { name: 'Welcome back' }).waitFor()
+  assert.equal(await workspace.getByText('Bob', { exact: true }).count(), 0)
+  assert.equal(checks.get(workspace), 3) // initial restore + the two external changes
+  assert.equal(checks.get(login), 1) // no broadcast loop or self-revalidation
+})
