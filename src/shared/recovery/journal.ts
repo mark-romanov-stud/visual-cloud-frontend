@@ -34,7 +34,13 @@ export function writeJournal<T>(
   ownerId: string, operation: RecoveryOperation, scope: string, value: T,
 ): boolean {
   try {
-    localStorage.setItem(storageKey(ownerId, operation, scope), JSON.stringify(value))
+    const key = storageKey(ownerId, operation, scope)
+    const serialized = JSON.stringify(value)
+    const existing = localStorage.getItem(key)
+    // An unresolved intent is immutable. A caller must reconcile it before
+    // starting another mutation, including when another tab has left a receipt.
+    if (existing !== null && existing !== serialized) return false
+    localStorage.setItem(key, serialized)
     return true
   } catch {
     return false
