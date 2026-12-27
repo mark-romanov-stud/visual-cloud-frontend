@@ -37,10 +37,11 @@ test('RunStatus renders a readable status and hides the decorative icon from ass
   assert.equal(await page.locator('#component-root [aria-hidden="true"]').textContent(), '✓')
 })
 
-test('FileDownload marks an expired file and disables Download', { timeout: 20_000 }, async (t) => {
+test('FileDownload marks an expired file and hides both file actions', { timeout: 20_000 }, async (t) => {
   const { page } = await mount(t, 'file-download')
   await page.getByText('File expired.', { exact: true }).waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Download result.csv' }).isDisabled(), true)
+  assert.equal(await page.getByRole('button', { name: 'Download result.csv' }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'Preview result.csv' }).count(), 0)
 })
 
 test('AdvancedInputPreview checks JSON and HTTPS syntax without making requests', { timeout: 20_000 }, async (t) => {

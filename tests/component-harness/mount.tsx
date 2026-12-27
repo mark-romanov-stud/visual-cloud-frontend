@@ -19,6 +19,11 @@ switch (component) {
       name: 'result.csv',
       media: 'CSV',
       bytes: 42,
+      previewMetadata: {
+        state: 'COMPLETE', availability: { can_download: true },
+        expires_at: '2020-01-01T00:00:00Z', size_bytes: 42, media_kind: 'CSV',
+        image_format: null, width: null, height: null, decoded_pixels: null,
+      },
       expiresAt: '2020-01-01T00:00:00Z',
       canDownload: true,
       unavailableReason: null,
