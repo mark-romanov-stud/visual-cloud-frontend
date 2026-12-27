@@ -173,3 +173,22 @@ Final combined R1 verification: **65/65** tests passed, zero skipped.
 Offline B2/NFR03 evaluator: 2/2; TypeScript, ESLint and connected build passed
 without warnings. The local frontend R1 implementation is complete. Joint
 INT-01 and INT-02 still require PR agreement and the real multi-page dataset.
+
+## R2 draft foundation (FE-2.5a)
+
+The route now owns one atomic DraftState (name, input kind, nodes, edges,
+saved version, selection). Order is derived from the directed chain, not
+array position or visual coordinates. Appending connects the terminal block;
+deleting reconnects adjacent blocks; moving a block swaps its two canvas
+slots and rewrites edges while preserving IDs and parameter values. Unsupported
+operations, malformed chains and the 31st block are rejected. Explicit input
+format confirmation is required to clear incompatible steps; the last saved
+version remains valid until a new successful Save. The existing optimistic
+version check and idempotent retry/lookup flow are retained. The dirty guard
+also handles browser Back/Forward through the internal history index.
+
+The related draft model/browser tests cover first/middle/last deletion, reorder,
+position collision, 30-block limit, format cancel/confirm, typed connections,
+save/reopen, stale version conflict, lost save response and Escape versus
+confirmed Back navigation. All targeted failures were corrected and rerun;
+TypeScript and ESLint pass. No live staging data was created.
