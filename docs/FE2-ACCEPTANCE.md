@@ -4,6 +4,9 @@ Reference: FE 2.0 staging handoff dated 2026-12-27. The starting revision is
 `dd9117c2e66d7bd20df073c3d79e83565e5e0e93`. The connected application
 uses the real same-origin API; synthetic browser scenarios do not constitute
 staging acceptance.
+Revision identifiers in historical evidence refer to the tested implementation
+snapshots before the publication branches were reorganized. They are not
+claims that every later publication snapshot has passed live staging checks.
 
 ## BE-14 workflow summaries and query (FE-2.4b)
 
