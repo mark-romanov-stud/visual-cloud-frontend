@@ -16,7 +16,7 @@ export function MobileWorkflowEditor({ editor }: { editor: ReturnType<typeof use
   const addButton = useRef<HTMLButtonElement>(null)
   const { current, ordered, saving, selectedErrors, visibleOperations, kind } = editor
   const position = current ? ordered.findIndex(block => block.id === current.id) : -1
-  const titleError = fieldDiagnostic(selectedErrors, 'title')
+  const titleError = fieldDiagnostic(selectedErrors, 'title') ?? ((current?.data.title.trim().length ?? 0) > 80 ? 'Use at most 80 characters.' : undefined)
   const limitReached = ordered.length >= MAX_BLOCKS
 
   const closeSheet = () => setSheet(null)

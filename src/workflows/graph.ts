@@ -164,6 +164,7 @@ export function validateDraft(name: string, nodes: Block[], edges: Edge[]): Diag
       message,
     })
     if (!title.trim()) add('title', 'Enter a display name.')
+    else if (title.trim().length > 80) add('title', 'Use at most 80 characters.')
     if (!operation || !supportsOperation(operation)) {
       add('operation_version_id', 'This operation is unavailable in the editor.')
       return

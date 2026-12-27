@@ -15,16 +15,17 @@ interface InspectorProps {
 }
 
 export function WorkflowInspector({ current, selectedErrors, ordered, saving, changeBlockTitle, changeParameter, removeBlock, moveBlock }: InspectorProps) {
+  const titleError = fieldDiagnostic(selectedErrors, 'title') ?? ((current?.data.title.trim().length ?? 0) > 80 ? 'Use at most 80 characters.' : undefined)
   return (
     <div className="wf-inspector wf-inspector-overlay">
       {current ? (
         <>
           <small className="muted wf-caption">Operation · {current.data.operation?.title ?? 'Unavailable'}</small>
-          <Field label="Display name" error={fieldDiagnostic(selectedErrors, 'title')}>
+          <Field label="Display name" error={titleError}>
             <input
               disabled={saving}
               value={current.data.title}
-              aria-invalid={Boolean(fieldDiagnostic(selectedErrors, 'title'))}
+              aria-invalid={Boolean(titleError)}
               onChange={(event) => changeBlockTitle(current.id, event.target.value)}
             />
           </Field>

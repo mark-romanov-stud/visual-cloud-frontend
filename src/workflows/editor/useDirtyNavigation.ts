@@ -6,7 +6,7 @@ interface LeaveIntent {
   resume?: () => void
 }
 
-export function useDirtyNavigation(navigate: WorkflowEditorProps['navigate'], initiallyDirty = false) {
+export function useDirtyNavigation(navigate: WorkflowEditorProps['navigate'], initiallyDirty = false, onDiscard?: () => void) {
   const [dirty, setDirty] = useState(initiallyDirty)
   const [leaveTo, setLeaveTo] = useState<LeaveIntent | null>(null)
   const dirtyRef = useRef(initiallyDirty)
@@ -47,7 +47,8 @@ export function useDirtyNavigation(navigate: WorkflowEditorProps['navigate'], in
 
   function discardDraft() {
     if (!leaveTo) return
-    dirtyRef.current = false
+    clearDirty()
+    onDiscard?.()
     setLeaveTo(null)
     if (leaveTo.resume) leaveTo.resume()
     else navigate(leaveTo.path)
