@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api';
-import { clearJournal, readJournal, writeJournal } from '../../shared/recovery/journal';
+import { claimJournal, readJournal, retireJournal } from '../../shared/recovery/journal';
 import { findRun, postRun, priorities, type RunIntent, type UploadedFile } from '../api';
 import { apiProblem, type Recovery, type RunState, type UploadState } from '../model';
 
@@ -68,7 +68,7 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   function retire(intent: RunIntent) {
-    return clearJournal(ownerId, 'run-start', versionId, decode, value => value.request_key === intent.request_key);
+    return retireJournal(ownerId, 'run-start', versionId, decode, value => value.request_key === intent.request_key);
   }
 
   async function launch(requested: RunIntent, mode: LaunchMode) {
@@ -91,9 +91,14 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
     controllerRef.current = controller;
     const { signal } = controller;
 
-    function complete(runId: string, fromLookup: boolean) {
+    async function complete(runId: string, fromLookup: boolean) {
       if (signal.aborted) return;
-      retire(intent);
+      const retired = await retire(intent);
+      if (signal.aborted) return;
+      if (!retired) {
+        setRun({ kind: 'blocked', problem: storageProblem });
+        return;
+      }
       if (fromLookup) navigate(`/runs/${encodeURIComponent(runId)}`);
       else openAcceptedRun(runId);
     }
@@ -102,7 +107,7 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
       if (signal.aborted) return false;
       setRun({ kind: 'looking-up' });
       try {
-        complete(await findRun(intent, signal), true);
+        await complete(await findRun(intent, signal), true);
         return false;
       } catch (error) {
         if (signal.aborted) return false;
@@ -133,15 +138,21 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
         }
       } else {
         // Persist the immutable intent before making any network request.
-        if (!writeJournal(ownerId, 'run-start', versionId, intent)) {
-          setRun({ kind: 'blocked', problem: storageProblem });
+        const claimed = await claimJournal(ownerId, 'run-start', versionId, intent);
+        if (signal.aborted) return;
+        if (!claimed) {
+          const competing = read();
+          setRun(competing.kind === 'pending' ? pending(competing.value)
+            : { kind: 'blocked', problem: storageProblem });
           return;
         }
+        checkOnlyRef.current = false;
       }
+      if (signal.aborted) return;
       setNotice('');
       setRun({ kind: 'sending' });
       try {
-        complete(await postRun(intent, signal), false);
+        await complete(await postRun(intent, signal), false);
       } catch (error) {
         if (signal.aborted) return;
         if (recovering || !definitiveRejection(error)) {
@@ -155,18 +166,22 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
             checkOnlyRef.current = true;
           }
           await lookup(false);
-        } else if (!retire(intent)) {
-          setRun({ kind: 'blocked', problem: storageProblem });
-        } else if (error.code === 'FORECAST_STALE' && upload.kind === 'ready') {
-          setRun({ kind: 'idle' });
-          setNotice('The forecast changed. Review the refreshed estimates and confirm Run again.');
-          void refreshForecast(upload.file);
         } else {
-          if (error.status === 410) {
-            clearUpload();
-            resetForecast();
+          const retired = await retire(intent);
+          if (signal.aborted) return;
+          if (!retired) {
+            setRun({ kind: 'blocked', problem: storageProblem });
+          } else if (error.code === 'FORECAST_STALE' && upload.kind === 'ready') {
+            setRun({ kind: 'idle' });
+            setNotice('The forecast changed. Review the refreshed estimates and confirm Run again.');
+            void refreshForecast(upload.file);
+          } else {
+            if (error.status === 410) {
+              clearUpload();
+              resetForecast();
+            }
+            setRun({ kind: 'failed', problem: apiProblem(error, 'The workflow could not run.') });
           }
-          setRun({ kind: 'failed', problem: apiProblem(error, 'The workflow could not run.') });
         }
       }
     } finally {
