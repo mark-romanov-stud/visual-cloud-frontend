@@ -40,11 +40,21 @@ export function useLaunchController({ workflowId, versionId, navigate, openAccep
   }, [clock, fileExpiry, forecastExpiry]);
 
   function chooseFile(file: File) {
-    if (workflow.kind !== 'loaded') return;
+    if (workflow.kind !== 'loaded' || locked || isRunInFlight()) return;
     abortUpload();
     resetForecast();
     resetRun();
     chooseUpload(file, workflow.inputKind, capabilities);
+  }
+
+  function removeFile() {
+    // Removing a file only detaches it from this launch: server retention still
+    // governs any already-accepted upload. Abort pending UI work before reset.
+    if (locked || isRunInFlight()) return;
+    abortUpload();
+    resetForecast();
+    resetRun();
+    clearUpload();
   }
 
   // Consume the retained file only when this saved version opens. The event reads
@@ -86,7 +96,7 @@ export function useLaunchController({ workflowId, versionId, navigate, openAccep
   }
 
   return {
-    workflow, retryWorkflow, upload, chooseFile, transfer, stopWaiting, isRunInFlight,
+    workflow, retryWorkflow, upload, chooseFile, removeFile, transfer, stopWaiting, isRunInFlight,
     readyFile, forecast, forecastResult, currentForecast, alternative, refreshForecast,
     priority, setPriority, locked, canRun, confirmRun, notice, run, launch,
   };

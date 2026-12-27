@@ -1,12 +1,83 @@
-import { Panel, StepChain } from '../../shared/ui';
+import { useId, useState, type MouseEvent } from 'react';
+import { Workflow, X } from 'lucide-react';
+import { AdaptivePanel, operationIcons } from '../../shared/ui';
 import { versionSteps, type WorkflowInfo } from '../model';
 
-export function SavedWorkflowPanel({ workflow }: { workflow: Extract<WorkflowInfo, { kind: 'loaded' }> }) {
+interface Props {
+  workflow: Extract<WorkflowInfo, { kind: 'loaded' }>;
+}
+
+function parameterLabel(name: string) {
+  return name.replaceAll('_', ' ').replace(/^./, char => char.toUpperCase());
+}
+
+function parameterValue(value: unknown): string {
+  if (typeof value === 'string') return value || 'Empty string';
+  if (value === null) return 'None';
+  return JSON.stringify(value) ?? 'Unavailable';
+}
+
+/** Saved-version step icons inspect immutable parameters, not the editor draft. */
+export function SavedWorkflowPanel({ workflow }: Props) {
+  const titleId = useId();
+  const panelId = useId();
+  const [selection, setSelection] = useState<{ id: string; anchor: HTMLButtonElement } | null>(null);
+  const nodes = new Map(workflow.version.graph.nodes.map(node => [node.id, node]));
+  const operations = new Map(workflow.version.operations.map(operation => [operation.id, operation]));
+  const selectedNode = selection && nodes.get(selection.id);
+  const selectedOperation = selectedNode && operations.get(selectedNode.operation_version_id);
+
+  function inspect(id: string, event: MouseEvent<HTMLButtonElement>) {
+    setSelection({ id, anchor: event.currentTarget });
+  }
+
   return (
-    <Panel as="section" className="launch-panel" aria-label="Saved workflow">
-      <h2>{workflow.name}</h2>
-      <p className="muted">Saved version v{workflow.version.version} · {workflow.version.graph.nodes.length} sequential blocks</p>
-      <StepChain steps={versionSteps(workflow.version).map(([id, label]) => ({id, label}))} />
-    </Panel>
+    <section className="launch-workflow" aria-label="Saved workflow">
+      <ol className="launch-step-chain" aria-label="Workflow steps">
+        {versionSteps(workflow.version).map(([id, label], index) => {
+          const node = nodes.get(id);
+          const operation = node && operations.get(node.operation_version_id);
+          const Icon = operationIcons.get(operation?.code ?? '') ?? Workflow;
+          return (
+            <li key={id}>
+              <button type="button" className="launch-step" data-operation={operation?.code ?? 'unknown'}
+                aria-label={`Step ${index + 1}: ${label}`} aria-haspopup="dialog"
+                aria-expanded={selection?.id === id} aria-controls={selection?.id === id ? panelId : undefined}
+                title={label} onClick={(event) => inspect(id, event)}>
+                <Icon size={20} aria-hidden="true" />
+                <span className="launch-sr-only">{label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <h2 className="launch-workflow-name">{workflow.name}</h2>
+      <p className="muted launch-workflow-meta">Saved version v{workflow.version.version} · {workflow.version.graph.nodes.length} sequential blocks</p>
+      {selectedNode && selection && (
+        <AdaptivePanel open onClose={() => setSelection(null)} labelledBy={titleId} anchor={selection.anchor}>
+          <div className="launch-step-detail" id={panelId}>
+            <header>
+              <div>
+                <h3 id={titleId}>{selectedNode.title}</h3>
+                <p className="muted">{selectedOperation?.title ?? 'Operation'} · Saved parameters</p>
+              </div>
+              <button className="launch-icon-button" type="button" aria-label="Close step details"
+                onClick={() => setSelection(null)}><X size={18} aria-hidden="true" /></button>
+            </header>
+            {Object.keys(selectedNode.parameters).length > 0 ? (
+              <dl className="launch-parameters">
+                {Object.entries(selectedNode.parameters).map(([name, value]) => (
+                  <div key={name}>
+                    <dt>{parameterLabel(name)}</dt>
+                    <dd><code>{parameterValue(value)}</code></dd>
+                  </div>
+                ))}
+              </dl>
+            ) : <p className="muted">No saved parameters.</p>}
+            <p className="muted">Inspection only. Edit the workflow to change its saved parameters.</p>
+          </div>
+        </AdaptivePanel>
+      )}
+    </section>
   );
 }

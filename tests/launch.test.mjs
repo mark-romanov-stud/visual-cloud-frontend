@@ -193,9 +193,9 @@ test('A05 · late forecast, explicit confirmation after stale, accepted response
   const options = page.getByRole('menuitemradio')
   await options.last().waitFor()
   assert.deepEqual((await options.allTextContents()).map((text) => text.split('≈')[0]), [
-    'Balanced · Recommended', 'Fastest predicted', 'Cheapest predicted',
+    'Balanced', 'Fastest', 'Cheapest',
   ])
-  await page.getByRole('menuitemradio', { name: /Fastest predicted/ }).click()
+  await page.getByRole('menuitemradio', { name: /Fastest/ }).click()
   assert.equal(submissions.length, 0)
 
   await run.click()
@@ -219,4 +219,77 @@ test('A05 · late forecast, explicit confirmation after stale, accepted response
   assert.deepEqual(runLookups, [submissions[1].request_key])
   assert.ok(acceptedId)
   assert.equal(new URL(page.url()).pathname, '/runs/' + acceptedId)
+})
+
+
+test('FE-2.6a · step overlay, unavailable modes, remove during forecast and responsive launch', { timeout: 35_000 }, async (t) => {
+  const { page, fileInput, run } = await openLaunch(t)
+  const step = page.getByRole('button', { name: 'Step 1: Export' })
+  await step.click()
+  const overlay = page.getByRole('dialog', { name: 'Export', exact: true })
+  await overlay.waitFor()
+  await overlay.getByText('Delimiter', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await overlay.waitFor({ state: 'hidden' })
+  assert.ok(await step.evaluate(button => button === document.activeElement))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await step.click()
+  await overlay.waitFor()
+  await overlay.getByRole('button', { name: 'Close step details' }).click()
+  await overlay.waitFor({ state: 'hidden' })
+
+  const requests = []
+  const pending = deferred()
+  const release = deferred()
+  const finished = deferred()
+  t.after(() => release.resolve())
+  let forecastNumber = 0
+  await page.route('**/api/v1/workflow-versions/*/forecasts', async (route) => {
+    const number = ++forecastNumber
+    const response = await route.fetch()
+    const data = await response.json()
+    if (number === 2) {
+      pending.resolve()
+      await release.promise
+    }
+    try {
+      await route.fulfill({ response, json: {
+        ...data,
+        alternatives: data.alternatives.map(option => option.priority === 'FASTEST'
+          ? { ...option, launch_allowed: false, blocking_reason: 'NO_ELIGIBLE_RUNTIME' }
+          : option),
+      } })
+    } catch (error) {
+      if (number !== 2) throw error
+    } finally {
+      if (number === 2) finished.resolve()
+    }
+  })
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/v1/runs') requests.push(request)
+  })
+
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await page.getByRole('button', { name: /Priority Balanced/ }).click()
+  assert.equal(await page.getByRole('menuitemradio', { name: /Fastest/ }).getAttribute('aria-disabled'), 'true')
+  assert.equal(await page.getByText('Recommended').count(), 0)
+  await page.getByRole('menuitemradio', { name: /Cheapest/ }).click()
+  assert.ok(await page.getByRole('button', { name: /Priority Cheapest/ }).isVisible())
+  await fileInput.setInputFiles(empty)
+  await pending.promise
+  assert.ok(await run.isDisabled())
+  await page.getByRole('button', { name: 'Remove file' }).click()
+  await page.getByRole('button', { name: 'Choose CSV', exact: true }).waitFor()
+  release.resolve()
+  await finished.promise
+  assert.ok(await run.isDisabled())
+  assert.equal(await page.getByText('Approximate whole-workflow estimate').count(), 0)
+  assert.ok(await page.getByRole('button', { name: 'Priority Cheapest', exact: true }).isVisible())
+  assert.equal(requests.length, 0)
+  for (const width of [320, 390, 689, 690, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `Launch overflow at ${width}px`)
+    assert.ok(await run.isDisabled())
+  }
 })

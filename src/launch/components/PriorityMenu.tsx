@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
-import { priorities, type Forecast, type Priority } from '../api';
+import { ChevronDown, Check, Play } from 'lucide-react';
+import { priorities, forecastCost, type Forecast, type Priority } from '../api';
 import { blockingMessage, estimates, priorityLabels } from '../model';
 
 interface PriorityMenuProps {
@@ -16,39 +17,51 @@ interface PriorityMenuProps {
 export function PriorityMenu({ priority, setPriority, currentForecast, locked, canRun, confirmRun }: PriorityMenuProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const priorityId = useId();
+  const selected = currentForecast?.alternatives.find(option => option.priority === priority);
+  const summary = currentForecast && selected ? estimates(selected, currentForecast.currency) : null;
+
   return (
-    <>
-      <span className="muted launch-label" id={`${priorityId}-label`}>Priority</span>
-      <div className="launch-actions">
-        <button type="button" className="launch-button" disabled={locked}
-          id={`${priorityId}-button`} aria-labelledby={`${priorityId}-label ${priorityId}-button`}
-          aria-haspopup="menu" aria-controls={anchor ? `${priorityId}-menu` : undefined}
-          aria-expanded={Boolean(anchor)} onClick={(event) => setAnchor(event.currentTarget)}>
-          {priority === 'BALANCED' ? 'Balanced' : priorityLabels[priority]} <span aria-hidden="true">▾</span>
-        </button>
-        <button type="button" className="launch-button primary" disabled={!canRun} onClick={confirmRun}>
-          <span aria-hidden="true">▷</span> Run workflow
-        </button>
-      </div>
+    <div className="launch-actions">
+      <button type="button" className="launch-button launch-priority-button" disabled={locked}
+        id={`${priorityId}-button`} aria-label={`Priority ${priorityLabels[priority]}${summary ? ` · ${summary}` : ''}`}
+        aria-haspopup="menu" aria-controls={anchor ? `${priorityId}-menu` : undefined}
+        aria-expanded={Boolean(anchor)} onClick={(event) => setAnchor(event.currentTarget)}>
+        <span className="launch-mode-name">{priorityLabels[priority]}</span>
+        {summary && <span className="launch-mode-estimate">{summary}</span>}
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      <button type="button" className="launch-button primary launch-play" disabled={!canRun}
+        aria-label="Run workflow" title="Run workflow" onClick={confirmRun}>
+        <Play size={20} fill="currentColor" aria-hidden="true" />
+        <span className="launch-sr-only">Run workflow</span>
+      </button>
+
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}
-        slotProps={{ list: { className: 'launch-priority-options', id: `${priorityId}-menu`, 'aria-labelledby': `${priorityId}-label` } }}>
+        slotProps={{
+          paper: { className: 'launch-priority-paper' },
+          list: { className: 'launch-priority-options', id: `${priorityId}-menu`, 'aria-label': 'Run mode' },
+        }}>
         {priorities.map((option) => {
-          const forecastOption = currentForecast?.alternatives.find((item) => item.priority === option);
+          const predicted = currentForecast?.alternatives.find((item) => item.priority === option);
+          const blocked = Boolean(predicted && !predicted.allowed);
           return (
             <MenuItem key={option} selected={option === priority} role="menuitemradio" aria-checked={option === priority}
-              onClick={() => { setPriority(option); setAnchor(null); }}>
-              <div className="launch-menu-item">
+              disabled={locked || blocked} onClick={() => { setPriority(option); setAnchor(null); }}>
+              <span className="launch-menu-item">
                 <strong>{priorityLabels[option]}</strong>
-                {currentForecast && forecastOption && (
-                  <span className="muted">
-                    {forecastOption.allowed ? estimates(forecastOption, currentForecast.currency) : blockingMessage(forecastOption)}
+                {predicted && currentForecast && (
+                  <span className="launch-option-estimates">
+                    <span>{predicted.cost === null ? 'Cost unavailable' : `≈ ${forecastCost(predicted.cost, currentForecast.currency)}`}</span>
+                    <span>{predicted.duration === null ? 'Time unavailable' : `≈ ${predicted.duration / 1000} s`}</span>
                   </span>
                 )}
-              </div>
+                {blocked && predicted && <span className="launch-caution launch-option-reason">{blockingMessage(predicted)}</span>}
+              </span>
+              {option === priority && <Check size={16} aria-hidden="true" />}
             </MenuItem>
           );
         })}
       </Menu>
-    </>
+    </div>
   );
 }
