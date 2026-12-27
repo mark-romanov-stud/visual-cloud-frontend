@@ -9,3 +9,6 @@ test-results/
 /AGENTS.md
 /.codex/
 /.design/
+
+# Local worktree dependency symlink
+/node_modules
