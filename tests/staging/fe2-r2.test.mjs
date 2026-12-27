@@ -102,7 +102,8 @@ function imageDimensions(bytes,format){
 }
 async function runCase(page,version,scenario,evidence){
   const previous=evidence.journal[scenario.label]
-  const outage=scenario.outage ? await interruptFirstStream(page) : null
+  const outage=scenario.outage && !previous?.runId && !previous?.requestKey ? await interruptFirstStream(page) : null
+  let outageStopped=false
   try{
     if(!previous?.requestKey&&!previous?.runId){
       await openLaunch(page,version)
@@ -118,6 +119,9 @@ async function runCase(page,version,scenario,evidence){
     const snapshot=await ownerGet(page,'/runs/'+accepted.id)
     assert.equal(snapshot.run.workflow_version_id,version.id)
     assert.equal(snapshot.input.original_name,scenario.input.split('/').at(-1))
+    const observed=outage ? await outage.collect(accepted.id) : null
+    // Stop intentional interception before making a separate, real replay request.
+    await outage?.stop();outageStopped=true
     let wire=await page.evaluate(()=>window.__be09Wire)
     let frames=wire.events.filter(event=>event.path==='/api/v1/runs/'+accepted.id+'/events')
     if(!frames.length){
@@ -157,15 +161,15 @@ async function runCase(page,version,scenario,evidence){
       }
       evidence.record(scenario.label,'passed',{runId:accepted.id,versionId:version.id,bytes:result.bytes.length,sha256:sha(result.bytes),dimensions:scenario.dimensions,frames:frames.length,resumed:accepted.resumed})
     }
-    if(outage){
-      const observed=await outage.collect(accepted.id)
+    if(observed){
       evidence.record('Initial SSE interruption',observed.proved&&!accepted.resumed?'passed':'partial',{
         requests:observed.requests,aborts:observed.aborts,frames:observed.events.length,stale:observed.stale.length,terminalRecovered:true,
         note:'Initial connection abort; not prolonged midstream latency measurement.'
       })
     }
+    if(scenario.outage && accepted.resumed) evidence.record('Initial SSE interruption','partial',{runId:accepted.id,terminalRecovered:true,resumed:true,note:'Previously accepted run recovered without duplicate. Old harness intercepted its separate replay request; the prolonged interruption needs joint evidence.'})
     return {id:accepted.id,files,versionId:version.id}
-  }finally{await outage?.stop()}
+  }finally{if(!outageStopped)await outage?.stop()}
 }
 
 test('FE 2.0 R2 connected acceptance: four CSV, two IMAGE, saved graph, SSE and owner isolation',{
