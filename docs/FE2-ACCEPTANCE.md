@@ -75,3 +75,19 @@ browser acceptance. No backend-dependent action is simulated in connected mode.
 
 Combined R1 regression after the library/navigation changes: **62/62 passed**,
 no skipped tests. The offline B2/NFR03 evaluator and ESLint also passed.
+
+## Research (FE-2.9)
+
+The two published JSON exports are identical to the new handoff and their
+pinned SHA-256 checks remain intact. B1 displays the global 6/8 result
+independently of the CSV/IMAGE filter. Review exposes the published workload
+ratios and evidence source, not invented individual trials. Methodology and
+selection-specific JSON exports are available. Historical comparison keeps
+evaluation/calibration, workload and input format independent; Include
+Fargate filters displayed modes and exported rows without changing the
+underlying accounting or full-phase totals. Missing values are not zero.
+
+Five related Research tests passed, including downloads checked against the
+selected input, phase, workload and displayed modes; connected build, types
+and ESLint passed. Eight local screenshots cover Research on desktop/mobile
+in both themes. No staging Research endpoint is assumed.

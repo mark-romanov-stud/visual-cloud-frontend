@@ -40,3 +40,23 @@
   .observed-chart li { grid-template-columns: minmax(0, 1fr) minmax(35px, 0.7fr) max-content; gap: 5px; }
   .observed-chart { padding: 9px; }
 }
+
+.observed-section-tools { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.observed-section-tools label { display: grid; gap: 4px; font-weight: 600; }
+.observed-section-tools select { min-height: 44px; }
+.observed-section-tools .observed-check { display: flex; align-items: center; min-height: 44px; gap: 8px; }
+.observed-check input { width: 20px; min-height: 20px; accent-color: var(--primary); }
+.observed-methodology { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.observed-methodology summary { display: list-item; cursor: pointer; min-height: 44px; line-height: 44px; font-weight: 600; }
+.observed-methodology p { margin-bottom: 8px; }
+.observed-review-facts { display: grid; gap: 4px; margin: 0 0 12px; }
+.observed-review-facts dt { color: var(--muted); } .observed-review-facts dd { margin: 0 0 8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 689px) {
+  .observed-adaptive-table { display: block; min-width: 0; width: 100%; }
+  .observed-adaptive-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .observed-adaptive-table tbody { display: grid; gap: 10px; }
+  .observed-adaptive-table tbody tr { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .observed-adaptive-table tbody tr > :is(th,td) { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 0; padding: 4px 0; min-width: 0; text-align: right; overflow-wrap: anywhere; white-space: normal; }
+  .observed-adaptive-table td[data-label]::before { content: attr(data-label); text-align: left; color: var(--muted); font-weight: 500; flex: 0 1 50%; }
+  .observed-table-scroll:has(.observed-adaptive-table) { overflow: visible; border: 0; }
+}
