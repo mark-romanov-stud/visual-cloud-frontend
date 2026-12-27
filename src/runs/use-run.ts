@@ -34,6 +34,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
     let recoveryDelay = 1000;
     let recoveryFailures = 0;
     let reconnecting = false;
+    let freshnessRevision: number | null = null;
     let probing = false;
     let denied = false;
     let paintFrame = 0;
@@ -46,7 +47,10 @@ export function useRun(runId: string, replayFromStart: boolean) {
     }
 
     function publish(snapshot: RunSnapshot) {
-      setState(previous => ({ ...previous, snapshot, error: null, correlationId: null }));
+      const fresh = freshnessRevision !== null && snapshot.revision >= freshnessRevision;
+      if (fresh) freshnessRevision = null;
+      setState(previous => ({ ...previous, snapshot, error: null, correlationId: null,
+        ...(fresh ? { stale: false, streamError: null } : {}) }));
     }
 
     function publishNext() {
@@ -88,10 +92,12 @@ export function useRun(runId: string, replayFromStart: boolean) {
       }
       current = snapshot;
       latest.current = snapshot;
+      // Do not clear the warning until the recovered revision actually reaches
+      // the displayed snapshot; intermediate replay frames can still be queued.
+      if (reconnecting || resync) freshnessRevision = snapshot.revision;
       reconnecting = false;
       window.clearTimeout(catchupTimer);
       catchupTimer = undefined;
-      setState(previous => previous.stale || previous.streamError ? { ...previous, stale: false, streamError: null } : previous);
       if (replay && !resync && document.visibilityState === 'visible') {
         pending.push(snapshot);
         if (!paintFrame) publishNext();
@@ -131,6 +137,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
 
     function markDisconnected() {
       reconnecting = true;
+      freshnessRevision = null;
       setState(previous => ({ ...previous, stale: true }));
     }
 
@@ -175,7 +182,8 @@ export function useRun(runId: string, replayFromStart: boolean) {
         const snapshot = await read();
         // Let normal SSE reconnect replay missing revisions. If the server
         // closed the stream and the run is terminal, GET is sufficient.
-        if ((!stream || stream.readyState === EVENT_SOURCE_CLOSED) && isTerminal(snapshot.run.status)) {
+        if ((!stream || stream.readyState === EVENT_SOURCE_CLOSED) && isTerminal(snapshot.run.status)
+          && (!current || snapshot.revision > current.revision)) {
           accept(snapshot, { resync: true });
         }
       } catch (error) {

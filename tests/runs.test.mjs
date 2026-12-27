@@ -424,6 +424,61 @@ describe('Run browser · mock API', () => {
     assert.equal(await page.evaluate(() => window.controlledStreams.length), 1)
   })
 
+  test('REV-12 · replay backlog remains stale until recovered frame paints; same terminal probe preserves queue', async t => {
+    const page = await browser.newPage()
+    const releaseProbe = Promise.withResolvers()
+    const probeStarted = Promise.withResolvers()
+    t.after(() => { releaseProbe.resolve(); return page.close() })
+    page.setDefaultTimeout(5000)
+    await login(page.request)
+    await controlledStreams(page)
+    const initial = scenario('run-running')
+    const snapshots = Array.from({ length: 5 }, (_, i) => ({ ...initial, revision: initial.revision + i + 1 }))
+    const terminal = { ...snapshots.at(-1), revision: initial.revision + 6, run: { ...initial.run, status: 'SUCCEEDED' } }
+    let reads = 0
+    await page.route(endpoint('/runs/' + initial.run.id), async route => {
+      if (++reads === 1) return route.fulfill({ json: initial })
+      probeStarted.resolve()
+      await releaseProbe.promise
+      return route.fulfill({ json: terminal }).catch(() => {})
+    })
+    await page.goto(origin + '/runs/' + initial.run.id)
+    await waitRevision(page, initial.revision)
+    await page.waitForFunction(() => window.controlledStreams.length === 1)
+    await page.evaluate(snapshots => {
+      const queued = new Map()
+      let id = 0
+      window.requestAnimationFrame = callback => { queued.set(++id, callback); return id }
+      window.cancelAnimationFrame = id => queued.delete(id)
+      window.flushPaint = () => {
+        const callbacks = [...queued.values()]
+        queued.clear()
+        for (const callback of callbacks) callback(performance.now())
+      }
+      const source = window.controlledStreams[0]
+      source.open()
+      for (const snapshot of snapshots) source.frame('run_snapshot', JSON.stringify(snapshot), snapshot.revision)
+      source.interrupt()
+      source.open()
+    }, snapshots)
+    await probeStarted.promise
+    await waitRevision(page, snapshots[0].revision)
+    const warning = page.getByText(/Connection interrupted. Last observed/)
+    await warning.waitFor()
+    await controlledFrame(page, terminal)
+    releaseProbe.resolve()
+    await page.waitForTimeout(100)
+    assert.equal(await warning.isVisible(), true)
+    await waitRevision(page, snapshots[0].revision)
+    for (const snapshot of [...snapshots.slice(1), terminal]) {
+      for (let frame = 0; frame < 3; frame++) await page.evaluate(() => window.flushPaint())
+      await waitRevision(page, snapshot.revision)
+      assert.equal(await warning.isVisible(), snapshot !== terminal)
+    }
+    await runStatus(page, 'Succeeded').waitFor()
+    assert.equal(reads, 2)
+  })
+
   test('REV-13 · terminal refresh failure retains measurements with explicit retry, never reconnecting', async t => {
     const page = await browser.newPage()
     t.after(() => page.close())
