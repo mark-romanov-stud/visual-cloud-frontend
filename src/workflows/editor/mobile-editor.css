@@ -1,0 +1,187 @@
+.wf-mobile-chain {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-width: 0;
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.wf-mobile-steps {
+  display: grid;
+  width: min(100%, 264px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wf-mobile-steps:empty {
+  display: none;
+}
+
+.wf-mobile-chain button.wf-mobile-step {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--text);
+  background: var(--panel);
+}
+
+.wf-mobile-chain button.wf-mobile-step[aria-pressed=true] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.wf-mobile-chain button.wf-mobile-step:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.wf-mobile-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--primary);
+  border-radius: 11px;
+  background: var(--raised);
+}
+
+.wf-mobile-step-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.wf-mobile-step-text strong {
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.wf-mobile-step-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.wf-mobile-chain button.wf-mobile-step[data-invalid=true] { border-color: var(--danger); }
+.wf-mobile-step-text .wf-mobile-step-error { color: var(--danger); }
+
+.wf-mobile-chevron {
+  flex: none;
+  color: var(--muted);
+}
+
+.wf-mobile-connector {
+  display: grid;
+  place-items: center;
+  position: relative;
+  height: 28px;
+  color: var(--muted);
+}
+
+.wf-mobile-connector::before {
+  content: '';
+  position: absolute;
+  height: 100%;
+  left: 50%;
+  border-left: 1px solid var(--line);
+}
+
+.wf-mobile-connector svg {
+  background: var(--canvas);
+  z-index: 1;
+}
+
+.wf-mobile-empty {
+  width: min(100%, 264px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 18px 8px;
+  gap: 10px;
+}
+.wf-mobile-empty h2 { font-size: 16px; margin: 0; }
+.wf-mobile-empty p { font-size: 14px; color: var(--muted); margin: 0; }
+
+.wf-mobile-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  width: min(100%, 264px);
+  gap: 8px;
+}
+
+.wf-mobile-footer .MuiButton-root,
+.wf-mobile-sheet-actions .MuiButton-root,
+.wf-mobile-position .MuiIconButton-root,
+.wf-mobile-sheet-title .MuiIconButton-root {
+  min-width: var(--touch-target, 44px);
+  min-height: var(--touch-target, 44px);
+}
+
+.wf-mobile-sheet-title.MuiDialogTitle-root {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+
+.wf-mobile-sheet.MuiDialogContent-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+
+.wf-mobile-sheet .wf-field :is(input, select) {
+  min-height: var(--touch-target, 44px);
+  font-size: 16px;
+  width: 100%;
+}
+
+.wf-mobile-position {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.wf-mobile-position > span {
+  flex: 1;
+}
+
+.wf-mobile-position .MuiIconButton-root {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.wf-mobile-catalog .MuiButton-root {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  min-height: 56px;
+}
+.wf-mobile-catalog .MuiButton-root > span:nth-child(2) { flex: 1; }
+
+.wf-mobile-sheet-actions.MuiDialogActions-root {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
