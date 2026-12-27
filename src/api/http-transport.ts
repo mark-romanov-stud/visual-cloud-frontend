@@ -25,7 +25,12 @@ export function createHttpTransport(url: (service: Service, path: string) => str
           const status = request.status
           // Response prohibits a body for HTTP statuses that cannot carry one.
           const body = [204, 205, 304].includes(status) ? null : request.responseText
-          resolve(new Response(body, { status }))
+          const headers = new Headers()
+          for (const line of request.getAllResponseHeaders().trim().split(/\r?\n/)) {
+            const separator = line.indexOf(':')
+            if (separator > 0) headers.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim())
+          }
+          resolve(new Response(body, { status, headers }))
         } catch (error) {
           reject(error)
         }

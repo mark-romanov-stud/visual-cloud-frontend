@@ -29,7 +29,7 @@ function makeStep(result, account) {
 
 async function workflowOpenButton(page) {
   const button = page.getByRole('button', { name: `Open ${seededName}`, exact: true })
-  await page.getByRole('table', { name: 'Saved workflows' }).waitFor()
+  await page.getByRole('table', { name: 'Saved workflows' }).or(page.getByRole('list', { name: 'Saved workflows' })).waitFor()
   for (let i = 0; i < 5 && await button.count() === 0; i++) {
     const more = page.getByRole('button', { name: 'Load more', exact: true })
     if (!await more.isVisible()) break

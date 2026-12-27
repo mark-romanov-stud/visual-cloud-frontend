@@ -49,7 +49,7 @@ test('A01 · protected return, safe credentials error, reload and confirmed logo
   const session = expectResponse(page, endpoints.session, 'GET')
   await page.goto(protectedUrl)
   assert.equal((await session).status(), 401)
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
   assert.equal(page.url(), protectedUrl)
   assert.equal(await page.getByRole('navigation', { name: 'Workspace' }).count(), 0)
 
@@ -72,7 +72,10 @@ test('A01 · protected return, safe credentials error, reload and confirmed logo
   assert.equal(page.url(), protectedUrl)
 
   await page.getByLabel('Workflow name').fill('Unsaved A01 draft')
-  const logoutButton = page.getByRole('button', { name: 'Sign out' })
+  const logoutButton = { click: async () => {
+    await page.getByRole('button', { name: 'Profile' }).click()
+    await page.getByRole('menuitem', { name: 'Log out' }).click()
+  } }
   await logoutButton.click()
   const confirmation = page.getByRole('dialog', { name: 'Discard unsaved changes?' })
   await confirmation.getByRole('button', { name: 'Stay' }).click()
@@ -82,7 +85,7 @@ test('A01 · protected return, safe credentials error, reload and confirmed logo
   await logoutButton.click()
   const logout = expectResponse(page, endpoints.logout, 'POST')
   await confirmation.getByRole('button', { name: 'Discard draft' }).click()
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
   assert.equal((await logout).status(), 204)
   assert.equal(page.url(), origin + '/login')
   assert.equal(await page.getByLabel('Workflow name').count(), 0)
@@ -130,7 +133,8 @@ for (const endSession of ['logout', 'expired']) {
 
     if (endSession === 'logout') {
       const logout = expectResponse(page, endpoints.logout, 'POST')
-      await page.getByRole('button', { name: 'Sign out' }).click()
+      await page.getByRole('button', { name: 'Profile' }).click()
+    await page.getByRole('menuitem', { name: 'Log out' }).click()
       assert.equal((await logout).status(), 204)
     } else {
       const probe = expectResponse(page, snapshotUrl, 'GET')
@@ -141,10 +145,45 @@ for (const endSession of ['logout', 'expired']) {
       assert.equal(page.url(), runUrl)
     }
 
-    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
     assert.equal(await page.getByRole('status', { name: 'Run status' }).count(), 0)
     assert.equal(await page.getByRole('navigation', { name: 'Workspace' }).count(), 0)
     await page.waitForFunction(() => window.a01Streams.length === 1 &&
       window.a01Streams.every(stream => stream.readyState === EventSource.CLOSED))
   })
 }
+
+test('FE-2.2 navigation preserves draft at 689/690, collapses and restores profile focus', {timeout: 30_000}, async t => {
+  const page = await openPage(t)
+  await page.setViewportSize({width: 1440, height: 900})
+  await page.goto(origin + '/workflows/new')
+  assert.equal((await submitLogin(page)).status(), 200)
+  await page.getByRole('heading', {name: 'New workflow'}).waitFor()
+  const draft = page.getByLabel('Workflow name')
+  await draft.fill('Responsive draft')
+  await page.getByRole('button', {name: 'Collapse navigation'}).click()
+  assert.equal(await page.getByRole('button', {name: 'Expand navigation'}).getAttribute('aria-expanded'), 'false')
+  await page.getByRole('link', {name:'Research', exact:true}).focus()
+  await page.getByRole('button', {name:'Profile'}).click()
+  await page.getByRole('menuitem', {name:'Profile'}).waitFor()
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Profile')
+  for(const width of [690,689,390,1440]){
+    await page.setViewportSize({width,height:900})
+    assert.match(page.url(), /\/workflows\/new$/)
+    assert.equal(await draft.inputValue(), 'Responsive draft')
+    const sidebar=await page.locator('.sidebar').evaluate(el=>({position:getComputedStyle(el).position,overflow:document.documentElement.scrollWidth>innerWidth}))
+    assert.equal(sidebar.position,width<690?'fixed':'sticky')
+    assert.equal(sidebar.overflow, false, 'No document overflow at ' + width + 'px')
+    if(width<690) {
+      const nav=page.getByRole('link',{name:'My workflows',exact:true});const rect=await nav.boundingBox()
+      assert.ok(rect.width>=44&&rect.height>=44)
+    }
+  }
+  await page.getByRole('button',{name:'Profile'}).click()
+  await page.getByRole('menuitem',{name:'Profile'}).click()
+  await page.getByRole('dialog',{name:'Profile'}).waitFor()
+  await page.getByText('Account editing is not available yet.').waitFor()
+  await page.getByRole('button',{name:'Close',exact:true}).click()
+  assert.equal(await draft.inputValue(),'Responsive draft')
+})

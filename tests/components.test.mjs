@@ -93,12 +93,52 @@ test('MUI controls expose a durable keyboard focus ring on desktop', { timeout: 
   const focus = await button.evaluate(element => {
     const style = getComputedStyle(element)
     return { focused: element === document.activeElement, focusVisible: element.matches(':focus-visible'),
-      outlineStyle: style.outlineStyle, outlineWidth: parseFloat(style.outlineWidth), outlineColor: style.outlineColor }
+      outlineStyle: style.outlineStyle, outlineWidth: parseFloat(style.outlineWidth), outlineColor: style.outlineColor, expectedColor: getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() }
   })
   assert.equal(focus.focused, true)
   assert.equal(focus.focusVisible, true)
   assert.equal(focus.outlineStyle, 'solid')
   assert.ok(focus.outlineWidth >= 2)
-  assert.equal(focus.outlineColor, 'rgb(237, 237, 237)')
+  const hex = focus.expectedColor.slice(1)
+  const rgb = [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')
+  assert.equal(focus.outlineColor, 'rgb(' + rgb + ')')
   assert.deepEqual(requests, [])
+})
+
+test('FE-2.1 shared chain preserves duplicate operation order and file action slots', async t => {
+  const { page, requests } = await mount(t, 'shared-chain-file')
+  const chain = page.getByRole('img', {name:'Operations: validate, filter, filter, transform, resize, validate, filter, export'})
+  await chain.waitFor()
+  assert.equal(await chain.getByText('+3').count(),1)
+  assert.deepEqual(await page.getByRole('list',{name:'Workflow steps'}).getByRole('listitem').allTextContents(),
+    ['validate','filter','filter','transform','resize','validate','filter','export'])
+  await page.getByText('sample.csv',{exact:true}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Download sample'}).count(),1)
+  assert.deepEqual(requests,[])
+})
+
+test('FE-2.1 anchored panel and mobile sheet close by Escape/backdrop and restore focus', {timeout: 30_000}, async t => {
+  const { page, requests } = await mount(t, 'adaptive-panel')
+  const trigger = page.getByRole('button',{name:'Settings'})
+  await trigger.waitFor()
+  for (const width of [1440,690,689,390]) {
+    await page.setViewportSize({width,height:844})
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    const panel = page.getByRole('dialog',{name:'Operation settings'})
+    await panel.waitFor()
+    const box = await panel.boundingBox()
+    assert.ok(box.width <= width)
+    if (width < 690) assert.ok(Math.abs(box.y+box.height-844)<3,'Phone panel is a bottom sheet')
+    else assert.ok(box.y>=0&&box.y+box.height<844,'Desktop panel stays inside viewport')
+    await page.keyboard.press('Escape')
+    await panel.waitFor({state:'hidden'})
+    await page.waitForFunction(element=>document.activeElement===element,await trigger.elementHandle())
+    await trigger.click()
+    await panel.waitFor()
+    await page.mouse.click(width-2, 2)
+    await panel.waitFor({state:'hidden'})
+    await page.waitForFunction(element=>document.activeElement===element,await trigger.elementHandle())
+  }
+  assert.deepEqual(requests,[])
 })

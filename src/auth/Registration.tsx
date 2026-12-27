@@ -72,7 +72,7 @@ export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSucce
 
   return <AuthLayout>
     <form className="login-form" onSubmit={submit} noValidate aria-busy={submitting}>
-      <h1 ref={heading} tabIndex={-1}>Create an account</h1>
+      <h1 ref={heading} tabIndex={-1}>Create your account</h1>
       <LabelledInput label="Email" {...field('email')} type="email" autoComplete="email" />
       {fieldError('email')}
       <LabelledInput label="Username" {...field('username')} autoComplete="username" />

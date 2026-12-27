@@ -5,7 +5,7 @@ export const viewport = { width: 1440, height: 900 }
 
 export async function login(page, origin, account) {
   await page.goto(origin)
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
   await page.getByLabel('Email').fill(account.email)
   await page.getByLabel('Password').fill(account.password)
   const response = page.waitForResponse(r => r.url() === `${origin}/api/v1/auth/login` && r.request().method() === 'POST')

@@ -47,26 +47,6 @@
   font-size: 12px;
 }
 
-.launch-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin: 9px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.launch-steps li {
-  overflow: hidden;
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: var(--raised);
-  color: var(--muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .launch-file {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -102,8 +82,8 @@
   gap: 5px;
   padding: 3px 7px;
   border-radius: 4px;
-  color: #c6c9da;
-  background: #2c2d36;
+  color: var(--muted);
+  background: var(--raised);
   font-size: 11px;
 }
 
@@ -116,8 +96,8 @@
 }
 
 .launch-status.ready {
-  color: #a4d5ba;
-  background: #223229;
+  color: var(--success);
+  background: var(--success-bg);
 }
 
 .launch-inline {
@@ -130,7 +110,7 @@
 .launch-inline progress {
   max-width: min(220px, 60%);
   height: 5px;
-  accent-color: #c7cad1;
+  accent-color: var(--primary);
 }
 
 .launch-panel .launch-expiry {
@@ -190,7 +170,7 @@ button.launch-link:not(.MuiButtonBase-root) {
 
 .launch-button:focus-visible,
 .launch-link:focus-visible {
-  outline: 2px solid #9dbce8;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -212,14 +192,14 @@ button.launch-link:not(.MuiButtonBase-root) {
 }
 
 .launch-caution {
-  color: #e1c68b;
+  color: var(--warning);
 }
 
 .launch-error {
   display: grid;
   gap: 4px;
   margin: 7px 0;
-  color: #ffb4ad;
+  color: var(--danger);
 }
 
 .launch-correlation {
@@ -272,7 +252,7 @@ button.launch-link:not(.MuiButtonBase-root) {
 
 .launch-preview summary:focus-visible,
 .launch-preview input:focus-visible {
-  outline: 2px solid #9dbce8;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 

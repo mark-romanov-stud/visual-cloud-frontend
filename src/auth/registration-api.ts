@@ -8,8 +8,5 @@ export function getRegistrationAvailability(signal: AbortSignal) {
 }
 
 export function registerAccount(payload: RegistrationRequest, signal: AbortSignal) {
-  return api.request('auth', '/auth/register', value => {
-    if (value !== undefined) throw new Error('Expected an empty registration response')
-    return null
-  }, { ...api.json(payload), signal })
+  return api.requestNoContent('auth', '/auth/register', { ...api.json(payload), signal })
 }

@@ -29,7 +29,7 @@ async function credentials() {
 
 async function login(page, account) {
   await page.goto(origin)
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
   await page.getByLabel('Email').fill(account.email)
   await page.getByLabel('Password').fill(account.password)
   const response = page.waitForResponse(r => r.url() === endpoint('/auth/login') && r.request().method() === 'POST')
@@ -141,8 +141,9 @@ test('Staging CSV A/B, exact bytes, SSE, session, and owner isolation', { timeou
       }, `/api/v1/uploads/${run.fileId}/download`)
       assert.equal(fileStatus, 404)
     }
-    await page.getByRole('button', { name: 'Sign out' }).click()
-    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    await page.getByRole('button', { name: 'Profile' }).click()
+    await page.getByRole('menuitem', { name: 'Log out' }).click()
+    await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
     assert.equal(await page.evaluate(async () => (await fetch('/api/v1/auth/session', { credentials: 'include' })).status), 401)
     console.log('Both cross-account run/file pairs returned HTTP 404; logout returned HTTP 401.')
   } finally {

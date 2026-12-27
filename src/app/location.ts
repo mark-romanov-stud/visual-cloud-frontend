@@ -11,11 +11,11 @@ export function requestNavigation(path: string, resume?: () => void) {
   }))
 }
 
-export function move(path: string, replace = false) {
+export function move(path: string, replace = false, state: unknown = null) {
   if (path === getPath()) return
   if (!replace && !requestNavigation(path)) return
-  if (replace) history.replaceState(null, '', path)
-  else history.pushState(null, '', path)
+  if (replace) history.replaceState(state, '', path)
+  else history.pushState(state, '', path)
   window.dispatchEvent(new Event('visual-cloud:location'))
 }
 
