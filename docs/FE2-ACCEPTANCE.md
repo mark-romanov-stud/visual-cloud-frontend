@@ -196,7 +196,7 @@ save/reopen, stale version conflict, lost save response and Escape versus
 confirmed Back navigation. All targeted failures were corrected and rerun;
 TypeScript and ESLint pass. No live staging data was created.
 
-## R2 desktop editor and Launch checkpoint
+## R2 desktop editor checkpoint
 
 FE-2.5b replaces the permanent operation palette/inspector with a focused
 full-width editor route, breadcrumb and Input format/Create/Save toolbar,
@@ -208,15 +208,6 @@ profile/logout guard remain available in a compact header.
 Desktop regression covered context menu, keyboard settings, long titles,
 canonical edge persistence, stale conflict, lost save, and explicit format
 confirmation. Mobile integration is checked separately.
-
-FE-2.6a was implemented on an isolated worktree and integrated as
-`2ef6638`. Saved graph parameters are opened as overlays; the file card
-supports choose, replace and remove, previous forecasts become invalid,
-and a single priority control displays the current estimates or unavailable
-state. The connected UI does not invent a recommendation or price.
-Existing recovery keys and duplicate-submit protections remain in place.
-Targeted Launch E2E: 6/6; types, lint and connected build pass. Eight local
-screenshots in `submission-fe2/r2-launch`. FE-2.6b remains awaiting backend.
 
 ## R2 combined desktop/mobile editor (FE-2.5c)
 

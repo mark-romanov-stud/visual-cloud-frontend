@@ -135,18 +135,23 @@ export async function recoverSave(page, label, evidence) {
   return ownerGet(page, `/workflow-versions/${id}`)
 }
 
-export async function publishPngVersion(page, previous, evidence) {
+export async function publishPngVersion(page, previous, evidence, baseOrigin = origin) {
+  assert.match(baseOrigin, /^http:\/\/127\.0\.0\.1:\d+$/, 'Use the local connected frontend.')
   const recovered = await recoverSave(page, 'pngSave', evidence)
   if (recovered) return recovered
   const workflow = await ownerGet(page, `/workflows/${previous.workflow_id}`)
   assert.equal(workflow.latest_version.id, previous.id, 'The fixture workflow now has a newer published version; request approval before changing it.')
-  await page.goto(origin + `/workflows/${previous.workflow_id}/edit`)
+  await page.goto(baseOrigin + `/workflows/${previous.workflow_id}/edit`)
   await page.getByRole('region', { name: 'Workflow graph' }).waitFor()
-  const block = page.locator('.react-flow__node').filter({ has: page.getByText('Export image', { exact: true }) })
-  await block.click()
-  await page.getByLabel('Output format').selectOption('PNG')
-  assert.equal(await page.getByLabel('Quality', { exact: true }).count(), 0)
-  const endpointUrl = endpoint(`/workflows/${previous.workflow_id}/versions`)
+  const exportSettings = page.getByRole('button', { name: 'Configure Export image', exact: true })
+  await exportSettings.click()
+  const settings = page.getByRole('dialog', { name: 'Block settings' })
+  await settings.waitFor()
+  await settings.getByLabel('Output format').selectOption('PNG')
+  assert.equal(await settings.getByLabel('Quality', { exact: true }).count(), 0)
+  await settings.getByRole('button', { name: 'Done', exact: true }).click()
+  await settings.waitFor({ state: 'hidden' })
+  const endpointUrl = baseOrigin + `/api/v1/workflows/${previous.workflow_id}/versions`
   const capture = request => {
     if (request.url() === endpointUrl && request.method() === 'POST') evidence.update('pngSave', { requestKey: request.postDataJSON().request_key })
   }
@@ -162,7 +167,8 @@ export async function publishPngVersion(page, previous, evidence) {
     const byCode = Object.fromEntries(graph.nodes.map(node => [previous.operations.find(op => op.id === node.operation_version_id)?.code, node.parameters]))
     assert.deepEqual(byCode, { resize: { max_width: 800, max_height: 600 }, export: { format: 'PNG' } })
     assert.equal(graph.edges.length, 1)
-    await page.getByRole('heading', { name: 'Prepare a new run' }).waitFor()
+    await page.waitForURL(baseOrigin + '/workflows')
+    await page.getByRole('heading', { name: 'My workflows' }).waitFor()
     return ownerGet(page, `/workflow-versions/${result.version.id}`)
   } finally { page.off('request', capture) }
 }
