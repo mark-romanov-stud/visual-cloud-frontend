@@ -121,4 +121,9 @@ test('FE-2.4a grid and list preferences are independent and actions stay contrac
   await card.waitFor()
   assert.equal(await page.getByRole('button',{name:'Grid view'}).getAttribute('aria-pressed'),'true')
   assert.deepEqual(requests,[{}])
+  // A different session in the same browser must not inherit another user's layout.
+  await page.route('**/api/v1/auth/session', route => route.fulfill({ json: { ...session, user: { ...session.user, id: 'second-user' } }, headers: cors }))
+  await page.reload()
+  await row(page,'Orders').waitFor()
+  assert.equal(await page.getByRole('button',{name:'List view'}).getAttribute('aria-pressed'),'true')
 })

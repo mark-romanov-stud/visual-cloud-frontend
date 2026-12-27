@@ -108,3 +108,68 @@ the complete accessible operation sequence, duplicate codes, accessible
 file actions, Escape and backdrop dismissal, focus restoration, and panel
 layout at 1440, 690, 689 and 390 CSS pixels. TypeScript, ESLint and connected
 build pass.
+
+## Exact connected baseline and R1 smoke (27 December 2026)
+
+A clean `git archive` of `dd9117c2e66d7bd20df073c3d79e83565e5e0e93`
+was run using its own locked dependencies and the staging Vite proxy.
+Node v24.14.1; Chromium 159.0.8154.113. The existing authorized owner
+authenticated, viewed the nine-record library, opened a saved editor,
+opened the immutable saved-version launch and viewed Research. Five
+connected baseline screenshots were captured.
+
+The same browser session then used the R1 worktree at `ae6deaf`.
+The actual staging library loaded, grid/list and the draft creation
+dialog opened, the phone library and published Research opened, and
+logout returned to the redesigned login. The advertised registration
+link and form opened. Library layout had no document overflow at
+1440, 1024, 768, 690, 689, 375 and 320 CSS pixels. Seven R1 screenshots
+were captured with account fields masked. The read-only smoke created
+no accounts, workflows, files or runs. This is local connected
+integration, not deployment to the public staging frontend.
+
+## Remaining joint acceptance
+
+- INT-01: frontend implementation and staging metadata agree with BE-14.1–2.
+  Joint PR confirmation and the outstanding API decisions below remain open.
+- INT-02: actual staging has nine workflows in the owner test account.
+  The existing viewer test account has one workflow. Neither account has
+  a next page; multi-page and literal search cases are reproduced using
+  the backend's synthetic fixtures. A live second-page match and joint
+  review of this R1 revision remain open. Do not fabricate 50 workflows
+  just to mark this checklist complete.
+- R2/R3: no new execution or account-management API is implied by the UI.
+  INT-03 and INT-04 require the R2 final UI and joint evidence.
+
+
+### Current R1 registration integration
+
+A single synthetic test account was created via the connected redesigned
+form: HTTP 204, no authenticated session, login HTTP 200, empty workflow
+library, logout, duplicate HTTP 409. The confirmation field was not sent.
+Two registration requests represented one creation and one rejected duplicate.
+The existing viewer signed in and had one listed workflow with no next page.
+No workflows, uploads or runs were created. Account identifiers, credentials,
+cookies and personal data are omitted from this evidence. The public staging
+frontend still uses `assets/index-50R1mlBh.js`; these checks use the local
+R1 build with the same HTTPS API, not a deployed R1 build.
+
+### R1 adaptive acceptance
+
+The automated connected fixture matrix covers both themes and nine
+viewport/orientation pairs (320×568, 375×667, 689×900, 690×900,
+768×1024, 1024×768, 1440×900, 667×375 and 844×390).
+For each pair/theme: login, registration, list, grid and Research layouts
+have no document overflow (90 view checks). Essential login, registration,
+navigation, search, new workflow, run, filter and export controls meet
+44 CSS px on a touch-enabled context; rail versus bottom bar uses the
+exact 690px breakpoint; the rail collapse animation respects reduced motion.
+The isolated layout test confirms the other user does not inherit the
+first user's view preference. Component tests confirm Escape/backdrop
+dismissal and focus restoration. This is coverage of R1, not a claim
+of comprehensive WCAG compliance or R2/R3 final acceptance.
+
+Final combined R1 verification: **65/65** tests passed, zero skipped.
+Offline B2/NFR03 evaluator: 2/2; TypeScript, ESLint and connected build passed
+without warnings. The local frontend R1 implementation is complete. Joint
+INT-01 and INT-02 still require PR agreement and the real multi-page dataset.
