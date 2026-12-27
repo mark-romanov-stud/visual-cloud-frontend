@@ -97,7 +97,8 @@ test('VCP-11-01 · mock search, sort, rename persists, and archive preserves sav
   const rowsNewest = await page.getByRole('table', { name: 'Saved workflows' }).locator('tbody tr').allTextContents()
   assert.ok(rowsNewest.findIndex(text => text.includes(secondName)) < rowsNewest.findIndex(text => text.includes(firstName)))
 
-  await page.getByRole('button', { name: 'Rename ' + firstName, exact: true }).click()
+  await page.getByRole('button', { name: 'Actions for ' + firstName, exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
   await page.getByRole('heading', { name: 'Rename workflow' }).waitFor()
   const renamed = 'Renamed Alpha ' + suffix
   await page.getByRole('textbox', { name: 'Workflow name' }).fill(renamed)
@@ -106,11 +107,13 @@ test('VCP-11-01 · mock search, sort, rename persists, and archive preserves sav
   await page.reload()
   await page.getByRole('button', { name: 'Open ' + renamed, exact: true }).waitFor()
 
-  await page.getByRole('button', { name: 'Archive ' + renamed, exact: true }).click()
+  await page.getByRole('button', { name: 'Actions for ' + renamed, exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Archive', exact: true }).click()
   await page.getByRole('heading', { name: 'Archive workflow' }).waitFor()
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.getByRole('button', { name: 'Open ' + renamed, exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Archive ' + renamed, exact: true }).click()
+  await page.getByRole('button', { name: 'Actions for ' + renamed, exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Archive', exact: true }).click()
   await page.getByRole('button', { name: 'Archive workflow', exact: true }).click()
   await page.getByRole('button', { name: 'Open ' + renamed, exact: true }).waitFor({ state: 'detached' })
 
@@ -151,7 +154,9 @@ test('VCP-11-01 · HTTP mode hides management controls and sends no mutation', a
   await page.getByRole('heading', { name: 'My workflows' }).waitFor()
   assert.equal(await page.getByRole('searchbox', { name: 'Search loaded workflows' }).count(), 0)
   assert.equal(await page.getByRole('combobox', { name: 'Sort loaded workflows' }).count(), 0)
-  assert.equal(await page.getByRole('button', { name: /^Rename / }).count(), 0)
-  assert.equal(await page.getByRole('button', { name: /^Archive / }).count(), 0)
+  await page.getByRole('button', { name: /^Actions for / }).first().click()
+  assert.equal(await page.getByRole('menuitem', { name: 'Rename', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('menuitem', { name: 'Archive', exact: true }).count(), 0)
+  await page.keyboard.press('Escape')
   assert.deepEqual(mutations, [])
 })

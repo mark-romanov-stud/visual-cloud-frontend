@@ -141,9 +141,10 @@ async function trial(browser, owner, origin, pinnedVersion, number, directory, s
   try {
     const setupStarted = performance.now()
     await login(page, owner, origin)
-    const choose = page.getByRole('button', { name: `Run ${workflowName} with new file`, exact: true })
-    await choose.waitFor()
-    assert.equal(await choose.count(), 1, 'Expected exactly one saved CSV workflow.')
+    const actions = page.getByRole('button', { name: `Actions for ${workflowName}`, exact: true })
+    const choose = page.getByRole('menuitem', { name: 'Run with new file…', exact: true })
+    await actions.waitFor()
+    assert.equal(await actions.count(), 1, 'Expected exactly one saved CSV workflow.')
     // Read-only, pre-measurement pin check. Fail before opening picker or creating uploads/runs.
     const listedVersion = await page.evaluate(async name => {
       const response = await fetch('/api/v1/workflows', { credentials: 'include' })
@@ -154,12 +155,13 @@ async function trial(browser, owner, origin, pinnedVersion, number, directory, s
     }, workflowName)
     assert.ok(listedVersion === pinnedVersion, 'The saved CSV workflow does not match the authorized pinned version.')
     // This captures only the target synthetic row before measurement starts.
-    listShot = await optionalShot(page.getByRole('row').filter({ has: choose }), `trial-${number}-list.png`, directory)
+    listShot = await optionalShot(page.getByRole('row').filter({ has: actions }), `trial-${number}-list.png`, directory)
     setupMs = ms(performance.now() - setupStarted)
     phase = 'saved list / file picker'
     started = performance.now()
     add('Start: authorized saved-workflow list', 0, 0, listShot)
 
+    await action('Open workflow actions', actions, 'Workflow card actions menu')
     const picker = page.waitForEvent('filechooser', { timeout: 15_000 })
     const chooseStarted = performance.now()
     let chooser

@@ -1,32 +1,38 @@
 import { Feedback, PageHeader, Panel } from '../shared/ui';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Tooltip, useMediaQuery } from '@mui/material'
 import { useRef, useState, type FormEvent } from 'react'
+import { LayoutGrid, List, Plus } from 'lucide-react'
 import { isMock } from '../api'
 import type { InputCapabilities } from '../contracts/capabilities'
 import { pickFileAndOpenLaunch } from '../launch/file-picker'
 import { launchPath, updateMockWorkflow, type Workflow } from './api'
 import type { WorkflowListSort } from '../contracts/workflows'
 import { useWorkflowLibrary } from './useWorkflowLibrary'
-import { WorkflowCardSummary } from './WorkflowCardSummary'
+import { WorkflowLibraryItems } from './WorkflowLibraryItems'
+import { NewWorkflowDialog } from './NewWorkflowDialog'
+import type { WorkflowDraftSeed } from './draft-seed'
 import './workflows.css'
 
 interface Props {
   navigate: (path: string) => void
   capabilities: InputCapabilities
+  createDraft: (seed: WorkflowDraftSeed) => void
 }
 
-const displayDate = new Intl.DateTimeFormat('en', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-})
-
-function createdDate(value: string) {
-  const date = new Date(value)
-  return Number.isNaN(date.valueOf()) ? '—' : displayDate.format(date)
+type Layout = 'grid' | 'list'
+function storedLayout(key: string): Layout {
+  try { return localStorage.getItem('vcp.library.' + key) === 'grid' ? 'grid' : 'list' } catch { return 'list' }
 }
 
-export function WorkflowList({ navigate, capabilities }: Props) {
+export function WorkflowList({ navigate, capabilities, createDraft }: Props) {
+  const phone = useMediaQuery('(max-width: 689px)')
+  const breakpoint = phone ? 'phone' : 'desktop'
+  const [views, setViews] = useState(() => ({ phone: storedLayout('phone'), desktop: storedLayout('desktop') }))
+  const [creating, setCreating] = useState(false)
+  function changeView(next: Layout) {
+    setViews(previous => ({ ...previous, [breakpoint]: next }))
+    try { localStorage.setItem('vcp.library.' + breakpoint, next) } catch { /* Optional display preference. */ }
+  }
   const searchField = useRef<HTMLInputElement | null>(null)
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('newest')
@@ -40,7 +46,7 @@ export function WorkflowList({ navigate, capabilities }: Props) {
   const [notice, setNotice] = useState('')
   const focusSearchOnClose = useRef(false)
 
-  const create = () => navigate('/workflows/new')
+  const create = () => setCreating(true)
   const visibleItems = isMock ? items.filter((workflow) =>
     workflow.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
   ) : items
@@ -84,12 +90,12 @@ export function WorkflowList({ navigate, capabilities }: Props) {
     <section className="page wf-page">
       <PageHeader className="wf-heading">
         <h1>My workflows</h1>
-        <Button className="wf-authoring" size="small" variant="contained" onClick={create}>Create workflow</Button>
+        <Button size="small" variant="contained" startIcon={<Plus size={18} aria-hidden="true" />} onClick={create}>New workflow</Button>
       </PageHeader>
-      <p className="wf-narrow-note muted">Use a wider screen to create or edit workflows.</p>
 
-      {(isMock || supportsServerQuery) && (
-        <div className="wf-list-controls">
+
+      <div className="wf-list-controls">
+        {(isMock || supportsServerQuery) && <>
           <label className="wf-field">
             {isMock ? 'Search loaded workflows' : 'Search workflows'}
             <input ref={searchField} type="search" maxLength={isMock ? undefined : 120} value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -107,70 +113,26 @@ export function WorkflowList({ navigate, capabilities }: Props) {
               </>}
             </select>
           </label>
+        </>}
+        <div className="wf-view-controls" role="group" aria-label="View">
+          <Tooltip title="Grid view"><IconButton aria-label="Grid view" aria-pressed={views[breakpoint] === 'grid'} onClick={() => changeView('grid')}><LayoutGrid size={19} aria-hidden="true" /></IconButton></Tooltip>
+          <Tooltip title="List view"><IconButton aria-label="List view" aria-pressed={views[breakpoint] === 'list'} onClick={() => changeView('list')}><List size={19} aria-hidden="true" /></IconButton></Tooltip>
         </div>
-      )}
+      </div>
       {notice && <Feedback kind="status">{notice}</Feedback>}
 
-      {visibleItems.length > 0 && (
-        <Panel className="wf-table-wrap">
-          <table className="wf-table" role="table" aria-label="Saved workflows">
-            <thead role="rowgroup">
-              <tr role="row"><th scope="col">Name</th><th scope="col">Version</th><th scope="col">Created</th><th scope="col"><span className="wf-sr">Actions</span></th></tr>
-            </thead>
-            <tbody role="rowgroup">
-              {visibleItems.map((workflow) => {
-                const version = workflow.latest_version
-                return (
-                  <tr key={workflow.id} role="row">
-                    <th scope="row" role="rowheader">
-                      {workflow.name}
-                      {workflow.archived_at && <small className="muted">Archived</small>}
-                      {workflow.summary && <WorkflowCardSummary summary={workflow.summary} />}
-                    </th>
-                    <td role="cell"><span className="wf-card-label" aria-hidden="true">Version </span>{version ? `v${version.version}` : '—'}</td>
-                    <td role="cell"><span className="wf-card-label" aria-hidden="true">Created </span><time dateTime={workflow.created_at}>{createdDate(workflow.created_at)}</time></td>
-                    <td role="cell">
-                      <div className="wf-row-actions">
-                        <Button
-                          className="wf-authoring"
-                          size="small"
-                          variant="text"
-                          onClick={() => navigate(`/workflows/${encodeURIComponent(workflow.id)}/edit`)}
-                          aria-label={`Edit ${workflow.name}`}
-                        >Edit</Button>
-                        {version && (
-                          <Button
-                            size="small"
-                            variant="text"
-                            onClick={() => pickFileAndOpenLaunch(workflow.id, version.id, navigate, capabilities)}
-                            aria-label={`Run ${workflow.name} with new file`}
-                          >Run with new file…</Button>
-                        )}
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          disabled={!version}
-                          onClick={() => version && navigate(launchPath(workflow.id, version.id))}
-                          aria-label={`Open ${workflow.name}`}
-                        >Open</Button>
-                        {isMock && (
-                          <>
-                            <Button size="small" disabled={loading} onClick={() => openAction('rename', workflow)}
-                              aria-label={`Rename ${workflow.name}`}>Rename</Button>
-                            <Button size="small" disabled={loading} onClick={() => openAction('archive', workflow)}
-                              aria-label={`Archive ${workflow.name}`}>Archive</Button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </Panel>
-      )}
-
+      {visibleItems.length > 0 && <WorkflowLibraryItems items={visibleItems} layout={views[breakpoint]} actions={{
+        canManage: isMock, loading,
+        edit: workflow => navigate('/workflows/' + encodeURIComponent(workflow.id) + '/edit'),
+        open: workflow => workflow.latest_version && navigate(launchPath(workflow.id, workflow.latest_version.id)),
+        action: (kind, workflow) => {
+          if (kind === 'run-file') {
+            if (workflow.latest_version) pickFileAndOpenLaunch(workflow.id, workflow.latest_version.id, navigate, capabilities)
+          } else openAction(kind, workflow)
+        },
+      }} />}
+      {creating && <NewWorkflowDialog capabilities={capabilities} close={() => setCreating(false)}
+        create={seed => { setCreating(false); createDraft(seed) }} />}
       {loading && <Panel className="wf-state" role="status">Loading your saved workflows…</Panel>}
 
       {error && (
@@ -189,7 +151,6 @@ export function WorkflowList({ navigate, capabilities }: Props) {
         <Panel className="wf-state">
           <strong>No workflows yet</strong>
           <p className="muted">Create a workflow to start processing {capabilities.kinds.includes('IMAGE') ? 'CSV or image' : 'CSV'} files.</p>
-          <Button className="wf-authoring" size="small" variant="contained" onClick={create}>Create workflow</Button>
         </Panel>
       )}
       {!loading && !error && !isMock && q && items.length === 0 && cursor === null && (
