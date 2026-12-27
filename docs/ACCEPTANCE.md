@@ -71,7 +71,19 @@ npm run build
 npm run build:connected
 ```
 
-Production demo tests are available on the separate demo branch.
+The connected production artifact also has a read-only smoke using controlled HTTP fixtures, plus a fixture-only legacy staging harness compatibility check. After building connected dist, serve it in a separate terminal:
+
+```sh
+npm run preview -- --port 4173 --strictPort
+```
+
+Then run:
+
+```sh
+VCP_CONNECTED_DIST_ORIGIN=http://127.0.0.1:4173 node --test --test-concurrency=1 tests/build/*.test.mjs
+```
+
+The smoke rejects unexpected external requests and real mutations. CI runs both checks and a separate pinned Gitleaks scan of Git history. Production demo tests remain on the separate demo branch.
 
 Start the development mock in a separate terminal:
 

@@ -33,6 +33,7 @@ flowchart TD
 | `src/app/` | Route composition, navigation, application shell and theme. |
 | `src/auth/` | Session lifecycle, authentication and sign-in form. |
 | `src/shared/ui/` | Reusable semantic layout, labeled input, feedback and diagnostic UI. |
+| `src/shared/recovery/` | Owner- and resource-scoped durable mutation receipts; serialized claims and retirement across browser tabs. |
 | `src/workflows/` | Workflow list, graph editing, validation, version selection and workflow API. Editor presentation components and state/save/navigation hooks live in `editor/`. |
 | `src/launch/` | Composes launch panels; feature hooks own saved workflow, uploads, forecast, recovery and execution intent. |
 | `src/runs/` | Snapshot reconciliation, live status, graph, activity, render measurement, details and artifacts. |
@@ -75,3 +76,13 @@ The graph editor and run monitoring views load on demand, so the shared graph-re
 | Node test runner | Lightweight domain, contract and orchestration assertions. |
 
 The primary user journeys and failure branches are documented in [Usage](USAGE.md). The [verification specification](ACCEPTANCE.md) connects these boundaries to testable behavior.
+
+## Mutation integrity and recovery
+
+Create/version-save and run-start operations record their immutable original request and idempotency key before sending a POST. The journal is partitioned by authenticated owner, operation and resource; browser storage contains the original mutation intent, not credentials or file bytes. A per-slot Web Lock serializes durable receipt claims and retirement across tabs on the same origin. The lock covers only storage changes, never the network request. A new request cannot replace an unresolved receipt.
+
+An unconfirmed mutation is reconciled through the existing request-key lookup. A retry sends the original intent and key, not a new operation. A failed retry is not necessarily proof that an earlier request failed. The UI distinguishes definitive rejection, accepted/reconciled results and unresolved outcomes; it blocks a fresh mutation until a safe resolution. Unsaved editor changes are separately maintained in an owner-scoped in-memory draft across re-authentication; a different account must not inherit that draft.
+
+Recovery requires a secure browser context (HTTPS or localhost) with usable local storage and Web Locks. Receipts survive navigation and reload within the same browser origin but do not synchronize across browsers/devices or survive deliberately cleared site data. Unavailable or unreadable storage fails closed for mutations rather than risking duplicate execution. Do not clear site data to bypass a pending operation. The backend remains the authority for request-key idempotency, authorization, saved versions and run state.
+
+Ordinary API reads/auth requests use a bounded response deadline, including body consumption. Explicit cancellation and session invalidation abort in-flight work. Transport timeouts do not establish mutation failure and must not trigger automatic new-key retries. Registration and logout require their documented HTTP 204 response; JSON requests reject malformed successful bodies. Route import/render failures display a reload fallback. SSE transport connectivity and snapshot freshness are separate states; invalid frames use bounded authoritative snapshot reconciliation rather than an infinite same-cursor reconnect.
