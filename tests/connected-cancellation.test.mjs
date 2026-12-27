@@ -23,7 +23,7 @@ after(async () => { await browser?.close() })
 
 // GET and POST use actual HTTP fetch with fixture routes; the controlled
 // browser EventSource drives deterministic race order without backend timing.
-async function setup(t, initial = active, viewport) {
+async function setup(t, initial = active, viewport, entryPath = '/runs/' + id) {
   const page = await browser.newPage({ viewport })
   t.after(() => page.close())
   page.setDefaultTimeout(5000)
@@ -75,7 +75,7 @@ async function setup(t, initial = active, viewport) {
     await dialog.getByRole('button', { name: 'Confirm cancellation' }).click()
     return dialog
   }
-  await page.goto(origin + '/runs/' + id)
+  await page.goto(origin + entryPath)
   await waitRevision(initial.revision)
   if (['ACCEPTED', 'RUNNING'].includes(initial.run.status)) {
     await page.waitForFunction(() => window.cancelStreams.length === 1)
@@ -237,5 +237,62 @@ test('FE-2.7b · cancellation 401 returns to sign in and clears protected run', 
   await h.confirm()
   await h.page.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
   assert.equal(await h.page.getByRole('heading', { name: active.workflow.name }).count(), 0)
+  assert.equal(h.posts.length, 1)
+})
+
+
+test('FE-2.7b review · late POST 404 rechecks ownership even after terminal SSE', async t => {
+  const h = await setup(t)
+  const gate = Promise.withResolvers()
+  const posted = Promise.withResolvers()
+  t.after(() => gate.resolve())
+  h.onPost(async route => {
+    posted.resolve()
+    await gate.promise
+    h.current(404)
+    return reply(route, 404, error('RESOURCE_UNAVAILABLE'))
+  })
+  await h.confirm()
+  await posted.promise
+  await h.frame(cancelled)
+  await h.status('Cancelled').waitFor()
+  gate.resolve()
+  await h.page.getByText('This run is unavailable.').waitFor()
+  assert.equal(await h.page.getByRole('heading', { name: active.workflow.name }).count(), 0)
+  assert.equal(await h.status('Cancelled').count(), 0)
+  assert.ok(h.reads >= 2)
+  assert.equal(h.posts.length, 1)
+})
+
+test('FE-2.7b review · stale refresh callback coalesces behind pending POST, preserving event stream', async t => {
+  const harness = '/tests/component-harness/run-cancel-race.html?runId=' + id
+  const h = await setup(t, active, undefined, harness)
+  const gate = Promise.withResolvers()
+  const posted = Promise.withResolvers()
+  t.after(() => gate.resolve())
+  h.onPost(async route => {
+    posted.resolve()
+    await gate.promise
+    h.current(pending)
+    return reply(route, 202, acknowledgement)
+  })
+  await h.page.getByRole('button', { name: 'Cancel directly' }).click()
+  await posted.promise
+  const refresh = h.page.getByRole('button', { name: 'Refresh captured callback' })
+  await refresh.click()
+  await refresh.click()
+  assert.equal(h.reads, 1, 'stale refresh must not restart GET/SSE while POST is pending')
+  assert.equal(await h.page.evaluate(() => window.cancelStreams.length), 1)
+  assert.equal(await h.page.locator('.run-page').getAttribute('data-cancel-requesting'), 'true')
+  gate.resolve()
+  await h.page.waitForFunction(() => {
+    const run = document.querySelector('.run-page')
+    return run?.dataset.cancelRequesting === 'false' && run.dataset.refreshVersion === '1'
+  })
+  await h.status('CANCELLING').waitFor()
+  assert.equal(h.reads, 2, 'coalesced refresh uses one authoritative read')
+  assert.equal(await h.page.evaluate(() => window.cancelStreams.length), 1)
+  await h.frame(cancelled)
+  await h.status('CANCELLED').waitFor()
   assert.equal(h.posts.length, 1)
 })

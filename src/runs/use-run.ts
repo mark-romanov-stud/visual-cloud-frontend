@@ -30,6 +30,11 @@ export function useRun(runId: string, replayFromStart: boolean) {
   const acknowledged = useRef<string | null>(null);
   const unavailable = useRef<string | null>(null);
   const cancelCommand = useRef<(() => Promise<boolean>) | null>(null);
+  const refreshCommand = useRef<(() => void) | null>(null);
+  // A render-time boolean is insufficient for callbacks captured by a child
+  // before the POST started. Scope synchronous ownership to this effect signal.
+  const cancelFlight = useRef<AbortSignal | null>(null);
+  const deferredRefresh = useRef<AbortSignal | null>(null);
 
   useEffect(() => {
     const route = `/runs/${encodeURIComponent(runId)}`;
@@ -46,7 +51,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
     let freshnessRevision: number | null = null;
     let probing = false;
     let denied = false;
-    let cancelInFlight = false;
+    let reloadScheduled = false;
     let paintFrame = 0;
     const pending: RunSnapshot[] = [];
 
@@ -63,6 +68,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
       const accepted = snapshot.run.cancelRequestedAt !== null;
       if (terminal) acknowledged.current = null;
       setState(previous => ({ ...previous, snapshot, error: null, correlationId: null,
+        cancelRequesting: cancelFlight.current === signal,
         ...(terminal ? { acknowledgedRunId: null } : {}),
         ...(terminal || accepted ? { cancelError: null } : {}),
         ...(fresh ? { stale: false, streamError: null } : {}) }));
@@ -145,8 +151,8 @@ export function useRun(runId: string, replayFromStart: boolean) {
       const correlationId = error instanceof ApiError ? error.correlationId || null : null;
       setState(previous => current
         ? explicitRefresh
-          ? { ...previous, refreshing: false, refreshError: 'Could not refresh measurements.', correlationId }
-          : { ...previous, refreshing: false, stale: true }
+          ? { ...previous, refreshing: false, cancelRequesting: cancelFlight.current === signal, refreshError: 'Could not refresh measurements.', correlationId }
+          : { ...previous, refreshing: false, cancelRequesting: cancelFlight.current === signal, stale: true }
         : { ...waiting, error: message, correlationId });
     }
 
@@ -157,27 +163,49 @@ export function useRun(runId: string, replayFromStart: boolean) {
       });
     }
 
-    async function reconcileCancellation() {
+    async function reconcileCancellation(explicitRefresh = false) {
       try {
         const snapshot = await read();
+        if (signal.aborted || denied) return;
         // Keep the accepted event queue and monotonic cursor: a cancellation
         // read may race a newer SSE revision, or return an equal terminal one.
-        if (!signal.aborted && !denied && (!current || snapshot.revision > current.revision)) {
+        if (!current || snapshot.revision > current.revision) {
           accept(snapshot, { replay: true });
+        } else if (explicitRefresh && snapshot.revision < current.revision) {
+          throw new Error('Older run snapshot.');
         }
+        if (explicitRefresh) setState(previous => ({
+          ...previous, refreshing: false, refreshError: null, refreshVersion: previous.refreshVersion + 1,
+        }));
       } catch (error) {
         const status = error instanceof ApiError ? error.status : null;
-        if (status === 401 || status === 403 || status === 404) handleReadFailure(error);
+        if (explicitRefresh || status === 401 || status === 403 || status === 404) {
+          handleReadFailure(error, explicitRefresh);
+        }
       }
+    }
+
+    function requestRefresh() {
+      if (signal.aborted) return;
+      if (cancelFlight.current === signal) {
+        // Queue one authoritative read after POST reconciliation. Do not
+        // destroy the live SSE/paint queue just because a child refreshed.
+        deferredRefresh.current = signal;
+        return;
+      }
+      if (reloadScheduled) return;
+      reloadScheduled = true;
+      setState(previous => ({ ...previous, refreshing: true, refreshError: null, streamError: null }));
+      setReload(previous => previous + 1);
     }
 
     async function requestCancellation(): Promise<boolean> {
       // The guard reads the latest accepted snapshot, not an earlier frame
       // currently being painted. The synchronous lock prevents double POSTs.
-      if (cancelInFlight) return false;
+      if (cancelFlight.current === signal || reloadScheduled) return false;
       if (signal.aborted || denied || !current
         || unavailable.current === runId || !runDisplayState(current, acknowledged.current).showCancel) return true;
-      cancelInFlight = true;
+      cancelFlight.current = signal;
       setState(previous => ({ ...previous, cancelRequesting: true, cancelError: null }));
       try {
         let reply: CancellationReply;
@@ -198,7 +226,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
         }
         return true;
       } catch (error) {
-        if (signal.aborted || denied || !current || isTerminal(current.run.status)) return true;
+        if (signal.aborted || denied) return true;
         const status = error instanceof ApiError ? error.status : null;
         if (status === 401) {
           handleReadFailure(error);
@@ -215,6 +243,10 @@ export function useRun(runId: string, replayFromStart: boolean) {
           }
           return true;
         }
+        // The run can finish while POST is pending. A terminal frame does
+        // not supersede an authorization failure above; only other errors
+        // may be ignored once the actual outcome is known.
+        if (!current || isTerminal(current.run.status)) return true;
         if (status === 0 || (status !== null && status >= 500) || status === null) {
           // Network/service failure is ambiguous: POST may already be committed.
           // Reconcile without replacing the live SSE connection; repeat is safe.
@@ -228,12 +260,23 @@ export function useRun(runId: string, replayFromStart: boolean) {
         setState(previous => ({ ...previous, cancelError: message }));
         return false;
       } finally {
-        cancelInFlight = false;
-        if (!signal.aborted && !denied) setState(previous => ({ ...previous, cancelRequesting: false }));
+        if (cancelFlight.current === signal) {
+          if (deferredRefresh.current === signal && !signal.aborted && !denied) {
+            // Keep the synchronous guard until the coalesced read finishes;
+            // subsequent refresh requests while it runs join that same read.
+            deferredRefresh.current = null;
+            setState(previous => ({ ...previous, refreshing: true, refreshError: null, streamError: null }));
+            await reconcileCancellation(true);
+          }
+          if (cancelFlight.current === signal) cancelFlight.current = null;
+          if (deferredRefresh.current === signal) deferredRefresh.current = null;
+          if (!signal.aborted && !denied) setState(previous => ({ ...previous, cancelRequesting: false }));
+        }
       }
     }
 
     cancelCommand.current = requestCancellation;
+    refreshCommand.current = requestRefresh;
 
     function markDisconnected() {
       reconnecting = true;
@@ -365,6 +408,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
       if (signal.aborted) return;
       if (current && snapshot.revision < current.revision) throw new Error('Older run snapshot.');
       if (reload > 0) setState(previous => ({ ...previous, refreshing: false, refreshError: null, refreshVersion: previous.refreshVersion + 1 }));
+      else setState(previous => previous.refreshing ? { ...previous, refreshing: false } : previous);
       if (replayFromStart && reload === 0 && !current && document.visibilityState === 'visible') {
         // A newly accepted run may have advanced before its first read.
         if (snapshot.revision === 0) accept(snapshot);
@@ -386,16 +430,15 @@ export function useRun(runId: string, replayFromStart: boolean) {
     return () => {
       controller.abort();
       if (cancelCommand.current === requestCancellation) cancelCommand.current = null;
+      if (refreshCommand.current === requestRefresh) refreshCommand.current = null;
+      if (cancelFlight.current === signal) cancelFlight.current = null;
+      if (deferredRefresh.current === signal) deferredRefresh.current = null;
       closeStream();
       clearPending();
       document.removeEventListener('visibilitychange', catchUpWhileHidden);
     };
   }, [runId, replayFromStart, reload]);
 
-  return { ...state, cancel: () => cancelCommand.current?.() ?? Promise.resolve(true), refresh: () => {
-    // Avoid aborting an in-flight cancellation to start a redundant read.
-    if (state.cancelRequesting) return;
-    setState(previous => ({ ...previous, refreshing: true, refreshError: null, streamError: null }));
-    setReload(previous => previous + 1);
-  } };
+  return { ...state, cancel: () => cancelCommand.current?.() ?? Promise.resolve(true),
+    refresh: () => refreshCommand.current?.() };
 }

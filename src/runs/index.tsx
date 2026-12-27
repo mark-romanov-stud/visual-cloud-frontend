@@ -117,7 +117,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
         <p className="muted">Run {runId.slice(0, 8)} · Exact saved version v{version.version} · {dateLabel(snapshot.run.acceptedAt)}</p>
       </div>
       <div className="run-facts">
-        {canCancel && <Button size="small" variant="outlined" disabled={runRead.cancelRequesting} onClick={() => setConfirmCancel(true)}>Cancel run</Button>}
+        {canCancel && <Button size="small" variant="outlined" disabled={runRead.cancelRequesting || refreshing} onClick={() => setConfirmCancel(true)}>Cancel run</Button>}
         {refreshMeasurements && <Button size="small" variant="outlined" aria-disabled={refreshing} onClick={() => { if (!refreshing) refreshMeasurements(); }}>Refresh measurements</Button>}
         {snapshot.canRunAgain && <Button size="small" variant="outlined" onClick={() => navigate(runAgainUrl)}>New run</Button>}
       </div>
@@ -141,7 +141,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
       </DialogContent>
       <DialogActions className="run-cancel-actions">
         <Button autoFocus disabled={runRead.cancelRequesting} onClick={() => setConfirmCancel(false)}>{runRead.cancelError ? 'Close' : 'Keep running'}</Button>
-        <Button color="error" disabled={runRead.cancelRequesting || !canCancel}
+        <Button color="error" disabled={runRead.cancelRequesting || refreshing || !canCancel}
           onClick={() => void runRead.cancel().then(close => { if (close) setConfirmCancel(false); })}>Confirm cancellation</Button>
       </DialogActions>
     </Dialog>
