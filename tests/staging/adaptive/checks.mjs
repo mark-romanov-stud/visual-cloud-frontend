@@ -83,7 +83,7 @@ export async function touchTargets(page, entries, enabled) {
 
 export async function login(page, account, origin) {
   await page.goto(origin)
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
   assert.equal(await page.getByText('Local demo', { exact: true }).count(), 0, 'Use the connected staging frontend, never the demo mock.')
   const email = page.getByLabel('Email', { exact: true })
   const password = page.getByLabel('Password', { exact: true })

@@ -11,7 +11,7 @@ export const runButton = page => page.getByRole('button', { name: 'Run workflow'
 export async function login(page, account) {
   try {
     await page.goto(origin)
-    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
     await page.getByLabel('Email').fill(account.email)
     await page.getByLabel('Password').fill(account.password)
     const response = page.waitForResponse(r => r.url() === endpoint('/auth/login') && r.request().method() === 'POST')

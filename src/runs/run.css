@@ -46,7 +46,7 @@
 
 .run-facts > span {
   padding: 2px 7px;
-  background: #28282a;
+  background: var(--raised);
   border-radius: 4px;
   max-width: 100%;
   word-break: break-word;
@@ -58,7 +58,7 @@
 
 .run-graph {
   height: clamp(168px, 23vh, 245px);
-  background: #171718;
+  background: var(--canvas);
   border-radius: inherit;
   overflow: hidden;
 }
@@ -82,10 +82,10 @@
   width: 155px;
   min-height: 64px;
   padding: 9px 11px;
-  color: #ececee;
+  color: var(--text);
   background: var(--run-panel);
-  border: 1px solid #3b3b3d;
-  border-left: 2px solid #626267;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--muted);
   border-radius: 6px;
   pointer-events: auto;
   cursor: pointer;
@@ -99,7 +99,7 @@
 
 .run-tile:focus-visible,
 .run-tile:hover {
-  outline: 2px solid #e0e0e4;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -107,8 +107,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #d0d0d4;
-  background: #2a2a2d;
+  color: var(--muted);
+  background: var(--raised);
   border-radius: 4px;
   padding: 2px 6px;
   font-size: 12px;
@@ -116,13 +116,13 @@
   white-space: nowrap;
 }
 
-.run-status--running { color: #b8d8ff; background: #233347; }
-.run-status--succeeded { color: #a7e2ba; background: #24372d; }
-.run-status--failed { color: #ffb1ad; background: #442d30; }
-.run-status--cancelling { color: #ffdc97; background: #392f20; }
-.run-tile--running { border-left-color: #82b4f1; }
-.run-tile--succeeded { border-left-color: #8bc7a1; }
-.run-tile--failed { border-left-color: #f09691; }
+.run-status--running { color: var(--info); background: var(--info-bg); }
+.run-status--succeeded { color: var(--success); background: var(--success-bg); }
+.run-status--failed { color: var(--danger); background: var(--danger-bg); }
+.run-status--cancelling { color: var(--warning); background: var(--warning-bg); }
+.run-tile--running { border-left-color: var(--info); }
+.run-tile--succeeded { border-left-color: var(--success); }
+.run-tile--failed { border-left-color: var(--danger); }
 
 .run-graph .react-flow__controls-button {
   width: 28px;
@@ -155,13 +155,13 @@
 .run-offline,
 .run-warning {
   overflow-wrap: anywhere;
-  color: #ffcf91;
+  color: var(--warning);
 }
 
 .run-offline {
   padding: 7px 10px;
-  border: 1px solid #655438;
-  background: #2b251d;
+  border: 1px solid var(--warning);
+  background: var(--warning-bg);
   border-radius: 6px;
 }
 
@@ -196,7 +196,7 @@
 }
 
 .run-file-note {
-  color: #ffcf91;
+  color: var(--warning);
 }
 
 .run-details-grid {

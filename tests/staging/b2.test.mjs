@@ -60,7 +60,7 @@ function configuredOrigin() {
 
 async function login(page, owner, origin) {
   await page.goto(origin)
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
   await page.getByLabel('Email').fill(owner.email)
   await page.getByLabel('Password').fill(owner.password)
   const response = page.waitForResponse(r => r.url() === origin + '/api/v1/auth/login' && r.request().method() === 'POST')

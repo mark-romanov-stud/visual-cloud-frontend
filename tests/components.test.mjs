@@ -93,12 +93,14 @@ test('MUI controls expose a durable keyboard focus ring on desktop', { timeout: 
   const focus = await button.evaluate(element => {
     const style = getComputedStyle(element)
     return { focused: element === document.activeElement, focusVisible: element.matches(':focus-visible'),
-      outlineStyle: style.outlineStyle, outlineWidth: parseFloat(style.outlineWidth), outlineColor: style.outlineColor }
+      outlineStyle: style.outlineStyle, outlineWidth: parseFloat(style.outlineWidth), outlineColor: style.outlineColor, expectedColor: getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() }
   })
   assert.equal(focus.focused, true)
   assert.equal(focus.focusVisible, true)
   assert.equal(focus.outlineStyle, 'solid')
   assert.ok(focus.outlineWidth >= 2)
-  assert.equal(focus.outlineColor, 'rgb(237, 237, 237)')
+  const hex = focus.expectedColor.slice(1)
+  const rgb = [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')
+  assert.equal(focus.outlineColor, 'rgb(' + rgb + ')')
   assert.deepEqual(requests, [])
 })

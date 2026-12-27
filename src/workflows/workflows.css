@@ -261,8 +261,8 @@
   position: absolute;
   inset: 0;
   --xy-background-color-default: transparent;
-  --xy-background-pattern-dots-color-default: #383838;
-  --xy-edge-stroke-default: #858585;
+  --xy-background-pattern-dots-color-default: var(--line);
+  --xy-edge-stroke-default: var(--muted);
 }
 
 .wf-canvas .react-flow__controls-button:focus-visible {
