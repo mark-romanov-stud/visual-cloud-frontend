@@ -617,3 +617,56 @@ test('REV-01 · lookup 404 replays exact original intent and generic pre-lock 40
   assert.deepEqual(posts[1], posts[0])
   assert.deepEqual(posts[2], posts[0])
 })
+
+test('REV-01 · pending create reload restores original graph rather than an empty dirty draft', async t => {
+  const { page } = await mockSession(t)
+  const title = uniqueTitle()
+  await newEditor(page, title)
+  await addBlock(page, 'Validate')
+  await page.getByLabel('Display name').fill('Originally submitted')
+  let creates = 0
+  let firstLookup = true
+  await page.route(apiPath('/workflows'), async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    creates++
+    const response = await route.fetch()
+    assert.equal(response.status(), 201)
+    await route.abort()
+  })
+  await page.route('**/api/v1/workflow-saves/*', route => {
+    if (firstLookup) { firstLookup = false; return route.abort() }
+    return route.continue()
+  })
+  await saveDraft(page)
+  await page.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  page.once('dialog', dialog => dialog.accept())
+  await page.reload()
+  await block(page, 'Originally submitted').waitFor()
+  assert.equal(await page.getByLabel('Workflow name').inputValue(), title)
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
+  assert.equal(creates, 1)
+})
+
+test('REV-01 · pending version reload with lookup 404 replays the submitted graph, not old canonical version', async t => {
+  const { page } = await mockSession(t)
+  const ids = await createSingleBlockWorkflow(page, uniqueTitle())
+  await page.goto(origin + `/workflows/${ids.workflowId}/edit`)
+  await configureBlock(page, 'Validate')
+  await page.getByLabel('Display name').fill('Submitted before reload')
+  const posts = []
+  await page.route(apiPath(`/workflows/${ids.workflowId}/versions`), route => {
+    posts.push(route.request().postDataJSON())
+    return posts.length === 1 ? route.abort() : route.continue()
+  })
+  await saveDraft(page)
+  await page.getByRole('alert').filter({ hasText: 'save could not be confirmed' }).waitFor()
+  page.once('dialog', dialog => dialog.accept())
+  await page.reload()
+  await block(page, 'Submitted before reload').waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Configure Validate', exact: true }).count(), 0)
+  await saveDraft(page)
+  await page.waitForURL(/\/workflows$/)
+  assert.equal(posts.length, 2)
+  assert.deepEqual(posts[1], posts[0])
+})
