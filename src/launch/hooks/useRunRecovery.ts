@@ -63,6 +63,7 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
   });
   const [notice, setNotice] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
+  const checkOnlyRef = useRef(false);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
@@ -106,11 +107,14 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
       } catch (error) {
         if (signal.aborted) return false;
         const missing = error instanceof ApiError && error.status === 404 && error.code === 'RESOURCE_UNAVAILABLE';
-        if (missing && retryIfMissing) return true;
+        const canRetry = missing && !checkOnlyRef.current;
+        if (canRetry && retryIfMissing) return true;
         setRun({
-          kind: 'uncertain', intent, recovery: missing ? 'send' : 'lookup',
+          kind: 'uncertain', intent, recovery: canRetry ? 'send' : 'lookup',
           problem: missing
-            ? { message: 'Run was not confirmed. Retry the same request to continue.' }
+            ? { message: canRetry
+              ? 'Run was not confirmed. Retry the same request to continue.'
+              : 'The retry was rejected, but the original request may still succeed. Check run status again before starting another run.' }
             : apiProblem(error, 'Run confirmation is unavailable. Check again before retrying.'),
         });
         return false;
@@ -140,7 +144,16 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
         complete(await postRun(intent, signal), false);
       } catch (error) {
         if (signal.aborted) return;
-        if (!definitiveRejection(error)) {
+        if (recovering || !definitiveRejection(error)) {
+          // A rejection of a recovery POST is not a rejection of the original
+          // POST. It may have passed validation and still be committing while
+          // the retry fails before reaching the server’s idempotency lock.
+          // Preserve the receipt and reconcile, even for an otherwise
+          // definitive 4xx. A missing lookup immediately afterward cannot
+          // prove the original will not commit.
+          if (recovering && error instanceof ApiError && error.status >= 400 && error.status < 500) {
+            checkOnlyRef.current = true;
+          }
           await lookup(false);
         } else if (!retire(intent)) {
           setRun({ kind: 'blocked', problem: storageProblem });
