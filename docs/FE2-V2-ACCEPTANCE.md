@@ -18,6 +18,10 @@ The additional implementation covers the seven previously gated frontend tasks:
 
 Prepared fixture browser tests are not evidence of executed or deployed behavior. Real email receipt and valid-link redemption require an SES-approved test mailbox (sandbox restrictions), a separate test account, and the public frontend routes replacing the temporary Caddy pages. The test data and credentials remain outside version control.
 
+## Local regression evidence (28 December 2026)
+
+The integrated candidate at `1a85d0e` passed 196/196 component, contract and browser regression tests, with no failures or skips. Both production builds, TypeScript, ESLint, and Gitleaks for its reachable history passed. The connected production-build browser smoke and the offline B2/NFR03 evaluator each passed 2/2. All browser checks used local fixtures, not the public staging frontend. The seven thematic publication branches reproduce that tested implementation tree before this evidence-only documentation update. The shared mutation journal now uses an IndexedDB transaction as its authoritative cross-tab receipt ledger; a deterministic stale-localStorage browser test and the ordinary two-tab test both passed.
+
 ## Existing verified staging evidence
 
 INT-02 browser check on 8ab12dc, 1440 × 900 viewport, local staging proxy: actual library of 55 unique saved workflows, pages 50 + 5, Lighthouse found before page two, same set across all six sort orders with and without the query, rapid search and sort, successful login/logout and no workflow mutations. This closes the missing technical multi-page evidence; joint sign-off of the new release is still required.
