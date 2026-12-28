@@ -46,3 +46,10 @@
   .history-page .MuiButton-root, .history-controls input { min-height: var(--touch-target); }
   .history-results a { display: inline-flex; min-width: var(--touch-target); min-height: var(--touch-target); align-items: center; }
 }
+
+.history-filter-scope { flex-basis: 100%; font-size: 13px; }
+.history-page-tools { display: flex; justify-content: flex-end; }
+.history-page-tools .MuiButton-root { border-radius: 999px; min-height: 44px; }
+.history-failure { color: var(--danger); overflow-wrap: anywhere; }
+.history-card-fields .history-failure { grid-column: 1 / -1; }
+@media (max-width:689px) { .history-filter-scope { grid-column: 1 / -1; } }

@@ -129,7 +129,7 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
         {actionError && <Feedback kind="alert">{actionError}</Feedback>}
         {views[breakpoint] === 'list' && search.trim() && loaded && visibleItems.length > 0 && <p className="wf-list-count" role="status">{visibleItems.length} {visibleItems.length === 1 ? 'workflow' : 'workflows'} {cursor !== null || isMock ? 'loaded' : 'found'}</p>}
         {visibleItems.length > 0 && <WorkflowLibraryItems items={visibleItems} layout={views[breakpoint]} actions={{
-          canManage: isMock || managementEnabled, canCopy: managementEnabled, canPin: !isMock, loading: false, locked,
+          canManage: isMock || managementEnabled, canCopy: managementEnabled, canCopyArchived: managementEnabled, canHistory: capabilities.history, canPin: !isMock, loading: false, locked,
           edit: workflow => navigate('/workflows/' + encodeURIComponent(workflow.id) + '/edit'),
           open: workflow => workflow.latest_version && navigate(launchPath(workflow.id, workflow.latest_version.id)),
           action: (kind, workflow) => {

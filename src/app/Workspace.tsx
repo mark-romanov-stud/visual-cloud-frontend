@@ -16,7 +16,7 @@ export function Workspace({ session, path, signOut, updateProfile }: {
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
   const [acceptedRunId, setAcceptedRunId] = useState<string | null>(null)
-  const route = resolveWorkspaceRoute(path)
+  const route = resolveWorkspaceRoute(path,session.capabilities.history)
   const research = route.kind === 'research'
   const focused = route.kind === 'editor' || route.kind === 'launch' || route.kind === 'run'
   const integratedMenu = focused

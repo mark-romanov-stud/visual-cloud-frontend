@@ -123,7 +123,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
   const accounts = structuredClone(legacyAccounts)
   const imageEnabled = connectedParity && imageMockAvailable()
   const operations = imageEnabled ? [...fixtures.operations.items,...imageOperations] : fixtures.operations.items
-  const capabilities = connectedParity ? { ...legacyCapabilities, registration: true, workflow_management: true, profile_editing: true, json_to_csv: true,
+  const capabilities = connectedParity ? { ...legacyCapabilities, registration: true, workflow_management: true, profile_editing: true, json_to_csv: true, history: true,
     ...(imageEnabled ? {supported_input_kinds:['CSV','IMAGE'],supported_image_formats:['PNG','JPEG'],max_image_pixels:maxImagePixels} : {}) } : legacyCapabilities
   const sessions = new Map()
   const workflows = new Map()
@@ -139,11 +139,20 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
   const parityWorkflows = connectedParity ? createParityWorkflows({workflows, versions, saves, fixtures, operations, owned, qualifiedId, json, problem, unavailable, bodyJson, versionSummary}) : null
   const parityAuth = connectedParity ? createParityAuth({accounts, capabilities, json, problem, bodyJson, sessions, sessionToken}) : null
   parityWorkflows?.seed(accounts[0].id)
-  const historyList = createHistoryMock({ items: scenario('history-list').items, fixtureOwner: historyFixtureOwner,
-    fixtureWorkflowId: fixtures.save_response.workflow.id,
-    hasWorkflow: (id, owner) => Boolean(owned(workflows, id, owner)) ||
-      (!connectedParity && owner === historyFixtureOwner && id === fixtures.save_response.workflow.id),
-    json, problem, unavailable })
+  const historyList = connectedParity ? createHistoryMock({runs,hasWorkflow:(id,owner)=>Boolean(owned(workflows,id,owner)),json,problem,unavailable}) : null
+  // Actual samples are executed using the same in-memory CSV engine and owner
+  // store as user runs; they have genuine downloadable artifacts, not snapshots
+  // that claim unavailable fixture files. Startup remains asynchronous.
+  if(connectedParity) {
+    const owner=accounts[0].id, version=versions.get(fixtures.save_response.version.id)?.saved
+    if(version)for(const name of ['input-valid.csv','input-invalid.csv']) {
+      const input=fileRecord(owner,readFileSync(new URL('../fixtures/'+name,import.meta.url)),name)
+      files.set(input.dto.id,input)
+      const run=createRun({owner,version,input,forecast:scenario('forecast-limited'),priority:'BALANCED',operations,decisionFixture:scenario('node-selection-fallback'),storeFile:file=>files.set(file.dto.id,file)})
+      runs.set(run.id,run)
+    }
+  }
+
 
   function sessionToken(request) {
     return request.headers.cookie?.match(/(?:^|;\s*)vcp_mock=([a-f0-9-]+)/i)?.[1]
@@ -200,7 +209,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       })
     }
 
-    if (historyList(request, response, requestUrl, owner)) return
+    if (historyList?.(request, response, requestUrl, owner)) return
 
     if (method === 'GET' && target === '/operations') {
       const kind = requestUrl.searchParams.get('input_kind') ?? 'CSV'
@@ -437,8 +446,8 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
         return unavailable(response)
       }
       const run = owned(runs, id, owner)
-      // These owner-scoped snapshots back the local draft history transport in both mock modes.
-      if (!run && owner === historyFixtureOwner && parts.length === 2) {
+      // Retain legacy fixture detail only outside the current real mock catalogue.
+      if (!connectedParity && !run && owner === historyFixtureOwner && parts.length === 2) {
         const snapshot = historySnapshots.get(id)
         if (snapshot) return json(response, 200, snapshot)
       }

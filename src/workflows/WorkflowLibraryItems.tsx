@@ -1,7 +1,6 @@
 import { useState, type MouseEvent } from 'react'
 import { IconButton, ListSubheader, Menu, MenuItem, Tooltip } from '@mui/material'
 import { Archive, Copy, History, MoreHorizontal, Pin, PinOff, Play, RotateCcw, SquarePen } from 'lucide-react'
-import { historyPreviewAvailable } from '../history/availability'
 import type { WorkflowCard } from '../contracts/workflows'
 import { WorkflowCardGraph, WorkflowCardSummary, WorkflowOperationChain } from './WorkflowCardSummary'
 import { Panel } from '../shared/ui'
@@ -22,6 +21,8 @@ export interface LibraryActions {
   action: (kind: LibraryAction, workflow: WorkflowCard) => void
   canManage: boolean
   canCopy: boolean
+  canCopyArchived: boolean
+  canHistory: boolean
   canPin: boolean
   loading: boolean
   locked: ReadonlySet<string>
@@ -51,11 +52,10 @@ function WorkflowPrimaryAction({ workflow, actions }: { workflow: WorkflowCard; 
 function WorkflowMenu({ workflow, actions }: { workflow: WorkflowCard; actions: LibraryActions }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const archived = workflow.archived_at !== null
-  // The backend only copies active workflows. Do not expose the reference's
-  // archived Duplicate action until the API contract supports it.
+  // Old deployments reject archived copies; local parity follows the published new contract.
   const saved = Boolean(workflow.latest_version) && !archived
   const canPin = actions.canPin && !archived && workflow.is_pinned !== undefined
-  const canHistory = historyPreviewAvailable && Boolean(workflow.latest_version)
+  const canHistory = actions.canHistory && Boolean(workflow.latest_version)
   const hasMenu = saved || actions.canManage || canPin || canHistory
   const mutating = actions.loading || actions.locked.has(workflow.id)
   function select(kind: LibraryAction) {
@@ -76,7 +76,7 @@ function WorkflowMenu({ workflow, actions }: { workflow: WorkflowCard; actions: 
       {canHistory && <MenuItem onClick={() => select('history')}><History size={17} aria-hidden="true" />Run history</MenuItem>}
       {canPin && <MenuItem disabled={mutating} onClick={() => select('pin')}>{workflow.is_pinned ? <PinOff size={17} aria-hidden="true" /> : <Pin size={17} aria-hidden="true" />}{workflow.is_pinned ? 'Unpin workflow' : 'Pin workflow'}</MenuItem>}
       {actions.canManage && !archived && <MenuItem disabled={mutating} onClick={() => select('rename')}><SquarePen size={17} aria-hidden="true" />Rename</MenuItem>}
-      {actions.canManage && actions.canCopy && saved && <MenuItem disabled={mutating} onClick={() => select('copy')}><Copy size={17} aria-hidden="true" />Duplicate</MenuItem>}
+      {actions.canManage && actions.canCopy && Boolean(workflow.latest_version) && (!archived || actions.canCopyArchived) && <MenuItem disabled={mutating} onClick={() => select('copy')}><Copy size={17} aria-hidden="true" />Duplicate</MenuItem>}
       {actions.canManage && !archived && <MenuItem disabled={mutating} onClick={() => select('archive')}><Archive size={17} aria-hidden="true" />Archive</MenuItem>}
       {actions.canManage && archived && <MenuItem disabled={mutating} onClick={() => select('restore')}><RotateCcw size={17} aria-hidden="true" />Restore</MenuItem>}
       {/* B2 acceptance uses the direct native filechooser; keep it in addition to the reference Play route. */}

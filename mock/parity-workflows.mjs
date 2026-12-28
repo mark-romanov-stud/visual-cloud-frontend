@@ -111,7 +111,7 @@ export function createParityWorkflows({workflows,versions,saves,fixtures,operati
     if(!validName(body.name)||!uuid.test(body.source_version_id)){problem(response,400,'INVALID_REQUEST','Copy requires a valid name and source version.');return}
     const source=owned(versions,body.source_version_id,owner)
     const sourceWorkflow=source&&owned(workflows,source.saved.version.workflow_id,owner)
-    if(!sourceWorkflow||sourceWorkflow.workflow.archived_at!==null)return unavailable(response)
+    if(!sourceWorkflow||!source.saved.version.published_at)return unavailable(response)
     const workflow={id:randomUUID(),name:body.name.trim(),created_at:now(),is_pinned:false,archived_at:null}
     const result=insert(owner,workflow,asRequest(source.saved.graph))
     saves.set(qualifiedId(owner,key),{signature,result})

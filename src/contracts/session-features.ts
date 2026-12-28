@@ -10,6 +10,7 @@ export interface SessionFeatures {
   workflowManagement: boolean
   profileEditing: boolean
   cancellation: boolean
+  history: boolean
 }
 
 /** Missing or malformed optional capabilities stay disabled on legacy servers. */
@@ -18,6 +19,7 @@ export function decodeSessionFeatures(value: Record<string, unknown>): SessionFe
     workflowManagement: value.workflow_management === true,
     profileEditing: value.profile_editing === true,
     cancellation: value.cancellation === true,
+    history: value.history === true,
   }
 }
 

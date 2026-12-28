@@ -52,7 +52,7 @@ export interface SessionResponse {
     registration: boolean;
     workflow_management: boolean;
     profile_editing?: boolean;
-    history: false;
+    history: boolean;
     detailed_measurements: false;
     cancellation: boolean;
     mobile_saved_run: false;

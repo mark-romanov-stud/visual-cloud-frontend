@@ -228,7 +228,7 @@ test('Connected management: rename retains saved version, copy retries original 
   assert.equal(await page.getByRole('button',{name:'Edit Report',exact:true}).count(),0)
   await page.getByRole('button',{name:'Actions for Report',exact:true}).click()
   assert.equal(await page.getByRole('menuitem',{name:'Pin workflow',exact:true}).count(),0)
-  assert.equal(await page.getByRole('menuitem',{name:/^(Copy|Duplicate)$/}).count(),0)
+  assert.equal(await page.getByRole('menuitem',{name:'Duplicate',exact:true}).count(),1)
   await page.getByRole('menuitem',{name:'Restore',exact:true}).click()
   await page.getByRole('dialog',{name:'Restore workflow',exact:true}).waitFor()
   await page.getByRole('button',{name:'Restore workflow',exact:true}).click()

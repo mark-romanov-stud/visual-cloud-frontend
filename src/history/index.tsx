@@ -1,30 +1,28 @@
 import { useEffect, useState, type MouseEvent, type FormEvent } from 'react'
 import Button from '@mui/material/Button'
 import { ArrowLeft } from 'lucide-react'
-import { ApiError } from '../api'
+import { ApiError, isLocalMock } from '../api'
 import { Feedback, PageHeader, Panel, StructuralSkeleton } from '../shared/ui'
 import { FieldSelect } from '../shared/ui/FieldSelect'
-import type { DraftHistoryPage, DraftResultAvailability } from '../contracts/proposed'
+import type { RunHistoryPage, RunHistoryItem } from '../contracts/run-history'
 import { runStatuses } from '../contracts/runs'
 import { dateLabel, readableEnvironment, readablePriority, RunStatus, statusName } from '../runs/presentation'
 import { getWorkflow, type Workflow } from '../workflows/api'
 import { listWorkflowRuns } from './api'
-import { historyQueryError, historySearch, readHistoryQuery, workflowHistoryPath, type HistoryQuery } from './model'
+import { filterHistoryPage, historyQueryError, historySearch, readHistoryQuery, workflowHistoryPath, type HistoryQuery } from './model'
 import './history.css'
 
-const resultLabels: Record<DraftResultAvailability, string> = {
-  AVAILABLE: 'Available', PARTIAL: 'Partially available', UNAVAILABLE: 'Unavailable', NOT_READY: 'Not ready',
-}
 const filterKey = (query: HistoryQuery) => historySearch({ ...query, cursor: '' })
 const shortId = (id: string) => id.length > 12 ? id.slice(0, 8) + '…' + id.slice(-4) : id
 const initialQuery = () => readHistoryQuery(location.search)
-type HistoryItem = DraftHistoryPage['items'][number]
+type HistoryItem = RunHistoryItem
 
 function Time({ value }: { value: string | null }) {
   return value ? <time dateTime={value}>{dateLabel(value)}</time> : <>No data</>
 }
 function Environments({ item }: { item: HistoryItem }) {
-  return <>{item.selected_environments.length ? item.selected_environments.map(readableEnvironment).join(', ') : 'No data'}</>
+  const selected=[...new Set(item.steps.flatMap(step=>step.selected_environment?[step.selected_environment]:[]))]
+  return <>{selected.length ? selected.map(readableEnvironment).join(', ') : 'No data'}</>
 }
 
 export default function History({ userId, workflowId, navigate }: {
@@ -39,7 +37,7 @@ export default function History({ userId, workflowId, navigate }: {
       Array.isArray(saved.trail) && saved.trail.every((item: unknown) => typeof item === 'string') ? saved.trail : []
   })
   const [attempt, setAttempt] = useState(0)
-  const [read, setRead] = useState<{ phase: 'loading' | 'error' | 'ready' | 'unavailable'; workflow?: Workflow; page?: DraftHistoryPage }>({ phase: 'loading' })
+  const [read, setRead] = useState<{ phase: 'loading' | 'error' | 'ready' | 'unavailable'; workflow?: Workflow; page?: RunHistoryPage }>({ phase: 'loading' })
   const [message, setMessage] = useState('')
   const invalidQuery = historyQueryError(query)
   const invalidFields = historyQueryError(fields)
@@ -48,7 +46,7 @@ export default function History({ userId, workflowId, navigate }: {
     const controller = new AbortController()
     setRead({ phase: 'loading' })
     if (invalidQuery) return () => controller.abort()
-    void Promise.all([getWorkflow(workflowId, controller.signal), listWorkflowRuns(workflowId, query, controller.signal)])
+    void Promise.all([getWorkflow(workflowId, controller.signal), listWorkflowRuns(workflowId, query.cursor, controller.signal)])
       .then(([workflow, page]) => {
         if (controller.signal.aborted) return
         if (workflow.id !== workflowId || (page.next_cursor !== null &&
@@ -61,7 +59,7 @@ export default function History({ userId, workflowId, navigate }: {
         setRead({ phase: failure instanceof ApiError && (failure.status === 404 || failure.status === 403) ? 'unavailable' : 'error' })
       })
     return () => controller.abort()
-  }, [workflowId, userId, query, attempt, invalidQuery, trail])
+  }, [workflowId, userId, query.cursor, attempt, invalidQuery, trail])
 
   useEffect(() => {
     const saved = history.state?.historyPaging
@@ -86,7 +84,7 @@ export default function History({ userId, workflowId, navigate }: {
   function apply(event: FormEvent) {
     event.preventDefault()
     if (invalidFields) { setMessage(invalidFields); return }
-    updateQuery({ ...fields, cursor: '' }, [])
+    updateQuery({ ...fields, cursor: query.cursor }, trail)
   }
   function openRun(event: MouseEvent<HTMLAnchorElement>, item: HistoryItem) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -101,7 +99,8 @@ export default function History({ userId, workflowId, navigate }: {
     return <a href={'/runs/' + encodeURIComponent(item.run_id)} aria-label={'Open run ' + item.run_id} title={item.run_id}
       onClick={event => openRun(event, item)}>{shortId(item.run_id)}</a>
   }
-  const rows = read.phase === 'ready' ? read.page?.items ?? [] : []
+  const loaded = read.phase === 'ready' ? read.page?.items ?? [] : []
+  const rows = filterHistoryPage(loaded,query)
   const filtered = Boolean(query.status || query.from || query.to)
 
   return <section className="page history-page">
@@ -109,18 +108,20 @@ export default function History({ userId, workflowId, navigate }: {
     <PageHeader className="history-heading"><div><h1>Run history</h1>
       {read.workflow && <p className="history-workflow">{read.workflow.name}{read.workflow.archived_at !== null && <span className="muted"> · Archived</span>}</p>}
     </div></PageHeader>
-    <p className="muted history-preview">Local preview · History API pending</p>
+    {isLocalMock && <p className="muted history-preview">Local mock · Executed runs on this computer</p>}
 
     {read.phase !== 'unavailable' && <form className="history-controls" aria-label="Run filters" onSubmit={apply}>
+      <p className="muted history-filter-scope">Filters apply to this page only. Use Next page to browse more runs.</p>
       <div className="history-status-field"><span id="history-status-label">Status</span><FieldSelect label="Status" value={fields.status}
         options={[{ value: '', label: 'All statuses' }, ...runStatuses.map(value => ({ value, label: statusName(value) }))]}
         onChange={status => setFields(current => ({ ...current, status }))} /></div>
       <label>From (UTC)<input type="date" value={fields.from} aria-invalid={Boolean(invalidFields)} onChange={event => setFields(current => ({ ...current, from: event.target.value }))} /></label>
       <label>To (UTC)<input type="date" value={fields.to} aria-invalid={Boolean(invalidFields)} onChange={event => setFields(current => ({ ...current, to: event.target.value }))} /></label>
       <Button type="submit" size="small" variant="outlined">Apply filters</Button>
-      {(filtered || invalidQuery || fields.status || fields.from || fields.to) && <Button size="small" onClick={() => updateQuery({ status: '', from: '', to: '', cursor: '' }, [])}>Clear filters</Button>}
+      {(filtered || invalidQuery || fields.status || fields.from || fields.to) && <Button size="small" onClick={() => updateQuery({ status: '', from: '', to: '', cursor: invalidQuery ? '' : query.cursor }, invalidQuery ? [] : trail)}>Clear filters</Button>}
     </form>}
     {(message || invalidQuery) && <Feedback kind="alert" className="error">{message || invalidQuery}</Feedback>}
+    {invalidQuery && query.cursor && <Button size="small" onClick={() => updateQuery({ ...query, cursor: '' }, [])}>Back to first page</Button>}
     {!invalidQuery && read.phase === 'loading' && <StructuralSkeleton label="Loading run history…" variant="list" rows={4} />}
     {read.phase === 'unavailable' && <Panel className="history-state"><h2>Workflow unavailable</h2><p className="muted">This workflow could not be opened.</p></Panel>}
     {read.phase === 'error' && <Panel className="history-state"><Feedback kind="alert">Could not load run history.</Feedback>
@@ -128,30 +129,33 @@ export default function History({ userId, workflowId, navigate }: {
       {query.cursor && <Button size="small" onClick={() => updateQuery({ ...query, cursor: '' }, [])}>Back to first page</Button>}
     </Panel>}
     {read.phase === 'ready' && <>
+      <div className="history-page-tools"><Button size="small" variant="outlined" onClick={() => query.cursor ? updateQuery({...query,cursor:''},[]) : setAttempt(value=>value+1)}>Refresh history</Button></div>
       {rows.length ? <Panel className="history-results">
         <ul className="history-cards" aria-label="Run history">{rows.map(item => <li className="history-card" key={item.run_id}>
           <div className="history-card-top"><RunLink item={item} /><RunStatus value={item.status} /></div>
           <dl className="history-card-fields">
-            <div><dt>Version</dt><dd title={item.workflow_version.id}>v{item.workflow_version.version}</dd></div>
+            <div><dt>Version</dt><dd title={item.workflow_version_id}>v{item.workflow_version}</dd></div>
             <div><dt>Priority</dt><dd>{readablePriority(item.priority)}</dd></div>
             <div><dt>Accepted</dt><dd><Time value={item.accepted_at} /></dd></div>
+            <div><dt>Started</dt><dd><Time value={item.started_at} /></dd></div>
             <div><dt>Finished</dt><dd><Time value={item.finished_at} /></dd></div>
             <div><dt>Environments</dt><dd><Environments item={item} /></dd></div>
-            <div><dt>Result</dt><dd>{resultLabels[item.result_availability]}</dd></div>
+            <div><dt>Steps</dt><dd>{item.steps.length} steps</dd></div>
+            {item.failure && <div className="history-failure"><dt>Failure</dt><dd>{item.failure.safe_message}</dd></div>}
           </dl>
         </li>)}</ul>
         <table className="history-table" aria-label="Run history"><thead><tr>
-          <th scope="col">Run</th><th scope="col">Status</th><th scope="col">Version</th><th scope="col">Accepted / finished</th><th scope="col">Execution</th><th scope="col">Result</th>
+          <th scope="col">Run</th><th scope="col">Status</th><th scope="col">Version</th><th scope="col">Accepted / started / finished</th><th scope="col">Execution</th><th scope="col">Steps / failure</th>
         </tr></thead><tbody>{rows.map(item => <tr key={item.run_id}>
-          <th scope="row"><RunLink item={item} /></th><td><RunStatus value={item.status} /></td><td title={item.workflow_version.id}>v{item.workflow_version.version}</td>
-          <td><Time value={item.accepted_at} /><span className="history-secondary"><Time value={item.finished_at} /></span></td>
-          <td>{readablePriority(item.priority)}<span className="history-secondary"><Environments item={item} /></span></td><td>{resultLabels[item.result_availability]}</td>
+          <th scope="row"><RunLink item={item} /></th><td><RunStatus value={item.status} /></td><td title={item.workflow_version_id}>v{item.workflow_version}</td>
+          <td><Time value={item.accepted_at} /><span className="history-secondary"><Time value={item.started_at} /></span><span className="history-secondary"><Time value={item.finished_at} /></span></td>
+          <td>{readablePriority(item.priority)}<span className="history-secondary"><Environments item={item} /></span></td><td>{item.steps.length} steps{item.failure && <span className="history-secondary history-failure">{item.failure.safe_message}</span>}</td>
         </tr>)}</tbody></table>
-      </Panel> : <Panel className="history-state"><Feedback kind="status">{query.cursor ? 'No runs on this page.' : filtered ? 'No runs match these filters.' : 'No runs yet.'}</Feedback></Panel>}
+      </Panel> : <Panel className="history-state"><Feedback kind="status">{filtered ? 'No runs match these filters on this page.' : query.cursor ? 'No runs on this page.' : 'No runs yet.'}</Feedback></Panel>}
       {(query.cursor || read.page?.next_cursor) && <nav className="history-pagination" aria-label="History pages">
         {trail.length > 0 ? <Button size="small" variant="outlined" onClick={() => updateQuery({ ...query, cursor: trail.at(-1) ?? '' }, trail.slice(0, -1))}>Previous page</Button>
           : query.cursor && <Button size="small" onClick={() => updateQuery({ ...query, cursor: '' }, [])}>Back to first page</Button>}
-        <Feedback kind="status" as="span">{rows.length} {rows.length === 1 ? 'run' : 'runs'} on this page</Feedback>
+        <Feedback kind="status" as="span">{filtered ? `${rows.length} of ${loaded.length} runs on this page` : `${loaded.length} ${loaded.length === 1 ? 'run' : 'runs'} on this page`}</Feedback>
         <Button size="small" variant="outlined" disabled={!read.page?.next_cursor} onClick={() => read.page?.next_cursor && updateQuery({ ...query, cursor: read.page.next_cursor }, [...trail, query.cursor])}>Next page</Button>
       </nav>}
     </>}

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { isMock } from '../api'
-import { historyPreviewAvailable } from '../history/availability'
+import { historyAvailable } from '../history/availability'
 import { readHistoryReturn } from '../history/model'
 import type { Session } from '../auth/session'
 import type { WorkflowSection } from '../contracts/workflows'
@@ -14,13 +14,12 @@ const Launch = lazy(() => import('../launch').then(module => ({ default: module.
 const WorkflowEditor = lazy(() => import('../workflows/WorkflowEditor').then(module => ({ default: module.WorkflowEditor })))
 const RunView = lazy(() => import('../runs').then(module => ({ default: module.RunView })))
 const Research = isMock ? (import.meta.env.DEV ? lazy(() => import('../research')) : null) : lazy(() => import('../research/observed'))
-const History = historyPreviewAvailable ? lazy(() => import('../history')) : null
+const History = lazy(() => import('../history'))
 const Registration = import.meta.env.DEV && isMock ? lazy(() => import('../registration')) : null
 
 /** Route availability is explicit; synthetic previews stay limited to development mock mode. */
 export const routeAvailability = {
   research: Research !== null,
-  history: History !== null,
   registration: Registration !== null,
 }
 
@@ -32,7 +31,7 @@ export type WorkspaceRoute = { kind: 'workflows'; section: WorkflowSection }
   | { kind: 'research' }
   | { kind: 'unavailable' }
 
-export function resolveWorkspaceRoute(path: string): WorkspaceRoute {
+export function resolveWorkspaceRoute(path: string, historyEnabled = false): WorkspaceRoute {
   if (path === '/' || path === '/workflows') return { kind: 'workflows', section: 'active' }
   if (path === '/workflows/pinned') return { kind: 'workflows', section: 'pinned' }
   if (path === '/workflows/archive') return { kind: 'workflows', section: 'archive' }
@@ -43,7 +42,7 @@ export function resolveWorkspaceRoute(path: string): WorkspaceRoute {
   const run = path.match(/^\/runs\/([a-zA-Z0-9-]+)$/)
   if (run) return { kind: 'run', runId: run[1] }
   const workflowHistory = path.match(/^\/workflows\/([a-zA-Z0-9-]+)\/history$/)
-  if (routeAvailability.history && workflowHistory) return { kind: 'history', workflowId: workflowHistory[1] }
+  if (historyEnabled && workflowHistory) return { kind: 'history', workflowId: workflowHistory[1] }
   if (routeAvailability.research && path === '/research') return { kind: 'research' }
   return { kind: 'unavailable' }
 }
@@ -73,7 +72,7 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
         <Launch ownerId={session.user.id} workflowId={route.workflowId} versionId={route.versionId} navigate={move} openAcceptedRun={openAcceptedRun} capabilities={session.capabilities} />
       </Suspense>
     case 'run': {
-      const historyReturn = routeAvailability.history ? readHistoryReturn(history.state?.workflowHistory, session.user.id, route.runId) : null
+      const historyReturn = historyAvailable(session.capabilities) ? readHistoryReturn(history.state?.workflowHistory, session.user.id, route.runId) : null
       return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading run…" variant="graph" rows={4} /></div>}>
         <RunView runId={route.runId} navigate={move} replayFromStart={route.runId === acceptedRunId}
           historyBack={historyReturn ? () => {
@@ -83,7 +82,7 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
       </Suspense>
     }
     case 'history':
-      if (History) return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading run history…" variant="list" /></div>}>
+      if (historyAvailable(session.capabilities)) return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading run history…" variant="list" /></div>}>
         <History key={session.user.id + ':' + route.workflowId} userId={session.user.id} workflowId={route.workflowId} navigate={move} />
       </Suspense>
       break

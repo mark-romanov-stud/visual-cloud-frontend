@@ -1,37 +1,32 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { decodeDraftHistoryPage, historyQueryError, historySearch, readHistoryQuery, readHistoryReturn } from '../../src/history/model.ts'
-
-const fixtures = JSON.parse(await readFile(new URL('../../fixtures/ui-scenarios.json', import.meta.url), 'utf8'))
-const page = fixtures.scenarios.find(item => item.id === 'history-list').response
-const query = {status:'FAILED',from:'2026-11-24',to:'2026-11-24',cursor:'opaque+/= $'}
-test('draft decoder preserves exact identities, nullable times and unknown versus empty environments', () => {
-  assert.deepEqual(decodeDraftHistoryPage(page), page)
-  const pending = structuredClone(page); pending.items[0].finished_at = null; pending.items[0].status = 'RUNNING'; pending.items[0].result_availability = 'NOT_READY'
-  assert.deepEqual(decodeDraftHistoryPage(pending), pending)
-  for (const change of [item=>{item.run_id=''},item=>{item.status='secret'},item=>{item.accepted_at='bad'},item=>{item.workflow_version.version=0},item=>{item.selected_environments=['unknown']},item=>{item.result_availability='secret'},item=>{item.finished_at='2025-11-24T00:00:00Z'}]) {
-    const invalid=structuredClone(page); change(invalid.items[0]); assert.throws(()=>decodeDraftHistoryPage(invalid))
+import { decodeHistoryPage, historyQueryError, historySearch, historyWireQuery, filterHistoryPage, readHistoryQuery, readHistoryReturn } from '../../src/history/model.ts'
+const workflowId=randomUUID(),runId=randomUUID(),nodeId=randomUUID()
+const item={run_id:runId,workflow_version_id:randomUUID(),workflow_version:1,priority:'BALANCED',status:'FAILED',accepted_at:'2026-11-24T09:02:00Z',started_at:'2026-11-24T09:02:01Z',finished_at:'2026-11-24T09:02:02Z',steps:[{node_id:nodeId,operation:'validate',status:'FAILED',selected_environment:'WORKER'}],failure:{node_id:nodeId,operation:'validate',category:'INPUT',code:'INPUT_COLUMN_MISSING',safe_message:'Required column is missing'}}
+const page={items:[item],next_cursor:null}
+const query={status:'FAILED',from:'2026-11-24',to:'2026-11-24',cursor:randomUUID()}
+test('published history decoder validates identifiers, diagnostics, dates and cursor',()=>{
+  assert.deepEqual(decodeHistoryPage(page),page)
+  for(const change of [x=>x.run_id='',x=>x.status='secret',x=>x.workflow_version=0,x=>x.accepted_at='2026-02-30T09:02:00Z',x=>x.finished_at='2025-11-24T00:00:00Z',x=>x.steps[0].operation='secret',x=>x.failure.code='secret',x=>x.failure=null]) {
+    const invalid=structuredClone(page);change(invalid.items[0]);assert.throws(()=>decodeHistoryPage(invalid))
   }
-  for (const date of ['2026-02-30T09:02:00Z','2026-11-24T24:00:00Z']) {
-    const invalid=structuredClone(page); invalid.items[0].accepted_at=date; invalid.items[0].finished_at=date
-    assert.throws(()=>decodeDraftHistoryPage(invalid))
-  }
-  assert.throws(()=>decodeDraftHistoryPage({...page,next_cursor:undefined}))
-  assert.throws(()=>decodeDraftHistoryPage({...page,items:[page.items[0],page.items[0]]}))
+  assert.throws(()=>decodeHistoryPage({...page,next_cursor:runId}))
+  assert.throws(()=>decodeHistoryPage({...page,items:[item,item]}))
+  const items=Array.from({length:50},()=>({...item,run_id:randomUUID()}));const paged={items,next_cursor:items.at(-1).run_id}
+  assert.deepEqual(decodeHistoryPage(paged),paged)
 })
-test('draft filters use only status, period and opaque cursor; dates are validated before transport', () => {
+test('real wire fields only; status and UTC date filters on loaded page',()=>{
   assert.deepEqual(readHistoryQuery(historySearch(query)),query)
-  assert.deepEqual(Object.fromEntries(new URLSearchParams(historySearch(query,true))), {
-    status:'FAILED',from:'2026-11-24T00:00:00.000Z',to:'2026-11-24T23:59:59.999Z',cursor:'opaque+/= $',
-  })
-  assert.equal(historyQueryError(query),null)
-  for (const change of [{status:'QUEUED'},{from:'2026-11-25'},{to:'2026-02-30'},{from:'not a date'}]) assert.ok(historyQueryError({...query,...change}))
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(historyWireQuery(workflowId,query.cursor))),{workflow_id:workflowId,cursor:query.cursor})
+  assert.deepEqual(filterHistoryPage([item],query),[item])
+  assert.deepEqual(filterHistoryPage([item],{...query,status:'SUCCEEDED'}),[])
+  for(const change of [{cursor:'bad'},{status:'bad'},{from:'2026-11-25'},{to:'2026-02-30'}])assert.ok(historyQueryError({...query,...change}))
 })
-test('run history return is scoped to owner and exact run and only an internal workflow route', () => {
-  const value={ownerId:'owner',workflowId:'workflow-id',runId:'run-id',returnTo:'/workflows/workflow-id/history'+historySearch(query),index:3}
-  assert.deepEqual(readHistoryReturn(value,'owner','run-id'),value)
-  assert.equal(readHistoryReturn(value,'other-owner','run-id'),null)
-  assert.equal(readHistoryReturn(value,'owner','other-run'),null)
-  for (const change of [{returnTo:'https://example.test/workflows/workflow-id/history'},{returnTo:'/workflows/foreign/history'},{returnTo:'/workflows/workflow-id/history?from=bad'},{index:3.5}]) assert.equal(readHistoryReturn({...value,...change},'owner','run-id'),null)
+test('return context bound to exact owner, UUIDs, internal route and valid query',()=>{
+  const value={ownerId:'owner',workflowId,runId,returnTo:'/workflows/'+workflowId+'/history'+historySearch(query),index:3}
+  assert.deepEqual(readHistoryReturn(value,'owner',runId),value)
+  assert.equal(readHistoryReturn(value,'other',runId),null)
+  assert.equal(readHistoryReturn(value,'owner',randomUUID()),null)
+  for(const change of [{returnTo:'https://example.test/workflows/'+workflowId+'/history'},{returnTo:'/workflows/'+randomUUID()+'/history'},{returnTo:'/workflows/'+workflowId+'/history?from=bad'},{index:3.5}])assert.equal(readHistoryReturn({...value,...change},'owner',runId),null)
 })
