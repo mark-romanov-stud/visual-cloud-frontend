@@ -156,11 +156,15 @@ async function verifyImageRun(page, path, id, input, width, inputFormat, resumed
   assert.ok(snapshot.states.every(status => status === 'SUCCEEDED'))
   assert.equal(snapshot.results.length, 1)
   const final = snapshot.results[0].upload
-  const intermediate = snapshot.intermediate.find(item => item.upload.image_format === 'PNG')?.upload
+  const intermediateArtifact = snapshot.intermediate.find(item => item.upload.image_format === 'PNG')
+  const intermediate = intermediateArtifact?.upload
   assert.ok(intermediate, 'Expected intermediate PNG.')
   await evidence(page, 'run-' + input.replace(/\.[^.]+$/, ''))
   const result = await downloadImage(page, final, 'Results', 'JPEG', width)
-  const resize = await downloadImage(page, intermediate, 'Intermediate files', 'PNG', width)
+  await page.getByRole('button', { name: 'Resize · Succeeded', exact: true }).click()
+  const attemptName = await page.locator('[data-attempt-id="' + intermediateArtifact.source_attempt_id + '"]').getAttribute('aria-label')
+  const resize = await downloadImage(page, intermediate, attemptName, 'PNG', width)
+  await page.getByRole('button', { name: 'Back to run' }).click()
   console.log(`${input}: final JPEG ${width}×600 (${result.bytes} B), intermediate PNG ${width}×600 (${resize.bytes} B), ${resumed ? 'SSE replay confirmed on existing run' : `${sse} live SSE snapshots/resync events`}.`)
   return { id, files: [result.id, resize.id] }
 }

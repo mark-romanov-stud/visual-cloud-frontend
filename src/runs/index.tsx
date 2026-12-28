@@ -4,7 +4,6 @@ import Button from '@mui/material/Button';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { imageDescription } from '../contracts/capabilities';
 import { api, isMock } from '../api';
-import { RunArtifacts } from './artifacts';
 import { RunNodeDetails } from './details';
 import { isTerminal } from './model';
 import { dateLabel, readablePriority, RunStatus, sizeLabel } from './presentation';
@@ -12,6 +11,7 @@ import { SavedGraph } from './SavedGraph';
 import { RunActivity } from './RunActivity';
 import { measureDisplayedRevision } from './measure-render';
 import { useRun } from './use-run';
+import { RunFreshness } from './RunFreshness';
 import './run.css';
 
 type RunViewProps = {
@@ -21,7 +21,8 @@ type RunViewProps = {
 };
 
 function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
-  const { snapshot, stale, error, correlationId, refresh } = useRun(runId, replayFromStart);
+  const runRead = useRun(runId, replayFromStart);
+  const { snapshot, error, correlationId, refresh, refreshing, refreshVersion } = runRead;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -120,7 +121,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
   const refreshMeasurements = isTerminal(snapshot.run.status) ? refresh : undefined;
   if (canInspect) {
     return <RunNodeDetails key={selectedId} snapshot={snapshot} nodeId={selectedId} close={closeDetails}
-      refresh={refreshMeasurements} />;
+      refresh={refreshMeasurements} freshness={runRead} refreshVersion={refreshVersion} />;
   }
   const runAgainUrl = `/workflows/${encodeURIComponent(snapshot.workflow.id)}/versions/${encodeURIComponent(version.id)}/launch`;
   const displayStatus = snapshot.run.cancelRequestedAt && ['ACCEPTED', 'RUNNING'].includes(snapshot.run.status)
@@ -137,7 +138,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
           setCancelError(false);
           setConfirmCancel(true);
         }}>Cancel run</Button>}
-        {refreshMeasurements && <Button size="small" variant="outlined" onClick={refreshMeasurements}>Refresh measurements</Button>}
+        {refreshMeasurements && <Button size="small" variant="outlined" aria-disabled={refreshing} onClick={() => { if (!refreshing) refreshMeasurements(); }}>Refresh measurements</Button>}
         {snapshot.canRunAgain && <Button size="small" variant="outlined" onClick={() => navigate(runAgainUrl)}>New run</Button>}
       </div>
     </PageHeader>
@@ -146,13 +147,9 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
       <span>{readablePriority(snapshot.run.priority)} priority</span>
       <span title={snapshot.input.name}>{snapshot.input.name} · {sizeLabel(snapshot.input.bytes)}{snapshot.input.image && ` · ${imageDescription(snapshot.input.image)}`}</span>
     </div>
-    {stale && <Feedback kind="status" as="div" className="run-warning run-offline">
-      Connection interrupted. Last observed <time dateTime={snapshot.observedAt}>{dateLabel(snapshot.observedAt)}</time>.
-      Reconnecting…
-    </Feedback>}
+    <RunFreshness state={runRead} observedAt={snapshot.observedAt} />
     <SavedGraph snapshot={snapshot} open={openDetails} />
     <RunActivity snapshot={snapshot} inspect={openDetails} />
-    <RunArtifacts snapshot={snapshot} />
     {isMock && <Dialog open={confirmCancel} onClose={() => {
       if (!cancelling) setConfirmCancel(false);
     }} aria-labelledby="cancel-run-title" aria-describedby="cancel-run-description">

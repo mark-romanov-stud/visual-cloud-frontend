@@ -7,6 +7,7 @@ import { RunStatus, statusName } from './presentation';
 type RunNodeAction = {
   title: string;
   status: string;
+  reason?: string | null;
   open: (element: HTMLElement) => void;
 };
 
@@ -23,6 +24,8 @@ function RunNodeButton({ id, data, mobile = false }: { id: string; data: RunNode
     aria-label={`${data.title} · ${statusName(data.status)}`}
   >
     <strong>{data.title}</strong><RunStatus value={data.status} />
+    {data.reason && <span className="run-step-reason">{data.reason}</span>}
+    {data.status === 'RUNNING' && <span className="run-step-progress" aria-hidden="true" />}
   </button>;
 }
 
@@ -46,12 +49,30 @@ export function SavedGraph({ snapshot, open }: {
     data: {
       title: node.title,
       status: stateById.get(node.id)?.status ?? 'PENDING',
+      reason: stateById.get(node.id)?.reason,
       open: element => open(node.id, element),
     },
   }));
   const edges = snapshot.workflow.edges.map(edge => ({ id: `${edge.source}/${edge.target}`, ...edge }));
 
+  // Use the compact ordered chain only if saved edges form a single linear path.
+  // Nonlinear graphs retain their saved topology rather than implying serial execution.
+  const inbound = new Set(edges.map(edge => edge.target));
+  const roots = nodes.filter(node => !inbound.has(node.id));
+  const steps: TileNode[] = [];
+  if (roots.length === 1 && edges.length === nodes.length - 1) {
+    let next: TileNode | undefined = roots[0];
+    while (next && !steps.includes(next)) {
+      steps.push(next);
+      const outgoing = edges.filter(edge => edge.source === next?.id);
+      next = outgoing.length === 1 ? nodes.find(node => node.id === outgoing[0].target) : undefined;
+    }
+  }
+  const linear = steps.length === nodes.length && nodes.length > 0;
   return <Panel as="section" className="run-graph-panel" aria-label="Saved workflow graph">
+    {linear ? <ol className="run-step-chain" aria-label="Workflow steps">
+      {steps.map(({ id, data }) => <li key={id}><RunNodeButton id={id} data={data} /></li>)}
+    </ol> : <>
     <div className="run-graph">
       <ReactFlow<TileNode>
         nodes={nodes}
@@ -74,6 +95,7 @@ export function SavedGraph({ snapshot, open }: {
     <ul className="run-mobile-nodes" aria-label="Block statuses">
       {nodes.map(({ id, data }) => <li key={id}><RunNodeButton id={id} data={data} mobile /></li>)}
     </ul>
+    </>}
     <p className="muted run-graph-caption">
       Saved configuration · v{snapshot.workflow.version.version} · {snapshot.workflow.nodes.length} blocks
     </p>
