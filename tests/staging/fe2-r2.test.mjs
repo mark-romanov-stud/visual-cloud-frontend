@@ -26,7 +26,7 @@ async function publish(page, kind, evidence) {
   await page.getByLabel('Workflow name').waitFor()
   const titles = kind === 'CSV' ? ['Validate','Filter','Transform','Export'] : ['Resize','Export image']
   for(let i=0;i<titles.length;i++){
-    await page.getByRole('button',{name:i===0?'Add first node':'Add node',exact:true}).click()
+    await page.getByRole('button',{name:i===0?'Add first node':'Add node',exact:true}).press('Enter')
     await page.getByRole('menuitem',{name:'Add '+titles[i]+' block',exact:true}).click()
     const settings=page.getByRole('dialog',{name:'Block settings',exact:true})
     await settings.waitFor()

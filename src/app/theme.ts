@@ -12,6 +12,7 @@ function palette(mode: ThemeMode) {
     primary: { main: tokens['--primary'], contrastText: tokens['--on-primary'] },
     text: { primary: tokens['--text'], secondary: tokens['--muted'] },
     divider: tokens['--line'],
+    action: { hover: tokens['--hover'], selected: tokens['--selected'] },
     success: { main: tokens['--success'] }, error: { main: tokens['--danger'] },
     warning: { main: tokens['--warning'] }, info: { main: tokens['--info'] },
   }
@@ -32,6 +33,11 @@ export const themes = Object.fromEntries((['light', 'dark'] as const).map(mode =
     } } },
     MuiIconButton: { styleOverrides: { root: {
       '@media (pointer: coarse), (max-width: 689px)': { minHeight: 44, minWidth: 44 },
+    } } },
+    MuiMenuItem: { styleOverrides: { root: {
+      '&:hover': { backgroundColor: 'var(--menu-hover)' },
+      '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': { backgroundColor: 'var(--menu-selected)' },
+      '&.Mui-focusVisible:not(.Mui-selected)': { backgroundColor: 'var(--menu-hover)' },
     } } },
     MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
   },

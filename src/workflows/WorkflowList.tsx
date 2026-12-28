@@ -96,7 +96,7 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
 
       {managementEnabled && section !== 'pinned' && <nav className="wf-section-controls" aria-label="Workflow library sections">
         {(['active', 'archive'] as const).map(value =>
-          <Button key={value} aria-current={section === value ? 'page' : undefined} variant="text"
+          <Button key={value} aria-current={section === value ? 'page' : undefined} variant="text" disableRipple
             onClick={() => navigate(sectionPath[value])}>
             {value === 'active' ? 'Active' : 'Archived'}
           </Button>)}

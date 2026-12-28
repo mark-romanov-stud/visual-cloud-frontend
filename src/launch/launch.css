@@ -440,7 +440,8 @@ button.launch-priority-button:not(.MuiButtonBase-root) { max-width: calc(100% - 
 .launch-step-detail-title { flex: 1; }
 .launch-step-detail > header .shared-operation-icon { width: 40px; height: 40px; }
 
+.launch-priority-options .MuiMenuItem-root:hover { background: var(--menu-hover); }
 .launch-priority-options .MuiMenuItem-root.Mui-selected,
 .launch-priority-options .MuiMenuItem-root.Mui-selected:hover {
-  background: var(--hover);
+  background: var(--menu-selected);
 }

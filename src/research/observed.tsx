@@ -23,8 +23,8 @@ export default function ObservedResearch() {
       </div>
     </PageHeader>
     <div className="observed-tabs" role="group" aria-label="Research dataset">
-      <Button aria-pressed={isB1} onClick={() => setActive('b1')}>B1 results</Button>
-      <Button aria-pressed={!isB1} onClick={() => setActive('history')}>Historical model</Button>
+      <Button disableRipple aria-pressed={isB1} onClick={() => setActive('b1')}>B1 results</Button>
+      <Button disableRipple aria-pressed={!isB1} onClick={() => setActive('history')}>Historical model</Button>
     </div>
     <section hidden={!method} id="research-methodology" className="observed-methodology" aria-label="Methodology">
       {isB1 ? <>

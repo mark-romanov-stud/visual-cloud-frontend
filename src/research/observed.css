@@ -10,7 +10,8 @@
 .observed-header-actions .observed-download.MuiIconButton-root:hover { background:var(--primary-hover); }
 .observed-tabs { display:flex; gap:26px; border-bottom:1px solid var(--line); }
 .observed-tabs .MuiButton-root { border-radius:0; padding:8px 0; min-height:44px; border-bottom:2px solid transparent; color:var(--muted); font-weight:500; font-size:14px; }
-.observed-tabs .MuiButton-root[aria-pressed=true] { border-color:var(--primary); color:var(--text); }
+.observed-tabs .MuiButton-root:hover { background:transparent; color:var(--text); }
+.observed-tabs .MuiButton-root[aria-pressed=true],.observed-tabs .MuiButton-root[aria-pressed=true]:hover { background:transparent; border-color:var(--primary); color:var(--text); }
 .observed-methodology { display:grid; gap:8px; padding:14px 16px; background:var(--panel); border:1px solid var(--line); border-radius:14px; line-height:1.5; }
 .observed-methodology[hidden] { display:none; }
 .observed-section { display:grid; gap:20px; min-width:0; }
@@ -35,7 +36,8 @@
 .observed-section-tools + .observed-table { margin-top:-10px; }
 .observed-segment { display:inline-flex; background:var(--panel); border:1px solid var(--line); padding:3px; border-radius:12px; gap:2px; }
 .observed-segment .MuiButton-root { color:var(--muted); min-width:42px; min-height:28px; padding-inline:10px; border-radius:8px; font-size:12px; font-weight:500; }
-.observed-segment .MuiButton-root[aria-pressed=true] { color:var(--text); background:var(--hover); box-shadow:none; }
+.observed-segment .MuiButton-root:hover { color:var(--text); background:var(--hover); box-shadow:none; }
+.observed-segment .MuiButton-root[aria-pressed=true],.observed-segment .MuiButton-root[aria-pressed=true]:hover { color:var(--text); background:var(--selected); box-shadow:none; }
 .observed-table { border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed; text-align:left; font-variant-numeric:tabular-nums; min-width:0; }
 .observed-table th,.observed-table td { padding:8px 7px; border-bottom:1px solid var(--line); vertical-align:middle; overflow-wrap:anywhere; }
 .observed-table thead th { height:40px; color:var(--muted); font-size:12px; font-weight:400; }
@@ -46,16 +48,16 @@
 .observed-row-action .MuiIconButton-root:hover { background:transparent; color:var(--text); }
 .observed-review-row { cursor:pointer; }
 .observed-review-row:focus-within,.observed-review-row.expanded { background:var(--panel); }
-@media (hover:hover) { .observed-review-row:hover { background:var(--hover); } }
+@media (hover:hover) { .observed-review-row:not(.expanded):hover { background:var(--hover); } }
 .observed-review-row.expanded > :first-child { border-top-left-radius:12px; }
 .observed-review-row.expanded > :last-child { border-top-right-radius:12px; }
 .observed-review-row.expanded > * { border-bottom-color:transparent; }
 .observed-b1-table thead th:nth-child(1) { width:15%; }
-.observed-b1-table thead th:nth-child(2) { width:27%; }
+.observed-b1-table thead th:nth-child(2) { width:auto; }
 .observed-b1-table thead th:nth-child(3) { width:12%; }
 .observed-b1-table thead th:nth-child(4) { width:20%; }
 .observed-b1-table thead th:nth-child(5) { width:22%; }
-.observed-b1-table thead th:nth-child(6) { width:4%; }
+.observed-b1-table thead th:nth-child(6) { width:44px; }
 .observed-b1-table :is(th,td):nth-child(3),.observed-b1-table :is(th,td):nth-child(4) { text-align:right; }
 .observed-b1-table :is(th,td):nth-child(5) { padding-inline-start:24px; }
 .observed-format { display:inline-flex; gap:8px; align-items:center; color:var(--text); font-weight:400; font-size:13px; }
@@ -102,8 +104,8 @@
 .observed-check input { width:15px; height:15px; min-height:15px; accent-color:var(--primary); }
 .observed-mode-table th:first-child { width:23%; }
 .observed-mode-table thead th:nth-child(2) { width:34%; text-align:right; }
-.observed-mode-table thead th:nth-child(3) { width:39%; text-align:right; }
-.observed-mode-table thead th:nth-child(4) { width:4%; }
+.observed-mode-table thead th:nth-child(3) { width:auto; text-align:right; }
+.observed-mode-table thead th:nth-child(4) { width:44px; }
 .observed-mode-table tbody tr:not(.observed-detail-row) > * { height:50px; }
 .observed-meter { display:grid; grid-template-columns:minmax(0,1fr) max-content; gap:14px; align-items:center; min-width:0; }
 .observed-meter .observed-number { text-align:right; }

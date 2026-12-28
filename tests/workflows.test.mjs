@@ -64,7 +64,7 @@ async function configureBlock(page,name) {
 }
 async function addBlock(page, operation) {
   await closeSettings(page)
-  await page.getByRole('button',{name:/^Add (first )?node$/}).click()
+  await page.getByRole('button',{name:/^Add (first )?node$/}).press('Enter')
   await page.getByRole('menuitem', { name: `Add ${operation} block` }).click()
   await page.getByRole('dialog',{name:'Block settings',exact:true}).waitFor()
 }
@@ -215,7 +215,7 @@ test('A02 · a four-block graph saves and reopens with canonical parameters and 
   await configureBlock(page, 'Filter')
   assert.equal(await page.getByLabel('Value', { exact: true }).inputValue(), '10.25')
   assert.equal(await page.locator('.react-flow__edge').count(), 3)
-  await page.getByText('Changes saved · v1').waitFor()
+  await page.getByText('Saved · v1').waitFor()
   assert.equal(await page.getByRole('button', { name: 'Prepare run' }).count(),0)
 })
 
@@ -317,7 +317,7 @@ test('A03 · two editors preserve a stale draft on version conflict', { timeout:
   await second.getByRole('button', { name: 'Reload latest version' }).click()
   await refresh.getByRole('button', { name: 'Discard and reload' }).click()
   await block(second, 'First draft').waitFor()
-  await second.getByText('Changes saved · v2', { exact: true }).waitFor()
+  await second.getByText('Saved · v2', { exact: true }).waitFor()
 })
 
 test('A03 · lost response after commit recovers through Save lookup without a duplicate', { timeout: 30_000 }, async (t) => {
@@ -397,7 +397,7 @@ test('FE-2.5a: changing input format requires explicit confirmation, cancel pres
   await page.getByRole('combobox',{name:'Input format',exact:true}).click()
   await page.getByRole('option',{name:'IMAGE',exact:true}).click()
   await confirm.getByRole('button',{name:'Change format',exact:true}).click()
-  await page.getByRole('button',{name:/^Add (first )?node$/}).click()
+  await page.getByRole('button',{name:/^Add (first )?node$/}).press('Enter')
   await page.getByRole('menuitem',{name:'Add Resize block'}).waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await block(page,'Validate').count(),0)
@@ -756,18 +756,16 @@ test('FVA catalogue styles stay scoped and focused editor navigation preserves a
     assert.equal(Math.round(editor.width),viewport.width)
     assert.equal(await page.locator('.wf-library-page').count(),0)
     assert.equal(await page.locator('aside.sidebar').count(),0)
-    const menu=page.locator('.focused-workspace-menu')
-    assert.equal(await menu.count(),1)
-    await menu.click()
-    await page.getByRole('menuitem',{name:'My workflows',exact:true}).click()
+    const back=page.getByRole('button',{name:'Workflows',exact:true})
+    assert.equal(await page.locator('.focused-workspace-menu').count(),0)
+    await back.focus();await page.keyboard.press('Enter')
     const discard=page.getByRole('dialog',{name:'Discard unsaved changes?',exact:true})
     await discard.waitFor()
     await discard.getByRole('button',{name:'Keep editing',exact:true}).click()
     await discard.waitFor({state:'hidden'})
     assert.equal(await name.inputValue(),'Focused draft')
     assert.ok(page.url().endsWith('/workflows/new'))
-    await menu.click()
-    await page.getByRole('menuitem',{name:'My workflows',exact:true}).click()
+    await back.click()
     await discard.getByRole('button',{name:'Discard changes',exact:true}).click()
     await page.getByRole('heading',{name:'My workflows'}).waitFor()
     assert.ok(page.url().endsWith('/workflows'))

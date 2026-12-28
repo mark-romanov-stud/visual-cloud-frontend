@@ -11,7 +11,7 @@ import { useLibraryScope } from '../workflows/WorkflowLibraryProvider'
 import { PinnedWorkflowNavigation } from '../workflows/PinnedWorkflowNavigation'
 import { getPath, move } from './location'
 import { useThemeMode } from '../shared/ui/theme-mode'
-import { isLocalMock } from '../api'
+import { isLocalMock, isMock } from '../api'
 import { routeAvailability } from './routes'
 import './workspace-navigation.css'
 
@@ -36,17 +36,18 @@ export function WorkspaceNavigation({ session, focused, compact = false, collaps
   const pins = <PinnedWorkflowNavigation collapsed={collapsed} focused={focused} />
   const accountMenu = <>
       <Menu anchorEl={anchor} open={open} onClose={closeMenu} anchorOrigin={{ vertical: focused ? 'bottom' : 'top', horizontal: phone || focused ? 'right' : 'left' }}
-        transformOrigin={{ vertical: focused ? 'top' : 'bottom', horizontal: phone || focused ? 'right' : 'left' }}>
+        transformOrigin={{ vertical: focused ? 'top' : 'bottom', horizontal: phone || focused ? 'right' : 'left' }}
+        slotProps={{ paper: { className: 'workspace-account-menu' } }}>
         {compact && <MenuItem onClick={() => { closeMenu(); move('/workflows') }}><NavigationIcon name="workflows" size={18} />My workflows</MenuItem>}
         {compact && pinSupport && <MenuItem onClick={() => { closeMenu(); move('/workflows/pinned') }}><NavigationIcon name="pinned" size={18} />Pinned</MenuItem>}
         {compact && routeAvailability.research && <MenuItem onClick={() => { closeMenu(); move('/research') }}><NavigationIcon name="research" size={18} />Research</MenuItem>}
         <ListSubheader component="li" sx={{ overflowWrap: 'anywhere', maxWidth: 240, lineHeight: 1.5, py: 1 }}>{displayName}</ListSubheader>
         <MenuItem onClick={() => { closeMenu(); setProfile(true) }}><UserRound size={18} aria-hidden="true" />Profile</MenuItem>
         {routeAvailability.history && <MenuItem selected={history} onClick={() => { closeMenu(); move('/history') }}><History size={18} aria-hidden="true" />History</MenuItem>}
-        <MenuItem onClick={() => { toggleTheme(); closeMenu() }}>
+        {isMock && <MenuItem onClick={() => { toggleTheme(); closeMenu() }}>
           {mode === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           {mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-        </MenuItem>
+        </MenuItem>}
         {isLocalMock && <ListSubheader component="li"><ModeBadge /></ListSubheader>}
         <MenuItem disabled={signingOut} onClick={() => { closeMenu(); logout() }}><LogOut size={18} aria-hidden="true" />Log out</MenuItem>
       </Menu>
@@ -80,7 +81,7 @@ export function WorkspaceNavigation({ session, focused, compact = false, collaps
     <div className="nav-collapse">
       <button type="button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
         aria-expanded={!collapsed} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={toggle}>
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 4.8 6.5 10l7 5.2Z" fill="currentColor" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M14.5 3.5 4.5 10l10 6.5Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
       </button>
     </div>
   </aside>

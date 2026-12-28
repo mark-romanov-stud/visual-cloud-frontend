@@ -78,7 +78,7 @@ async function createImageWorkflow(page) {
   await page.getByRole('button', { name: 'Add first node' }).click()
   await page.getByRole('menuitem', { name: 'Add Resize block', exact: true }).click()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByRole('button', { name: 'Add node', exact: true }).click()
+  await page.getByRole('button', { name: 'Add node', exact: true }).press('Enter')
   await page.getByRole('menuitem', { name: 'Add Export image block', exact: true }).click()
   // PNG export must not expose JPEG quality. Select JPEG for the live run.
   await page.getByRole('combobox',{name:'Output format',exact:true}).click()

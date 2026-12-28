@@ -166,3 +166,54 @@ test('HTTP Research: final full-cost and historical CSV/IMAGE phases are separat
     assert.ok(await page.getByRole('link', { name: 'Research', exact: true }).isVisible())
   }
 })
+
+// Text tabs retain their underline, not MUI primary-tinted hover fill.
+test('HTTP Research: dataset and format hover follow neutral selection in both themes', {skip:!origin}, async t=>{
+  const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE})
+  t.after(()=>browser.close())
+  const fixture=JSON.parse(await read('ui-scenarios.json'))
+  const session=fixture.scenarios.find(item=>item.id==='session-active').response
+  for(const colorScheme of ['light','dark']) {
+    const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme,reducedMotion:'reduce'})
+    try {
+      await page.route('**/api/v1/auth/session',route=>route.fulfill({json:session,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true'}}))
+      await page.goto(origin+'/research')
+      const tabs=page.getByRole('group',{name:'Research dataset'})
+      const active=tabs.getByRole('button',{name:'B1 results',exact:true})
+      const inactive=tabs.getByRole('button',{name:'Historical model',exact:true})
+      await active.waitFor()
+      assert.equal(await page.locator('html').getAttribute('data-theme'),colorScheme)
+      const colors=await active.evaluate(button=>{
+        const style=getComputedStyle(button)
+        const probe=document.createElement('span')
+        button.append(probe)
+        probe.style.color='var(--hover)'
+        const neutral=getComputedStyle(probe).color
+        probe.style.color='var(--text)'
+        const text=getComputedStyle(probe).color
+        probe.remove()
+        return {underline:style.borderBottomColor,neutral,text}
+      })
+      for(const tab of [active,inactive]) {
+        await tab.hover()
+        const handle=await tab.elementHandle()
+        await page.waitForFunction(({button,text})=>{const style=getComputedStyle(button);return style.backgroundColor==='rgba(0, 0, 0, 0)'&&style.color===text},{button:handle,text:colors.text})
+        assert.equal(await tab.evaluate(button=>getComputedStyle(button).borderBottomColor),tab===active?colors.underline:'rgba(0, 0, 0, 0)')
+      }
+      const segment=page.getByRole('group',{name:'Filter B1 by format'})
+      const selected=segment.getByRole('button',{name:'All',exact:true})
+      const other=segment.getByRole('button',{name:'CSV',exact:true})
+      for(const button of [selected,other]) {
+        await button.hover()
+        const handle=await button.elementHandle()
+        await page.waitForFunction(({button,neutral})=>getComputedStyle(button).backgroundColor===neutral,{button:handle,neutral:colors.neutral})
+      }
+      await inactive.focus()
+      const focus=await inactive.evaluate(button=>{const style=getComputedStyle(button);return {width:style.outlineWidth,style:style.outlineStyle}})
+      assert.deepEqual(focus,{width:'2px',style:'solid'})
+      await page.keyboard.press('Enter')
+      assert.equal(await inactive.getAttribute('aria-pressed'),'true')
+      await page.waitForFunction(({button,underline})=>getComputedStyle(button).borderBottomColor===underline,{button:await inactive.elementHandle(),underline:colors.underline})
+    } finally {await page.close()}
+  }
+})

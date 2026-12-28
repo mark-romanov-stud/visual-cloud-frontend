@@ -1,5 +1,4 @@
 import { ArrowLeft, Check } from 'lucide-react'
-import { FocusedWorkspaceSlot } from '../../app/FocusedWorkspaceSlot'
 import { Button } from '@mui/material'
 import { Feedback, PageHeader } from '../../shared/ui'
 import { FieldSelect } from '../../shared/ui/FieldSelect'
@@ -41,12 +40,11 @@ export function EditorToolbar({ name, workflowId, navigate, loading, loadError, 
             placeholder="Untitled workflow" maxLength={64} aria-invalid={Boolean(nameError)} />
         </label>
       </>}
-      <FocusedWorkspaceSlot />
     </div>
     <div className="wf-editor-toolbar-actions">
       {!loading && !loadError && <Feedback as="span" className={`wf-version${!dirty && latest && !saving ? " wf-version--saved" : ""}`} kind="status">
         {!dirty && latest && !saving && <Check size={14} aria-hidden="true" />}
-        {saving ? 'Saving…' : dirty ? 'Unsaved changes' : latest ? `Changes saved · v${latest.version}` : 'New workflow'}
+        {saving ? 'Saving…' : dirty ? 'Unsaved changes' : latest ? `Saved · v${latest.version}` : 'New workflow'}
       </Feedback>}
       <div className="wf-format-control">
         <span>Input format</span>

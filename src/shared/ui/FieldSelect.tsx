@@ -30,7 +30,7 @@ export function FieldSelect({label, value, options, onChange, disabled, invalid,
     renderValue={()=>selected?.label??''}
     MenuProps={{anchorOrigin:{vertical:'bottom',horizontal:'left'},transformOrigin:{vertical:'top',horizontal:'left'},
       slotProps:{paper:{className:'shared-field-select-paper'},list:{className:'shared-field-select-list'}}}}>
-    {options.map(option=><MenuItem key={option.value} value={option.value} disabled={option.disabled}
+    {options.map(option=><MenuItem key={option.value} value={option.value} disabled={option.disabled} disableRipple
       aria-label={option.ariaLabel??option.label}>
       <span className="shared-field-select-option">{option.label}</span>
       {option.value===value&&<Check size={16} aria-hidden="true" className="shared-field-select-check" />}

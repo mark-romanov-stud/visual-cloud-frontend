@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
+import { installVisualFixtures } from './visual/fixtures.mjs'
+import { states } from './visual/states.mjs'
 
 const origin = process.env.VCP_HTTP_TEST_URL ?? 'http://127.0.0.1:5173'
 const session = JSON.parse(await readFile(new URL('../fixtures/ui-scenarios.json', import.meta.url), 'utf8')).scenarios.find(item => item.id === 'session-active').response
@@ -194,4 +196,61 @@ test('Native workflow dialog format selector exposes only advertised formats in 
   assert.equal(await format.textContent(),'IMAGE')
   await dialog.getByRole('button',{name:'Close dialog',exact:true}).click()
   await dialog.waitFor({state:'hidden'})
+})
+
+
+test('Native library modal paints only the content scrim, centers within the rail, and keeps modal focus', async t => {
+  for(const colorScheme of ['light','dark']) for(const [width,height,rail] of [[1440,900,218],[834,1194,196],[390,844,0]]) {
+    const page=await browser.newPage({viewport:{width,height},colorScheme,hasTouch:width<1000,reducedMotion:'reduce'})
+    try {
+      await page.clock.setFixedTime(new Date('2026-11-24T09:04:00Z'))
+      const state=states.find(s=>s.id==='10')
+      const fixtures=await installVisualFixtures(page,origin,state)
+      await state.setup({page,go:path=>page.goto(origin+path),...fixtures})
+      const dialog=page.getByRole('dialog',{name:'New workflow',exact:true})
+      const geometry=await dialog.evaluate(el=>{
+        const root=el.closest('.MuiDialog-root'),bounds=el.getBoundingClientRect()
+        const backdrop=root.querySelector('.MuiBackdrop-root'),container=root.querySelector('.MuiDialog-container')
+        return {x:bounds.x,width:bounds.width,bottom:bounds.bottom,fill:getComputedStyle(el).backgroundColor,
+          inset:getComputedStyle(root).getPropertyValue('--wf-scrim-inset').trim(),scrim:getComputedStyle(root).getPropertyValue('--wf-scrim-color').trim(),
+          paint:getComputedStyle(backdrop).backgroundImage,padding:getComputedStyle(container).paddingInlineStart}
+      })
+      assert.equal(geometry.fill,colorScheme==='light'?'rgb(255, 255, 255)':'rgb(39, 39, 39)')
+      assert.equal(geometry.inset,rail+'px');assert.equal(geometry.padding,rail+'px');assert.ok(geometry.paint.includes('linear-gradient'))
+      assert.ok(Math.abs(geometry.x+geometry.width/2-(width+rail)/2)<1,JSON.stringify(geometry))
+      if(!rail)assert.ok(Math.abs(geometry.bottom-height)<1,JSON.stringify(geometry))
+      for(let i=0;i<5;i++){await page.keyboard.press('Tab');assert.equal(await dialog.evaluate(el=>el.contains(document.activeElement)),true)}
+      await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'})
+      if(width<690){
+        await page.getByRole('button',{name:'Actions for CSV price processing',exact:true}).click()
+        const menu=page.getByRole('menu');await menu.waitFor()
+        const colors=await menu.evaluate(el=>{const paper=el.closest('.MuiPaper-root'),root=paper.closest('.MuiPopover-root');return {fill:getComputedStyle(paper).backgroundColor,scrim:getComputedStyle(root.querySelector('.MuiBackdrop-root')).backgroundColor}})
+        assert.equal(colors.fill,colorScheme==='light'?'rgb(255, 255, 255)':'rgb(39, 39, 39)')
+        assert.equal(colors.scrim,colorScheme==='light'?'rgba(22, 22, 33, 0.27)':'rgba(0, 0, 0, 0.52)')
+      }
+    } finally {await page.close()}
+  }
+})
+
+test('Active and archived catalogue rows never advertise a whole-row action on hover', async t => {
+  for(const colorScheme of ['light','dark']) {
+    const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme,reducedMotion:'reduce'})
+    try {
+      await installVisualFixtures(page,origin)
+      await page.goto(origin+'/workflows')
+      await page.getByRole('button',{name:'List view',exact:true}).click()
+      for(const section of ['Active','Archived']) {
+        if(section==='Archived')await page.getByRole('navigation',{name:'Workflow library sections'}).getByRole('button',{name:section,exact:true}).click()
+        const row=page.locator('.wf-table tbody tr').first();await row.waitFor()
+        const background=locator=>locator.evaluate(el=>getComputedStyle(el).backgroundColor)
+        const before=await background(row)
+        await row.locator('.wf-table-chain').hover()
+        assert.equal(await background(row),before)
+        assert.equal(await row.evaluate(el=>getComputedStyle(el).cursor),'default')
+        const action=row.locator('.wf-primary-action');const buttonBefore=await background(action)
+        await action.hover();assert.notEqual(await background(action),buttonBefore)
+        assert.equal(await background(row),before)
+      }
+    }finally{await page.close()}
+  }
 })

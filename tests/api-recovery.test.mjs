@@ -63,7 +63,7 @@ test('Delayed sign-in hides registration and abandons stale result after navigat
   } })
   // Registration -> back-to-login populates browser history with both guest routes.
   await page.getByRole('link', { name: 'Sign up', exact: true }).click()
-  await page.getByRole('link', { name: 'Back to sign in' }).click()
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click()
   await page.getByLabel('Email', { exact: true }).fill('test@example.invalid')
   await page.getByLabel('Password', { exact: true }).fill('example-password-15')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()

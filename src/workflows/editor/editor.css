@@ -5,12 +5,11 @@
 }
 .wf-editor-toolbar { gap: 12px; align-items: flex-start; }
 .wf-editor-path {
-  flex: 0 1 auto; min-height: 42px; max-width: min(100%, 560px); padding: 0 14px; gap: 10px;
+  flex: 0 1 auto; min-height: 40px; max-width: min(100%, 560px); padding: 0 14px; gap: 10px;
   border: 1px solid var(--line); background: var(--panel); border-radius: 12px;
 }
-.wf-editor-path .focused-workspace-menu.MuiIconButton-root { flex: 0 0 44px; width: 44px; height: 44px; margin-inline-start: auto; }
 .wf-editor-path h1 { font-size: 13px; font-weight: 600; margin: 0; }
-button.wf-editor-crumb:not(.MuiButtonBase-root) { display: inline-flex; align-items: center; flex-shrink: 0; gap: 7px; padding: 0; border: 0; min-height: 44px; background: transparent; font-size: 13px; }
+button.wf-editor-crumb:not(.MuiButtonBase-root) { display: inline-flex; align-items: center; flex-shrink: 0; gap: 7px; padding: 0; border: 0; min-height: 38px; background: transparent; font-size: 13px; }
 button.wf-editor-crumb:not(.MuiButtonBase-root):hover { background: transparent; color: var(--text); }
 .wf-editor-name input { min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 7px; background: transparent; font-size: 13px; }
 .wf-editor-toolbar-actions { gap: 9px; }
@@ -83,6 +82,7 @@ button.wf-editor-crumb:not(.MuiButtonBase-root):hover { background: transparent;
 .wf-desktop-settings-actions .wf-desktop-done.MuiButton-root { background: var(--text); color: var(--canvas); }
 .wf-desktop-settings-actions .wf-desktop-done.MuiButton-root:hover { background: color-mix(in srgb,var(--text) 88%,var(--canvas)); }
 @media (pointer:coarse), (any-pointer:coarse) {
+  .wf-editor-path, button.wf-editor-crumb:not(.MuiButtonBase-root) { min-height: 44px; }
   .wf-format-control .shared-field-select, .wf-editor-save.MuiButton-root { min-height: 44px; }
   .wf-format-control { min-height: 44px; }
   .wf-zoom-controls button:not(.MuiButtonBase-root), .wf-desktop-settings-title .MuiIconButton-root, .wf-desktop-step-actions.MuiIconButton-root { min-width: 44px; min-height: 44px; }
@@ -142,4 +142,10 @@ html[data-theme="light"] :is(.wf-editor-full,.wf-desktop-settings-paper,.wf-edit
   html[data-theme="dark"] .page.wf-editor-full { --canvas:#171717; }
   html[data-theme="light"] .page.wf-editor-full { --canvas:#fff; }
   html[data-theme="light"] .MuiDialog-root:has(.wf-mobile-sheet-title) .MuiBackdrop-root { background-color:rgba(0,0,12,.247); }
+}
+/* Native populated desktop editor opens its catalog from the canvas context
+   menu. Keyboard users can still Tab to Add node and see the control; coarse
+   pointers and the empty first-node state keep the visible button. */
+@media (min-width:690px) and (hover:hover) and (pointer:fine) {
+  .wf-canvas-add:not(.wf-canvas-add--first):not(:focus-within) { opacity:0; pointer-events:none; }
 }

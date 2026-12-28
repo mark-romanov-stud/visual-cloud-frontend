@@ -6,7 +6,9 @@
 .wf-library-page .wf-heading > .MuiButton-root { border-radius: 999px; min-height: 44px; padding-inline: 16px; font-size: 13px; flex-shrink: 0; }
 .wf-library-page .wf-section-controls { display: flex; align-items: center; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
 .wf-library-page .wf-section-controls > .MuiButton-root { border-radius: 0; color: var(--muted); min-height: 40px; min-width: 0; padding: 0 4px; font-weight: 500; font-size: 14px; position: relative; }
-.wf-library-page .wf-section-controls > .MuiButton-root[aria-current="page"] { color: var(--text); }
+.wf-library-page .wf-section-controls > .MuiButton-root:hover,
+.wf-library-page .wf-section-controls > .MuiButton-root[aria-current="page"],
+.wf-library-page .wf-section-controls > .MuiButton-root[aria-current="page"]:hover { color: var(--text); background: transparent; }
 .wf-library-page .wf-section-controls > .MuiButton-root[aria-current="page"]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; border-radius: 2px; background: var(--primary); }
 .wf-library-page .wf-list-controls { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; margin: 0 0 14px; }
 .wf-library-page .wf-list-controls > .wf-field { display: flex; align-items: center; gap: 9px; height: 44px; min-height: 44px; min-width: 0; margin: 0; padding: 0 12px; border: 1px solid var(--field-border); border-radius: 13px; background: var(--panel); color: var(--muted); position: relative; }
@@ -23,7 +25,8 @@
 .wf-sort-menu .MuiMenuItem-root > svg { color: var(--primary); flex: none; }
 .wf-library-page .wf-view-controls { flex: none; align-items: center; gap: 2px; border: 1px solid var(--field-border); border-radius: 13px; background: var(--panel); padding: 2px; margin-inline-start: auto; }
 .wf-library-page .wf-view-controls .MuiIconButton-root { width: 38px; height: 38px; border-radius: 10px; color: var(--muted); }
-.wf-library-page .wf-view-controls button[aria-pressed=true] { color: var(--text); background: var(--raised); }
+.wf-library-page .wf-view-controls .MuiIconButton-root:hover { color: var(--text); background: var(--view-hover); }
+.wf-library-page .wf-view-controls button[aria-pressed=true], .wf-library-page .wf-view-controls button[aria-pressed=true]:hover { color: var(--text); background: var(--view-selected); }
 .wf-library-page .wf-library-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; list-style: none; padding: 0; margin: 0; }
 .wf-library-page .wf-library-grid > li { min-width: 0; }
 .wf-library-page .wf-library-card { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(70px,1fr) auto; gap: 8px; min-height: 202px; height: 100%; padding: 14px 18px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; }
@@ -108,7 +111,7 @@
   .wf-library-page .wf-table .wf-operation-chain { margin-top: 6px; }
   .wf-library-menu.MuiPaper-root { position: fixed !important; inset: auto 0 0 0 !important; width: 100%; max-width: 100%; max-height: 95dvh; border-radius: 22px 22px 0 0; padding: 12px; }
   .wf-library-menu .MuiMenuItem-root { min-height: 50px; }
-  .MuiPopover-root:has(.wf-library-menu) > .MuiBackdrop-root { background: rgb(0 0 0 / 55%); }
+  .MuiPopover-root:has(.wf-library-menu) > .MuiBackdrop-root { background: rgb(0 0 0 / 52%); }
   .MuiDialog-paper:has(> .wf-library-dialog) { border-radius: 18px 18px 0 0; }
 }
 @media (max-width: 350px) { .wf-library-page.page { padding-inline: 13px; } .wf-library-page .wf-heading h1 { font-size: 24px; } .wf-library-page .wf-list-controls input::placeholder { font-size: 14px; } }
@@ -134,7 +137,8 @@
 .wf-empty-archive .wf-empty-archive-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; color: var(--muted); background: var(--raised); }
 .wf-empty-archive > strong { font-size: 18px; }
 .wf-empty-archive > p { max-width: 300px; }
-.wf-sort-menu .MuiMenuItem-root.Mui-selected { background: var(--hover); }
+.wf-sort-menu .MuiMenuItem-root:hover { background: var(--menu-hover); }
+.wf-sort-menu .MuiMenuItem-root.Mui-selected, .wf-sort-menu .MuiMenuItem-root.Mui-selected:hover { background: var(--menu-selected); }
 .wf-sort-menu .MuiDivider-root { margin: 3px 6px; border-color: var(--line); }
 .MuiDialog-paper:has(> .wf-library-dialog) { max-width: 380px; }
 .wf-library-dialog > .MuiDialogActions-root { justify-content: flex-end; }
@@ -154,3 +158,23 @@
 @media (max-width: 689px) { .MuiDialog-paper:has(> .wf-library-dialog) { max-width: none; } }
 
 .wf-library-dialog .shared-field-select.MuiInputBase-root { --selector-height: 44px; --selector-radius: 13px; --selector-padding: 12px; }
+
+/* D10/D31/D32: the reference dims the content canvas, not the desktop rail.
+ * The modal container/backdrop still cover the whole viewport for safe focus
+ * trapping and click-away handling; only the scrim paint is transparent on the rail. */
+.MuiDialog-root:has(.wf-library-dialog) { --wf-scrim-inset: 218px; --wf-scrim-color: rgb(0 0 0 / 50%); }
+html:has(.workspace--collapsed) .MuiDialog-root:has(.wf-library-dialog) { --wf-scrim-inset: 64px; }
+@media (min-width: 690px) and (max-width: 885px) {
+  html:not(:has(.workspace--collapsed)) .MuiDialog-root:has(.wf-library-dialog) { --wf-scrim-inset: 196px; }
+}
+.MuiDialog-root:has(.wf-library-dialog) > .MuiBackdrop-root { background: linear-gradient(to right, transparent 0 var(--wf-scrim-inset), var(--wf-scrim-color) var(--wf-scrim-inset) 100%); }
+.MuiDialog-root:has(.wf-library-dialog) .MuiDialog-container { box-sizing: border-box; padding-inline-start: var(--wf-scrim-inset); }
+html[data-theme="light"] .MuiDialog-root:has(.wf-library-dialog) { --wf-scrim-color: rgb(0 0 0 / 19.2%); }
+html[data-theme="light"] :is(.MuiDialog-paper:has(> .wf-library-dialog),.wf-library-menu.MuiPaper-root) { background: #fff; }
+html[data-theme="dark"] :is(.MuiDialog-paper:has(> .wf-library-dialog),.wf-library-menu.MuiPaper-root) { background: #272727; }
+@media (max-width: 689px) {
+  html .MuiDialog-root:has(.wf-library-dialog), html:has(.workspace--collapsed) .MuiDialog-root:has(.wf-library-dialog) { --wf-scrim-inset: 0px; }
+  html[data-theme="light"] .MuiPopover-root:has(.wf-library-menu) > .MuiBackdrop-root { background: rgb(22 22 33 / 27%); }
+}
+/* Only buttons and links are interactive. Bare catalogue rows are not. */
+.wf-library-page .wf-table tbody tr { cursor: default; }
