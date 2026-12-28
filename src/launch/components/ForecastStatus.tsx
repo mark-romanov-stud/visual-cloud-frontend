@@ -1,6 +1,6 @@
 import { Feedback } from '../../shared/ui';
 import type { Alternative, Forecast, UploadedFile } from '../api';
-import { blockingMessage, type ForecastState } from '../model';
+import { blockingMessage, priorityLabels, type ForecastState } from '../model';
 import { ErrorMessage } from './ErrorMessage';
 
 interface ForecastStatusProps {
@@ -34,10 +34,20 @@ export function ForecastStatus({ readyFile, forecast, forecastResult, currentFor
       )}
       {currentForecast && alternative && (
         <div className="launch-estimate" aria-live="polite">
+          {currentForecast.recommendedPriority !== null && (
+            <p className="launch-recommendation-summary">
+              <strong>Recommended: {priorityLabels[currentForecast.recommendedPriority]}</strong>
+              <span>{currentForecast.recommendationReason}</span>
+            </p>
+          )}
           <span className="muted">Approximate whole-workflow estimate</span>
+          <span className="muted">Modeled cost is not a guaranteed billing amount.</span>
           {currentForecast.accountingScope && <span className="muted">{currentForecast.accountingScope}</span>}
           {alternative.evidence === 'LIMITED' && (
             <span className="launch-caution">Limited evidence · {alternative.uncertainty || 'Higher uncertainty'}</span>
+          )}
+          {alternative.evidence === 'MEASURED' && alternative.uncertainty && (
+            <span className="muted">{alternative.uncertainty}</span>
           )}
           {alternative.evidence === 'UNAVAILABLE' && (
             <span className="muted">{alternative.uncertainty || 'No numerical estimate available.'}</span>

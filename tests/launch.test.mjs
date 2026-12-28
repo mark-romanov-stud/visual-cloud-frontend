@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
@@ -744,4 +745,139 @@ test('REV-03 · stale recovery control requires explicit reconciliation of a rep
   assert.equal(submissions.length, 3)
   assert.deepEqual(submissions[2], replacement)
   assert.equal(otherSubmissions.length, 1)
+})
+
+
+const recommendationFixture = name => JSON.parse(readFileSync(fixture(
+  'forecast-recommendation/' + name + '.json',
+), 'utf8'))
+
+async function respondWithRecommendation(route, sample) {
+  // Retain the real mock forecast ID and input/workflow identifiers so launch
+  // still exercises the same backend receipt, not a fictional run request.
+  const response = await route.fetch()
+  assert.ok([200, 201].includes(response.status()))
+  const real = await response.json()
+  const data = {
+    ...real, alternatives: sample.alternatives, accounting_scope: sample.accounting_scope,
+    generated_at: sample.generated_at, expires_at: sample.expires_at,
+  }
+  delete data.recommended_priority
+  delete data.recommendation_reason
+  if ('recommended_priority' in sample) data.recommended_priority = sample.recommended_priority
+  if ('recommendation_reason' in sample) data.recommendation_reason = sample.recommendation_reason
+  await route.fulfill({ response, json: data })
+}
+
+test('FE-2.6b · server recommendation examples, nine-digit costs, explicit selection and responsive UI', { timeout: 45_000 }, async t => {
+  const { page, fileInput, run } = await openLaunch(t)
+  let sample
+  await page.route('**/api/v1/workflow-versions/*/forecasts', route => respondWithRecommendation(route, sample))
+  const summary = page.locator('.launch-recommendation-summary')
+  const priorityButton = page.getByRole('button', { name: /^Priority / })
+  for (const [name, recommended] of [
+    ['sameTime', true], ['tradeOff', false], ['missingCost', false],
+    ['blocked', true], ['tied', false], ['legacy', false],
+  ]) {
+    sample = recommendationFixture(name)
+    await page.clock.setFixedTime(new Date(Date.parse(sample.generated_at) + 1000))
+    const finished = page.waitForResponse(response => response.url().endsWith('/forecasts') && [200, 201].includes(response.status()))
+    await fileInput.setInputFiles(valid)
+    await finished
+    await page.getByText('Approximate whole-workflow estimate').waitFor()
+    assert.match(await priorityButton.getAttribute('aria-label'), /^Priority Balanced/)
+    if (recommended) {
+      await summary.getByText('Recommended: Cheapest', { exact: true }).waitFor()
+      await summary.getByText(sample.recommendation_reason, { exact: true }).waitFor()
+    } else {
+      await summary.waitFor({ state: 'detached' })
+      assert.equal(await summary.count(), 0, name)
+    }
+    await priorityButton.click()
+    const menu = page.getByRole('menu', { name: 'Run mode' })
+    const cheapest = menu.getByRole('menuitemradio', { name: /Cheapest/ })
+    await cheapest.waitFor()
+    assert.equal(await cheapest.getByText('Recommended', { exact: true }).count(), Number(recommended))
+    assert.equal(await menu.getByText('Recommended', { exact: true }).count(), Number(recommended))
+    if (name === 'sameTime') await cheapest.getByText('≈ USD 0.000049458', { exact: true }).waitFor()
+    if (name === 'blocked') assert.ok(await menu.getByRole('menuitemradio', { name: /Fastest/ }).isDisabled())
+    assert.equal(await menu.getByRole('menuitemradio', { name: /Balanced/ }).getAttribute('aria-checked'), 'true')
+    await page.keyboard.press('Escape')
+  }
+  sample = recommendationFixture('sameTime')
+  await page.clock.setFixedTime(new Date(Date.parse(sample.generated_at) + 1000))
+  await fileInput.setInputFiles(valid)
+  await summary.waitFor()
+  await page.setViewportSize({ width: 320, height: 900 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1))
+  await priorityButton.click()
+  await page.getByRole('menuitemradio', { name: /Cheapest/ }).click()
+  assert.match(await priorityButton.getAttribute('aria-label'), /^Priority Cheapest · Recommended/)
+  await priorityButton.click()
+  await page.getByRole('menuitemradio', { name: /Balanced/ }).click()
+  let submitted
+  await page.route('**/api/v1/runs', route => {
+    submitted = route.request().postDataJSON()
+    return route.continue()
+  })
+  await run.click()
+  await page.waitForURL(/\/runs\/[a-f\d-]+$/)
+  assert.equal(submitted.priority, 'BALANCED')
+})
+
+test('FE-2.6b · old advisory clears on replacement, late response, stale forecast and expiry', { timeout: 45_000 }, async t => {
+  const { page, fileInput, run } = await openLaunch(t)
+  const sample = recommendationFixture('sameTime')
+  await page.clock.install({ time: new Date(Date.parse(sample.generated_at) + 1000) })
+  const summary = page.locator('.launch-recommendation-summary')
+  const releaseLate = deferred(), lateStarted = deferred()
+  const releaseStale = deferred(), staleStarted = deferred()
+  t.after(() => { releaseLate.resolve(); releaseStale.resolve() })
+  let forecastRequests = 0
+
+  await page.route('**/api/v1/workflow-versions/*/forecasts', async route => {
+    const number = ++forecastRequests
+    if (number === 2) {
+      lateStarted.resolve()
+      await releaseLate.promise
+    } else if (number === 5) {
+      staleStarted.resolve()
+      await releaseStale.promise
+    }
+    const result = number === 3 ? recommendationFixture('tradeOff') : sample
+    await respondWithRecommendation(route, result).catch(error => {
+      if (number !== 2) throw error
+      // The old request was deliberately aborted by the replacement.
+    })
+  })
+
+  await fileInput.setInputFiles(valid)
+  await summary.waitFor()
+  await fileInput.setInputFiles(empty)
+  await lateStarted.promise
+  assert.equal(await summary.count(), 0)
+  assert.ok(await run.isDisabled())
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  assert.equal(await summary.count(), 0)
+  releaseLate.resolve()
+  await fileInput.setInputFiles(empty)
+  await summary.waitFor()
+
+  // Stale errors clear the advisory before the refresh returns.
+  await page.route('**/api/v1/runs', route => route.fulfill({ status: 409, json: {
+    error: { code: 'FORECAST_STALE', message: 'Forecast expired', field_errors: [], retryable: false },
+  } }))
+  await run.click()
+  await staleStarted.promise
+  assert.equal(await summary.count(), 0)
+  assert.ok(await run.isDisabled())
+  releaseStale.resolve()
+  await summary.waitFor()
+  assert.match(await page.getByRole('button', { name: /^Priority / }).getAttribute('aria-label'), /^Priority Balanced/)
+
+  await page.clock.fastForward(Date.parse(sample.expires_at) - Date.parse(sample.generated_at))
+  await page.getByText('Forecast expired. Refresh estimates before running.').waitFor()
+  assert.equal(await summary.count(), 0)
+  assert.ok(await run.isDisabled())
 })

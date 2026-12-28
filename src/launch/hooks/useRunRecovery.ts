@@ -172,6 +172,9 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
         await complete(await postRun(intent, signal), false);
       } catch (error) {
         if (signal.aborted) return;
+        // A stale forecast can no longer advise the user, including while an
+        // earlier ambiguous run intent is still being reconciled.
+        if (error instanceof ApiError && error.status === 409 && error.code === 'FORECAST_STALE') resetForecast();
         if (recovering || !definitiveRejection(error)) {
           // A rejection of a recovery POST is not a rejection of the original
           // POST. It may have passed validation and still be committing while

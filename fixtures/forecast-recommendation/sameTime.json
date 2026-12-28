@@ -1,0 +1,43 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "workflow_version_id": "00000000-0000-4000-8000-000000000002",
+  "input_upload_id": "00000000-0000-4000-8000-000000000003",
+  "policy_version_id": "00000000-0000-4000-8000-000000000004",
+  "cost_model_id": "00000000-0000-4000-8000-000000000005",
+  "generated_at": "2026-12-27T18:13:24.481Z",
+  "expires_at": "2026-12-27T18:23:24.482Z",
+  "currency": "USD",
+  "rate_date": "2026-12-27",
+  "accounting_scope": "Example only. Local Worker time and modeled cost.",
+  "recommended_priority": "CHEAPEST",
+  "recommendation_reason": "Lowest modeled cost at the same estimated time.",
+  "alternatives": [
+    {
+      "priority": "BALANCED",
+      "predicted_ms": 3450,
+      "predicted_cost": "0.000071902",
+      "evidence_level": "LIMITED",
+      "uncertainty_note": "Example with limited local observations.",
+      "launch_allowed": true,
+      "blocking_reason": null
+    },
+    {
+      "priority": "FASTEST",
+      "predicted_ms": 3450,
+      "predicted_cost": "0.000134317",
+      "evidence_level": "LIMITED",
+      "uncertainty_note": "Example with limited local observations.",
+      "launch_allowed": true,
+      "blocking_reason": null
+    },
+    {
+      "priority": "CHEAPEST",
+      "predicted_ms": 3450,
+      "predicted_cost": "0.000049458",
+      "evidence_level": "LIMITED",
+      "uncertainty_note": "Example with limited local observations.",
+      "launch_allowed": true,
+      "blocking_reason": null
+    }
+  ]
+}

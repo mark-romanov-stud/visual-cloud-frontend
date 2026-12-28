@@ -252,6 +252,27 @@ button.launch-breadcrumb:not(.MuiButtonBase-root) { display: flex; gap: 6px; ali
 .launch-priority-paper { max-width: min(390px, calc(100vw - 24px)) !important; }
 .launch-priority-options .MuiMenuItem-root { gap: 8px; min-height: 48px; }
 .launch-menu-item { display: grid; gap: 4px; min-width: 0; max-width: 100%; flex: 1; white-space: normal; font-size: 13px; }
+.launch-option-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+.launch-recommendation-badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--success);
+  background: var(--success-bg);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.launch-recommendation-summary {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+.launch-recommendation-summary > strong { color: var(--success); }
 .launch-option-estimates { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .launch-option-reason { font-size: 12px; }
 .launch-settings .launch-estimate { display: grid; gap: 4px; margin-top: 8px; font-size: 12px; text-align: left; }
