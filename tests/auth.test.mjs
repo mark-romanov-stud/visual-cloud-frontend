@@ -132,8 +132,12 @@ for (const endSession of ['logout', 'expired']) {
       window.a01Streams[0].readyState !== EventSource.CLOSED)
 
     if (endSession === 'logout') {
+      await page.getByRole('button', { name: 'Workflows', exact: true }).click()
+      await page.waitForURL(origin + '/workflows')
+      await page.waitForFunction(() => window.a01Streams.length === 1 &&
+        window.a01Streams.every(stream => stream.readyState === EventSource.CLOSED))
       const logout = expectResponse(page, endpoints.logout, 'POST')
-      await page.getByRole('button', { name: 'Workspace menu', exact: true }).click()
+      await page.getByRole('button', { name: 'Profile', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Log out' }).click()
       assert.equal((await logout).status(), 204)
     } else {

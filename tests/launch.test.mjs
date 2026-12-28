@@ -333,8 +333,7 @@ test('REV-03 · lost accepted response survives navigation, reload and account s
   assert.deepEqual(JSON.parse(receipt[1]), first)
   assert.ok(await run.isDisabled())
 
-  await page.getByRole('button', { name: 'Workspace menu', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'My workflows', exact: true }).click()
+  await page.getByRole('button', { name: 'Workflows', exact: true }).click()
   await page.waitForURL(/\/workflows$/)
   await page.goBack()
   await page.getByRole('button', { name: 'Check run status' }).waitFor()
@@ -648,8 +647,7 @@ test('REV-03 · leaving launch while a receipt claim waits never sends after unm
   await run.click()
   await page.waitForFunction(async key =>
     (await navigator.locks.query()).pending.some(lock => lock.name === key), key)
-  await page.getByRole('button', { name: 'Workspace menu', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'My workflows', exact: true }).click()
+  await page.getByRole('button', { name: 'Workflows', exact: true }).click()
   await page.waitForURL(/\/workflows$/)
   await page.getByRole('heading', { name: 'Input file' }).waitFor({ state: 'detached' })
   await page.evaluate(() => window.releaseClaimGate())
@@ -896,7 +894,8 @@ test('FVA launch sample uses existing checked-file flow; phone controls match so
   assert.ok(await run.isDisabled())
   assert.equal(await page.getByRole('button',{name:/^Priority Balanced/}).getAttribute('aria-label'),'Priority Balanced')
   assert.equal(await page.locator('.sidebar').count(),0,'Focused launch has no duplicate rail or dock')
-  assert.equal(await page.getByRole('button',{name:'Workspace menu',exact:true}).count(),1)
+  assert.equal(await page.getByRole('button',{name:'Workspace menu',exact:true}).count(),0)
+  assert.ok(await page.getByRole('button',{name:'Workflows',exact:true}).isEnabled())
   const upload=page.waitForResponse(response=>response.url()===apiPath('/uploads')&&response.request().method()==='POST')
   const forecast=page.waitForResponse(response=>response.url().endsWith('/forecasts')&&response.request().method()==='POST')
   await sample.click()
@@ -910,4 +909,70 @@ test('FVA launch sample uses existing checked-file flow; phone controls match so
   const card=await page.locator('.launch-file').boundingBox()
   assert.ok(card.height>=76&&card.height<=90,JSON.stringify(card))
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+})
+
+test('FVA priority matrix reserves indicator and aligns all columns before and after upload', { timeout: 45_000 }, async t => {
+  const { page, fileInput } = await openLaunch(t)
+  const priority = page.getByRole('button', { name: /^Priority / })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  async function measure() {
+    await priority.click()
+    const menu = page.getByRole('menu', { name: 'Run mode' })
+    await menu.waitFor()
+    return menu.evaluate(async element => {
+      await Promise.all(element.parentElement.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {})))
+      const base = element.getBoundingClientRect()
+      const column = cell => { const r = cell.getBoundingClientRect(); return { x: r.x - base.x, width: r.width } }
+      const header = [...element.querySelector('.launch-priority-heading').children].map(column)
+      const rows = [...element.querySelectorAll('[role=menuitemradio]')].map(row => {
+        const cells = [...row.querySelectorAll('.launch-option-heading,.launch-option-estimate,.launch-option-indicator')]
+        return { columns: cells.map(column), height: row.getBoundingClientRect().height,
+          indicator: cells.at(-1).querySelector('svg') !== null, selected: row.getAttribute('aria-checked') === 'true' }
+      })
+      return { header, rows, width: base.width, withinViewport: base.x >= -1 && base.right <= innerWidth + 1 }
+    })
+  }
+  function aligned(measurement) {
+    assert.ok(measurement.withinViewport)
+    assert.equal(measurement.rows.length, 3)
+    assert.equal(measurement.header.length, 4)
+    for (const row of measurement.rows) {
+      assert.equal(row.columns.length, 4)
+      assert.equal(row.indicator, row.selected)
+      for (let i = 0; i < 4; i++) {
+        assert.ok(Math.abs(row.columns[i].x - measurement.header[i].x) < .75, JSON.stringify(measurement))
+        assert.ok(Math.abs(row.columns[i].width - measurement.header[i].width) < .75, JSON.stringify(measurement))
+      }
+      assert.equal(row.columns[3].width, 16)
+    }
+  }
+  for (const uploaded of [false, true]) {
+    if (uploaded) {
+      await fileInput.setInputFiles(valid)
+      await page.getByText('Approximate whole-workflow estimate').waitFor()
+    }
+    for (const width of [938, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      const before = await measure()
+      aligned(before)
+      const menu = page.getByRole('menu', { name: 'Run mode' })
+      if (!uploaded) {
+        assert.equal(await menu.getByText('Cost unavailable', { exact: true }).count(), 3)
+        assert.equal(await menu.getByText('Time unavailable', { exact: true }).count(), 3)
+      }
+      const next = before.rows[0].selected ? /Fastest/ : /Balanced/
+      await menu.getByRole('menuitemradio', { name: next }).click()
+      const after = await measure()
+      aligned(after)
+      assert.notDeepEqual(before.rows.map(row => row.selected), after.rows.map(row => row.selected))
+      for (let i = 0; i < 3; i++) {
+        assert.ok(Math.abs(before.rows[i].height - after.rows[i].height) < .75, JSON.stringify({ width, before, after }))
+        for (let j = 0; j < 4; j++) {
+          assert.ok(Math.abs(before.rows[i].columns[j].x - after.rows[i].columns[j].x) < .75)
+          assert.ok(Math.abs(before.rows[i].columns[j].width - after.rows[i].columns[j].width) < .75)
+        }
+      }
+      await page.keyboard.press('Escape')
+    }
+  }
 })

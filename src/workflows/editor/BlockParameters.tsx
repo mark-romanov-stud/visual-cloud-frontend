@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
+import { FieldSelect } from '../../shared/ui/FieldSelect'
 import { comparisonOptions, delimiterOptions, imageFormatOptions, type Block, type Diagnostic } from '../graph'
 import { fieldDiagnostic } from './diagnostics'
 
@@ -22,6 +23,7 @@ export function BlockParameters({ node, update, errors, disabled }: {
   errors: Diagnostic[]
   disabled: boolean
 }) {
+  const filterHelpId=useId()
   const { parameters, operation } = node.data
   const textInput = (label: string, field: string) => {
     const error = fieldDiagnostic(errors, field)
@@ -47,10 +49,8 @@ export function BlockParameters({ node, update, errors, disabled }: {
       const error = fieldDiagnostic(errors, 'format')
       return <>
         <Field label="Output format" error={error}>
-          <select aria-invalid={Boolean(error)} disabled={disabled} value={asFieldValue(parameters.format)}
-            onChange={(event) => update('format', event.target.value)}>
-            {imageFormatOptions(operation).map(format => <option key={format} value={format}>{format}</option>)}
-          </select>
+          <FieldSelect label="Output format" invalid={Boolean(error)} variant="editor" disabled={disabled} value={asFieldValue(parameters.format)}
+            onChange={value => update('format', value)} options={imageFormatOptions(operation).map(format => ({value:format,label:format}))} />
         </Field>
         {parameters.format === 'JPEG' && textInput('Quality', 'quality')}
         <p className="muted">JPEG requires quality 1–100 and at most 65,500 px per side. PNG is lossless.</p>
@@ -82,18 +82,12 @@ export function BlockParameters({ node, update, errors, disabled }: {
       }
       return (
         <>
-          <div className="wf-filter-fields">
+          <div className="wf-filter-fields" role="group" aria-label="Filter parameters" aria-describedby={filterHelpId} title="Keeps matching rows. No matches produce a valid empty result.">
           {textInput('Column', 'column')}
           <Field label="Operator" error={operatorError}>
-            <select
-              aria-invalid={Boolean(operatorError)}
-              disabled={disabled}
-              value={asFieldValue(parameters.operator)}
-              onChange={(event) => update('operator', event.target.value)}
-            >
-              {comparisonOptions(operation).map((option) =>
-                <option key={option} value={option} aria-label={operatorLabels[option]?.label ?? option}>{operatorLabels[option]?.symbol ?? option}</option>)}
-            </select>
+            <FieldSelect label="Operator" invalid={Boolean(operatorError)} variant="editor" disabled={disabled}
+              value={asFieldValue(parameters.operator)} onChange={value => update('operator', value)}
+              options={comparisonOptions(operation).map(option => ({value:option,label:operatorLabels[option]?.symbol??option,ariaLabel:operatorLabels[option]?.label??option}))} />
           </Field>
           <Field label="Value" error={valueError}>
             <input
@@ -105,7 +99,7 @@ export function BlockParameters({ node, update, errors, disabled }: {
             />
           </Field>
           </div>
-          <p className="muted wf-filter-help">Keeps matching rows. No matches produce a valid empty result.</p>
+          <p id={filterHelpId} className="wf-sr wf-filter-help">Keeps matching rows. No matches produce a valid empty result.</p>
         </>
       )
     }
@@ -116,16 +110,9 @@ export function BlockParameters({ node, update, errors, disabled }: {
       const delimiterLabels: Record<string, string> = { ',': 'Comma (,)', ';': 'Semicolon (;)' }
       return (
         <Field label="Delimiter" error={error}>
-          <select
-            aria-invalid={Boolean(error)}
-            disabled={disabled}
-            value={asFieldValue(parameters.delimiter)}
-            onChange={(event) => update('delimiter', event.target.value)}
-          >
-            {delimiterOptions(operation).map((option) => (
-              <option key={option} value={option}>{delimiterLabels[option] ?? option}</option>
-            ))}
-          </select>
+          <FieldSelect label="Delimiter" invalid={Boolean(error)} variant="editor" disabled={disabled}
+            value={asFieldValue(parameters.delimiter)} onChange={value => update('delimiter', value)}
+            options={delimiterOptions(operation).map(option=>({value:option,label:delimiterLabels[option]??option}))} />
         </Field>
       )
     }

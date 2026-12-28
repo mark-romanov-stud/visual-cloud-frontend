@@ -1,5 +1,4 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
-import { X } from 'lucide-react';
 import Button from '@mui/material/Button';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { Feedback } from '../shared/ui';
@@ -44,8 +43,7 @@ function PreviewBody({ name, preview }: { name: string; preview: PreviewView }) 
 
 export function InlineFilePreview({ name, preview, close, id, restoreFocus }: { name:string; preview:PreviewView; close:()=>void; id:string; restoreFocus:()=>void }) {
   const region = useRef<HTMLElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => { closeButton.current?.focus({preventScroll:true}); }, []);
+  useEffect(() => { region.current?.focus({preventScroll:true}); }, []);
   useLayoutEffect(() => {
     const element = region.current;
     return () => {
@@ -57,10 +55,9 @@ export function InlineFilePreview({ name, preview, close, id, restoreFocus }: { 
       });
     };
   }, [restoreFocus]);
-  return <section ref={region} className="file-preview-inline" id={id} aria-label={`Preview ${name}`} onKeyDown={event => {
+  return <section ref={region} className="file-preview-inline" id={id} tabIndex={-1} aria-label={`Preview ${name}`} onKeyDown={event => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
   }}>
-    <header className="file-preview-inline-header"><h3>Preview {name}</h3><Button ref={closeButton} className="file-preview-close" aria-label="Close" type="button" onClick={close}><X size={18} aria-hidden="true" /></Button></header>
     <PreviewBody name={name} preview={preview} />
   </section>;
 }

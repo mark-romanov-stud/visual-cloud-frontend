@@ -1,4 +1,3 @@
-import { FocusedWorkspaceSlot } from '../app/FocusedWorkspaceSlot';
 import { ArrowLeft, Pencil } from 'lucide-react';
 import { isMock } from '../api';
 import { AdvancedInputPreview } from './advanced-input-preview';
@@ -24,7 +23,7 @@ function LaunchScreen(props: LaunchOptions) {
     <section className="page launch-page" aria-label="Prepare a new run">
       <PageHeader className="launch-header">
         <h1 className="launch-sr-only">Prepare a new run</h1>
-        <button type="button" className="launch-link launch-breadcrumb" disabled={locked}
+        <button type="button" className="launch-link launch-breadcrumb"
           onClick={() => navigate('/workflows')}><ArrowLeft size={18} aria-hidden="true" />Workflows</button>
         <div className="launch-route-actions">
         {workflow.kind === 'loaded' && (
@@ -33,7 +32,6 @@ function LaunchScreen(props: LaunchOptions) {
             <Pencil size={15} aria-hidden="true" /> Edit workflow
           </button>
         )}
-          <FocusedWorkspaceSlot />
         </div>
       </PageHeader>
       {workflow.kind === 'loading' && <Feedback className="panel launch-panel" kind="status">Opening saved workflow…</Feedback>}

@@ -64,7 +64,7 @@ async function setup(t, initial = active, viewport, entryPath = '/runs/' + id) {
     posts.push({ method: 'unexpected mock route' })
     return route.abort()
   })
-  const status = label => page.getByRole('status', { name: 'Run status' }).getByText(label, { exact: true })
+  const status = label => page.getByRole('status', { name: 'Run status' }).getByText(label === 'Succeeded' ? 'Completed' : label, { exact: true })
   const waitRevision = revision => page.waitForFunction(value =>
     document.querySelector('.run-page[data-revision]')?.dataset.revision === String(value), revision)
   const frame = (snapshot, event = 'run_snapshot') => page.evaluate(({ snapshot, event }) =>

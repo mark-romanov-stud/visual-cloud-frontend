@@ -130,7 +130,7 @@ describe('Run browser · mock API', () => {
   }
 
   function runStatus(page, status) {
-    return page.getByRole('status', { name: 'Run status' }).getByText(status, { exact: true })
+    return page.getByRole('status', { name: 'Run status' }).getByText(status === 'Succeeded' ? 'Completed' : status, { exact: true })
   }
 
   test('A06/A07/A10/A13 · terminal display, exact downloads and node details', { timeout: 40_000 }, async (t) => {
@@ -172,10 +172,10 @@ describe('Run browser · mock API', () => {
           await page.waitForTimeout(150)
           await page.screenshot({ path: output + '/04-result-mobile-download.png' })
           await block.click()
-          await page.getByRole('heading', { name: 'Attempt 1', exact: true }).waitFor()
+          await page.getByRole('region', { name: 'Inspect block' }).waitFor()
           await page.screenshot({ path: output + '/03-step-mobile.png' })
           await page.setViewportSize({ width: 1280, height: 800 })
-          await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+          await page.getByRole('region', { name: 'Inspect block' }).waitFor()
           await page.keyboard.press('Escape')
           await runStatus(page, 'Succeeded').waitFor()
         }
@@ -201,7 +201,8 @@ describe('Run browser · mock API', () => {
         const failedNode = page.getByRole('button', { name: 'Validate · Failed' })
         assert.notEqual(await failedNode.evaluate(button => getComputedStyle(button).pointerEvents), 'none')
         await failedNode.click()
-        await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+        await page.getByRole('region', { name: 'Inspect block' }).waitFor()
+        await page.locator('.run-inspector > .run-diagnostics > summary').click()
         await page.getByRole('heading', { name: 'Execution decision' }).waitFor()
         await page.getByRole('heading', { name: 'Attempt 1', exact: true }).waitFor()
         await page.keyboard.press('Escape')
@@ -298,9 +299,9 @@ describe('Run browser · mock API', () => {
     assert.equal(await revision(), String(newer.revision))
     const first = page.locator('[data-run-node]').first()
     await first.click()
-    await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+    await page.getByRole('region', { name: 'Inspect block' }).waitFor()
     await page.setViewportSize({ width: 390, height: 844 })
-    assert.equal(await page.getByRole('heading', { name: 'Inspect block' }).isVisible(), true)
+    assert.equal(await page.getByRole('region', { name: 'Inspect block' }).isVisible(), true)
     assert.equal(await page.evaluate(() => window.testStreams.length), 1)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
     await page.getByRole('button', { name: 'Back to run' }).click()
@@ -350,9 +351,10 @@ describe('Run browser · mock API', () => {
       index < 2 ? {...node,title:'Normalize records'} : node)}}}
     await page.route(endpoint('/runs/' + snapshot.run.id), route => route.fulfill({ json:snapshot }))
     await page.goto(origin + '/runs/' + snapshot.run.id)
-    const details = page.locator('.run-summary-details'); await details.locator('summary').waitFor()
+    const details = page.locator('.run-summary-details'); await details.locator(':scope > summary').waitFor()
     assert.equal(await details.getAttribute('open'),null)
-    await details.locator('summary').tap()
+    await details.locator(':scope > summary').tap()
+    await details.locator('.run-diagnostics > summary').tap()
     const legend = page.locator('.run-step-legend'); await legend.waitFor()
     assert.deepEqual(await legend.getByRole('listitem').allTextContents(),[
       'Normalize records · Succeeded','Normalize records · Running','Transform · Pending','Export · Pending',
@@ -371,13 +373,13 @@ describe('Run browser · mock API', () => {
     const page=await browser.newPage(); t.after(()=>page.close()); await login(page.request)
     const snapshot=scenario('run-completed'); await page.route(endpoint('/runs/'+snapshot.run.id),route=>route.fulfill({json:snapshot}))
     await page.goto(origin+'/runs/'+snapshot.run.id); await runStatus(page,'Succeeded').waitFor()
-    await page.locator('.run-summary-details summary').click()
-    const inspect=page.getByRole('region',{name:'Run activity'}).getByRole('button',{name:'Inspect block',exact:true})
+    await page.locator('.run-summary-details > summary').click()
+    const inspect=page.getByRole('button',{name:'Export · Succeeded',exact:true})
     await inspect.focus(); await page.keyboard.press('Enter')
     await page.getByRole('region',{name:'Inspect block',exact:true}).waitFor()
     await page.getByRole('button',{name:'Back to run',exact:true}).press('Escape')
     await inspect.waitFor()
-    await page.waitForFunction(()=>document.activeElement?.hasAttribute('data-run-inspect'))
+    await page.waitForFunction(()=>document.activeElement?.hasAttribute('data-run-node'))
     assert.equal(await page.locator('.run-summary-details').getAttribute('open'),'')
   })
 
@@ -535,6 +537,10 @@ describe('Run browser · mock API', () => {
     })
     await page.goto(origin + '/runs/' + initial.run.id)
     await runStatus(page, 'Succeeded').waitFor()
+    if (!(await page.locator('.run-inspector').isVisible())) {
+      await page.locator('.run-summary-details > summary').click()
+      await page.locator('.run-summary-details .run-diagnostics > summary').click()
+    }
     await page.getByRole('button', { name: 'Refresh measurements' }).click()
     await page.getByRole('alert').filter({ hasText: 'Could not refresh measurements.' }).waitFor()
     assert.equal(await page.getByText(/Showing data last observed/).isVisible(), true)
@@ -542,8 +548,7 @@ describe('Run browser · mock API', () => {
     await page.getByText('Cost measurement has not arrived yet').waitFor()
     await waitRevision(page, initial.revision)
     await page.getByRole('button', { name: 'Retry', exact: true }).click()
-    await page.locator('.run-summary-line').getByText('Modeled: 0.0014 USD', { exact: true }).waitFor()
-    await page.locator('.run-summary-details summary').click()
+    await page.locator('.run-summary-line').getByText('0.0014 USD', { exact: true }).waitFor()
     await page.locator('.run-summary-details').getByText('0.0014 USD', { exact: true }).waitFor()
     await waitRevision(page, late.revision)
     assert.equal(await page.evaluate(() => window.controlledStreams.length), 0)
@@ -572,6 +577,7 @@ describe('Run browser · mock API', () => {
     })
     await page.goto(origin + '/runs/' + initial.run.id)
     await page.locator('[data-run-node="' + target.node_id + '"]').click()
+    await page.locator('.run-inspector > .run-diagnostics > summary').click()
     await page.locator('[data-detail-source="live"]').waitFor()
     assert.equal(await page.getByRole('region', { name: 'Block summary' }).locator('.run-status').first().textContent(), '✓Succeeded')
     await page.getByText(/Graph revision 1: PENDING/).waitFor()
@@ -633,19 +639,28 @@ describe('Run browser · mock API', () => {
     await runStatus(page, 'Succeeded').waitFor()
     await page.getByText('Cost measurement has not arrived yet').waitFor()
     assert.equal(await metric('Modeled cost').textContent(), 'No data')
+    if (!(await page.locator('.run-inspector').isVisible())) {
+      await page.locator('.run-summary-details > summary').click()
+      await page.locator('.run-summary-details .run-diagnostics > summary').click()
+    }
     await page.getByRole('button', { name: 'Refresh measurements' }).click()
     await page.getByText('Cost is still pending', { exact: true }).waitFor()
     await page.getByRole('button', { name: 'Validate · Succeeded' }).click()
-    await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+    await page.getByRole('region', { name: 'Inspect block' }).waitFor()
+    await page.locator('.run-inspector > .run-diagnostics > summary').click()
     await page.getByText('Provider CPU telemetry is unavailable.').waitFor()
     assert.equal(await metric('Processing duration').textContent(), 'No data')
     assert.equal(await metric('Peak memory').textContent(), 'No data')
-    await page.getByRole('button', { name: 'Refresh measurements' }).click()
+    if (!(await page.locator('.run-inspector').isVisible())) {
+      await page.locator('.run-summary-details > summary').click()
+      await page.locator('.run-summary-details .run-diagnostics > summary').click()
+    }
+    await page.getByRole('region', {name:'Inspect block'}).getByRole('button', { name: 'Refresh measurements' }).click()
     await metric('Processing duration').getByText('0 s', { exact: true }).waitFor()
     assert.equal(await metric('Peak memory').textContent(), '0 B')
     assert.equal(await metric('Actual CPU time').textContent(), 'No data')
     assert.equal(await metric('Modeled attempt cost').textContent(), '0.00 USD')
-    await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+    await page.getByRole('region', { name: 'Inspect block' }).waitFor()
     assert.equal(new URL(page.url()).pathname, '/runs/' + runId)
     await page.keyboard.press('Escape')
     await runStatus(page, 'Succeeded').waitFor()

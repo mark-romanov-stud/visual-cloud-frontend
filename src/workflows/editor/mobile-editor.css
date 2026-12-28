@@ -147,7 +147,7 @@
   padding: 16px;
 }
 
-.wf-mobile-sheet .wf-field :is(input, select) {
+.wf-mobile-sheet .wf-field input:not(.MuiSelect-nativeInput) {
   min-height: var(--touch-target, 44px);
   font-size: 16px;
   width: 100%;
@@ -207,7 +207,7 @@
 .wf-mobile-sheet.MuiDialogContent-root { padding:10px 18px 12px; gap:9px; }
 .wf-mobile-sheet .wf-mobile-position .MuiIconButton-root { border-color:var(--field-border); border-radius:50%; }
 .wf-mobile-sheet .wf-field { font-size:13px; color:var(--muted); gap:6px; margin-bottom:0; }
-.wf-mobile-sheet .wf-field :is(input,select) { min-height:46px; color:var(--text); border-radius:11px; border-color:var(--field-border); background-color:var(--canvas); }
+.wf-mobile-sheet .wf-field input:not(.MuiSelect-nativeInput) { min-height:46px; color:var(--text); border-radius:11px; border-color:var(--field-border); background-color:var(--canvas); }
 .wf-mobile-sheet .wf-field [aria-invalid="true"] { border-color:var(--danger); }
 .wf-mobile-sheet .wf-filter-fields { grid-template-columns:1fr 1fr; gap:10px 8px; }
 .wf-mobile-sheet .wf-filter-fields .wf-field:first-child { grid-column:1/-1; }

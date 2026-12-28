@@ -129,8 +129,9 @@ test('VCP-11-01 · mock search, sort, rename persists, and archive preserves sav
   assert.equal(version.graph.nodes[0].title, 'Export')
   assert.equal(second.workflow.id === first.workflow.id, false)
   await page.goto(origin + '/runs/' + runId)
-  await page.getByText('Exact saved version v' + first.version.version, { exact: false }).waitFor()
-  await page.getByRole('status', { name: 'Run status' }).getByText('Succeeded', { exact: true }).waitFor()
+  await page.locator('.run-summary-details > summary').click()
+  await page.locator('.run-summary-details').getByText('v' + first.version.version + ' · ', {exact:false}).waitFor()
+  await page.getByRole('status', { name: 'Run status' }).getByText('Completed', { exact: true }).waitFor()
 })
 
 test('VCP-11-01 · HTTP mode hides management controls and sends no mutation', async t => {

@@ -123,7 +123,7 @@ async function runProfile(browser, profile, account, origin, report) {
 
     await step('Open prior successful IMAGE staging run (read only)', async () => {
       await page.goto(origin + '/runs/' + profile.run)
-      await page.getByRole('status', { name: 'Run status' }).getByText('Succeeded', { exact: true }).waitFor()
+      await page.getByRole('status', { name: 'Run status' }).getByText('Completed', { exact: true }).waitFor()
       await page.getByRole('region', { name: 'Saved workflow graph' }).waitFor()
       await page.getByRole('region', { name: 'Run activity' }).waitFor()
       await page.getByRole('region', { name: 'Results', exact: true }).waitFor()
@@ -131,8 +131,8 @@ async function runProfile(browser, profile, account, origin, report) {
       return { runStatus: 'Succeeded', existingRun: profile.run }
     }, true)
     const activity = page.getByRole('region', { name: 'Run activity' })
-    await activity.locator('.run-summary-details summary').click()
-    const inspect = activity.getByRole('button', { name: 'Inspect block', exact: true })
+    await activity.locator('.run-summary-details > summary').click()
+    const inspect = page.locator('[data-run-node]:visible,[data-mobile-run-node]:visible').first()
     const download = page.getByRole('region', { name: 'Results', exact: true }).getByRole('button', { name: /^Download / })
     await step('Terminal run overflow', overflow)
     await step('Terminal run actions and download availability', async () => {
@@ -149,9 +149,9 @@ async function runProfile(browser, profile, account, origin, report) {
     await step('Open block Inspect via Enter; live details available', async () => {
       const details = page.waitForResponse(r => r.url().startsWith(origin + '/api/v1/runs/' + profile.run + '/nodes/') && r.request().method() === 'GET')
       await inspect.press('Enter')
-      await page.getByRole('heading', { name: 'Inspect block', exact: true }).waitFor()
+      await page.getByRole('region', { name: 'Inspect block', exact: true }).waitFor()
       assert.equal((await details).status(), 200)
-      await page.getByRole('region', { name: 'Block summary', exact: true }).waitFor()
+      await page.getByRole('region', { name: /^Execution attempt [0-9]+$/ }).waitFor()
       return { detailsHttpStatus: 200 }
     }, true)
     const back = page.getByRole('button', { name: 'Back to run', exact: true })

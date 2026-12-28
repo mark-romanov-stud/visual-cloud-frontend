@@ -3,7 +3,7 @@ import { Feedback, PageHeader, Panel } from '../shared/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
-import { ArrowLeft, Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import { imageDescription } from '../contracts/capabilities';
 import { RunNodeDetails } from './details';
 import { isTerminal } from './model';
@@ -114,33 +114,32 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
     <PageHeader className="run-route-nav">
       <Button size="small" className="run-back" onClick={() => navigate('/workflows')} startIcon={<ArrowLeft size={17} />}>Workflows</Button>
       <div className="run-route-actions">
-        {refreshMeasurements && !canInspect && <Button size="small" variant="outlined" className="run-refresh" aria-label="Refresh measurements" title="Refresh measurements" aria-disabled={refreshing} onClick={() => { if (!refreshing) refreshMeasurements(); }}><RefreshCw size={17} aria-hidden="true" /><span>Refresh measurements</span></Button>}
         {snapshot.canRunAgain && <Button size="small" variant="outlined" startIcon={<Plus size={17} />} onClick={() => navigate(runAgainUrl)}>New run</Button>}
-        <FocusedWorkspaceSlot />
       </div>
     </PageHeader>
     <div className="run-studio" data-terminal={isTerminal(snapshot.run.status)}>
-      <SavedGraph snapshot={snapshot} open={openDetails} />
-      {canInspect && selectedId ? <RunNodeDetails key={selectedId} snapshot={snapshot} nodeId={selectedId} close={closeDetails}
-        refresh={refreshMeasurements} freshness={runRead} refreshVersion={refreshVersion} onArtifactUnavailable={refresh} /> : <>
+      <SavedGraph snapshot={snapshot} open={openDetails} selectedId={selectedId} />
+      <div className="run-story" inert={canInspect} aria-hidden={canInspect || undefined} data-inspecting={canInspect}>
       <header className="run-intro">
         <h1 ref={runHeading} tabIndex={-1}>{snapshot.workflow.name}</h1>
-        <p className="run-version-caption">Exact saved version v{version.version} · {snapshot.workflow.nodes.length} blocks</p>
-        <div className="run-facts run-summary-line">
-          <Feedback kind="status" as="div" aria-label="Run status"><RunStatus value={displayStatus} /></Feedback>
-          {isTerminal(snapshot.run.status) && metrics?.observedMs != null && <span>Duration: {durationLabel(metrics.observedMs)}</span>}
+        {!isTerminal(snapshot.run.status) && <p className="run-version-caption">Version {version.version} · {snapshot.workflow.nodes.length} steps</p>}
+        <div className={isTerminal(snapshot.run.status) || displayStatus === "CANCELLING" ? "run-facts run-summary-line" : "run-a11y-label"}>
+          <Feedback kind="status" as="div" aria-label="Run status"><RunStatus value={displayStatus} completedLabel /></Feedback>
+          {isTerminal(snapshot.run.status) && metrics?.observedMs != null && <span>{durationLabel(metrics.observedMs)}</span>}
           {isTerminal(snapshot.run.status) && metrics?.modeledCost != null && metrics.costModel?.currency &&
-            <span title="Modeled cost; not a guaranteed billing amount">Modeled: {costLabel(metrics.modeledCost, metrics.costModel.currency)}</span>}
-          <span>{readablePriority(snapshot.run.priority)} priority</span>
+            <span title="Modeled cost; not a guaranteed billing amount">{costLabel(metrics.modeledCost, metrics.costModel.currency)}</span>}
+          <span>{readablePriority(snapshot.run.priority)}</span>
         </div>
         {snapshot.input.image && <p className="run-input-caption" title={snapshot.input.name}>{snapshot.input.name} · {sizeLabel(snapshot.input.bytes)} · {imageDescription(snapshot.input.image)}</p>}
       </header>
       {runRead.cancelError && !canCancel && !isTerminal(snapshot.run.status) && <Feedback kind="alert">{runRead.cancelError}</Feedback>}
       <RunFreshness state={runRead} observedAt={snapshot.observedAt} />
       <RunActivity snapshot={snapshot} inspect={openDetails} onArtifactUnavailable={refresh}
-        displayStatus={displayStatus} detailsOpen={detailsOpen} onDetailsToggle={setDetailsOpen} cancelAction={canCancel && <Button size="small" variant="outlined"
-          disabled={runRead.cancelRequesting || refreshing} onClick={() => setConfirmCancel(true)}>Cancel run</Button>} />
-      </>}
+        refresh={refreshMeasurements} refreshing={refreshing} displayStatus={displayStatus} detailsOpen={detailsOpen} onDetailsToggle={setDetailsOpen} cancelAction={canCancel && <Button size="small" variant="outlined"
+          disabled={runRead.cancelRequesting || refreshing} onClick={() => setConfirmCancel(true)} aria-label="Cancel run">Cancel</Button>} />
+      </div>
+      {canInspect && selectedId && <RunNodeDetails key={selectedId} snapshot={snapshot} nodeId={selectedId} close={closeDetails}
+        refresh={refreshMeasurements} freshness={runRead} refreshVersion={refreshVersion} onArtifactUnavailable={refresh} />}
     </div>
     <Dialog open={confirmCancel && canCancel} onClose={() => {
       if (!runRead.cancelRequesting) setConfirmCancel(false);

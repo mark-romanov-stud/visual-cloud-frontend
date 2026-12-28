@@ -52,3 +52,23 @@
   .run-inspector .run-file-shell .run-file-row { grid-template-columns:minmax(0,1fr); }
   .run-inspector .run-file-actions { justify-content:flex-start; }
 }
+
+/* Figma output-preview frame: rows extend directly beneath the file, with factual count below. */
+.file-preview-inline { padding: 0 12px 12px; }
+.file-preview-inline > p { grid-row: 2; font-size: 12px; margin: 0; }
+.file-preview-inline .file-preview-scroll { border: 0; border-radius: 0; max-height: 240px; }
+.file-preview-inline .file-preview-table { font-size: 12px; }
+.file-preview-inline .file-preview-table th { background: var(--panel); color: var(--muted); font-weight: 400; }
+.file-preview-inline .file-preview-table :is(th,td) { padding: 9px 5px; }
+.file-preview-inline:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.run-file-actions .run-file-preview[aria-expanded="true"] { background: var(--raised); color: var(--text); }
+.run-inspector .run-step-output .run-file-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding: 0; min-height: 44px; }
+.run-step-output .run-file-shell .shared-file-icon { width: 26px; height: 26px; background: transparent; }
+.run-step-output .shared-file-icon svg { width: 17px; height: 17px; }
+.run-inspector .run-step-output .run-file-label strong { font-size: 13px; }
+.run-inspector .run-step-output .run-file-actions { justify-content: flex-end; gap: 0; }
+.run-inspector .run-step-output .run-file-download.MuiButton-root { background: transparent; color: var(--muted); }
+.run-step-output .shared-file-description { display: flex; gap: 5px 8px; align-items: baseline; flex-wrap: wrap; }
+.run-step-output .shared-file-description .muted { margin: 0; }
+.run-step-output .shared-file-description .run-file-note { flex-basis: 100%; }
+.run-step-output .run-file-shell { margin-block: 0; }

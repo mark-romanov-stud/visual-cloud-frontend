@@ -122,8 +122,7 @@
   margin-bottom: 7px;
 }
 
-.wf-field input,
-.wf-field select {
+.wf-field input:not(.MuiSelect-nativeInput) {
   min-width: 0;
   width: 100%;
   padding: 5px 8px;
@@ -335,7 +334,6 @@ button.wf-editor-crumb:not(.MuiButtonBase-root) { background: transparent; paddi
 .wf-editor-name input { width: 100%; max-width: 370px; min-height: 40px; padding: 6px 10px; font-weight: 600; background: var(--panel); border-color: var(--line); }
 .wf-editor-toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wf-format-control { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); padding: 0 8px; border-radius: 10px; min-height: 40px; color: var(--muted); }
-.wf-format-control select { min-width: 70px; padding: 4px 3px; border: 0; background: transparent; font-weight: 600; }
 .wf-editor-save.MuiButton-root { min-height: 40px; padding-inline: 20px; border-radius: 9px; }
 .wf-desktop-editor { position: relative; flex: 1 1 auto; min-width: 0; min-height: 470px; display: flex; }
 .wf-desktop-editor .wf-canvas-full { flex: 1 1 auto; min-width: 0; min-height: max(410px, calc(100dvh - 142px)); border-radius: 12px; background: var(--canvas); }
@@ -355,8 +353,8 @@ button.wf-editor-crumb:not(.MuiButtonBase-root) { background: transparent; paddi
 .wf-inspector-overlay .wf-inspector-actions { display: flex; flex-wrap: wrap; align-items: center; }
 .wf-canvas-full .react-flow__edge-interaction { pointer-events: none; }
 @media(max-width: 689px), (pointer:coarse) {
-  button.wf-editor-crumb:not(.MuiButtonBase-root), .wf-editor-name input, .wf-format-control select, .wf-editor-save.MuiButton-root { min-height: 44px; }
-  .wf-format-control select, .wf-editor-name input { font-size: 16px; }
+  button.wf-editor-crumb:not(.MuiButtonBase-root), .wf-editor-name input, .wf-format-control .shared-field-select, .wf-editor-save.MuiButton-root { min-height: 44px; }
+  .wf-format-control .shared-field-select, .wf-editor-name input { font-size: 16px; }
 }
 @media(max-width: 689px) {
   .wf-editor-full { padding: 8px 12px 16px; min-height: calc(100dvh - 52px); }
@@ -365,7 +363,6 @@ button.wf-editor-crumb:not(.MuiButtonBase-root) { background: transparent; paddi
   .wf-editor-toolbar-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
   .wf-editor-toolbar-actions .wf-version { margin: 0; justify-self: start; overflow-wrap: anywhere; }
   .wf-format-control { gap: 4px; padding-inline: 5px; font-size: 11px; }
-  .wf-format-control select { min-width: 56px; padding-inline: 0; font-size: 14px; }
   .wf-editor-save.MuiButton-root { padding-inline: 12px; }
 
 }

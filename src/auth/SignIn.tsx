@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ApiError, api, isLocalMock } from '../api'
 import { Diagnostic, Feedback, LabelledInput } from '../shared/ui'
-import { AuthLayout } from './AuthLayout'
+import { AuthDemoNotice, AuthLayout } from './AuthLayout'
 import { PasswordField } from './PasswordField'
 import { decodeSession, type Session } from './session'
 
@@ -45,13 +45,20 @@ export function SignIn({ notice, registerLink, forgotPasswordLink, onSuccess, on
   }
 
   const invalid = failure?.code === 'INVALID_CREDENTIALS'
-  return <AuthLayout showMode={isLocalMock}>
+  return <AuthLayout showMode={isLocalMock} inlineDemoNotice>
     <form className="login-form" onSubmit={submit} aria-busy={submitting}>
       <h1>Welcome back</h1>
       {notice && <Feedback className="muted" kind="status">{notice}</Feedback>}
+      <div className="auth-labelled-action">
       <LabelledInput label="Email" id="email" type="email" autoComplete="username" required disabled={submitting}
         value={email} placeholder="you@example.com" onChange={(event) => setEmail(event.currentTarget.value)}
         aria-invalid={invalid} aria-describedby={invalid ? 'login-error' : undefined} />
+      {isLocalMock && !submitting && <button className="auth-fill-demo" type="button" onClick={() => {
+        setEmail('demo@example.test')
+        setPassword('demo-password')
+        setFailure(null)
+      }}>Fill demo data</button>}
+      </div>
       <PasswordField label="Password" id="password" autoComplete="current-password" required disabled={submitting}
         labelAction={!submitting && forgotPasswordLink}
         value={password} placeholder="Enter your password" onChange={(event) => setPassword(event.currentTarget.value)}
@@ -63,11 +70,7 @@ export function SignIn({ notice, registerLink, forgotPasswordLink, onSuccess, on
       <button className="primary" type="submit" disabled={submitting}>
         {submitting ? 'Signing in…' : 'Sign in'}
       </button>
-      {isLocalMock && !submitting && <button className="auth-fill-demo" type="button" onClick={() => {
-        setEmail('demo@example.test')
-        setPassword('demo-password')
-        setFailure(null)
-      }}>Fill demo data</button>}
+      <AuthDemoNotice />
       {!submitting && registerLink && <div className="auth-account-prompt">
         <span>Don’t have an account?</span>{registerLink}
       </div>}

@@ -27,7 +27,7 @@
   width: min(100%, 620px);
   min-width: 0;
   margin-inline: auto;
-  padding: clamp(70px, calc(26vh - 68px), 230px) 22px 76px;
+  padding: clamp(70px, calc(26vh - 92px), 230px) 22px 76px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -85,8 +85,12 @@ button.launch-step[data-operation="validate"] { --step-tone: var(--op-validate, 
 button.launch-step[data-operation="filter"] { --step-tone: var(--op-filter, light-dark(#704bcd, #b49bfc)); --step-bg: var(--op-filter-bg, color-mix(in srgb, var(--step-tone) 14%, var(--canvas))); }
 button.launch-step[data-operation="transform"] { --step-tone: var(--op-transform, var(--warning)); --step-bg: var(--op-transform-bg, var(--warning-bg)); }
 button.launch-step[data-operation="resize"] { --step-tone: var(--op-resize, var(--info)); --step-bg: var(--op-resize-bg, var(--info-bg)); }
-button.launch-step:not(.MuiButtonBase-root):hover,
-button.launch-step[aria-expanded="true"] { border-color: var(--step-tone); background: color-mix(in srgb, var(--step-tone) 20%, var(--canvas)); }
+button.launch-step:not(.MuiButtonBase-root):hover .shared-operation-icon,
+button.launch-step[aria-expanded="true"] .shared-operation-icon {
+  outline: 1px solid var(--step-tone);
+  outline-offset: 3px;
+}
+button.launch-step:focus-visible .shared-operation-icon { outline: 2px solid var(--primary); outline-offset: 2px; }
 .launch-step-detail {
   padding: 16px;
   overflow-wrap: anywhere;
@@ -266,9 +270,29 @@ button.launch-link:not(.MuiButtonBase-root) {
 }
 button.launch-breadcrumb:not(.MuiButtonBase-root) { display: flex; gap: 6px; align-items: center; text-decoration: none; }
 .launch-priority-paper { width: 402px; max-width: min(402px, calc(100vw - 24px)) !important; border: 1px solid var(--line); border-radius: 18px !important; background: var(--raised) !important; }
-.launch-priority-options { padding: 6px !important; }
-.launch-priority-options .MuiMenuItem-root { gap: 8px; min-height: 48px; padding: 9px 11px; border-radius: 11px; }
-.launch-menu-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 5px 10px; min-width: 0; max-width: 100%; flex: 1; white-space: normal; font-size: 13px; }
+/* The header and every radio row share all four columns. The indicator
+   always owns its slot, including unchecked rows, so selection cannot resize
+   cost/time or wrap a different row. */
+.launch-priority-options {
+  --launch-menu-columns: minmax(0, 1.15fr) minmax(0, 1.05fr) minmax(0, .8fr) 16px;
+  --launch-menu-gap: 8px;
+  --launch-menu-padding: 11px;
+  padding: 6px !important;
+}
+.launch-priority-options .MuiMenuItem-root {
+  gap: 0; min-height: 48px; padding: 9px var(--launch-menu-padding); border-radius: 11px;
+}
+.launch-menu-item, .launch-priority-heading {
+  display: grid; grid-template-columns: var(--launch-menu-columns);
+  align-items: center; gap: 5px var(--launch-menu-gap); min-width: 0;
+}
+.launch-menu-item { width: 100%; max-width: 100%; flex: 1; white-space: normal; font-size: 13px; }
+.launch-priority-heading { padding: 8px var(--launch-menu-padding); color: var(--muted); font-size: 11px; }
+.launch-priority-heading > :is(:nth-child(2), :nth-child(3)),
+.launch-option-estimate { text-align: right; }
+.launch-option-estimate { overflow-wrap: anywhere; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.launch-option-indicator { display: grid; place-items: center; width: 16px; height: 16px; color: var(--success); }
+.launch-option-reason { grid-column: 1 / -1; font-size: 12px; }
 .launch-option-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
 .launch-recommendation-badge {
   display: inline-block;
@@ -290,8 +314,6 @@ button.launch-breadcrumb:not(.MuiButtonBase-root) { display: flex; gap: 6px; ali
   overflow-wrap: anywhere;
 }
 .launch-recommendation-summary > strong { color: var(--success); }
-.launch-option-estimates { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px 12px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.launch-option-reason { grid-column: 1 / -1; font-size: 12px; }
 .launch-settings .launch-estimate { display: grid; gap: 4px; margin-top: 8px; font-size: 12px; text-align: left; }
 .launch-estimate .launch-button { justify-self: start; }
 .launch-caution { color: var(--warning); }
@@ -348,14 +370,13 @@ button.launch-breadcrumb:not(.MuiButtonBase-root) { display: flex; gap: 6px; ali
 @media (max-width: 689px) {
   .page.launch-page { padding: 12px 16px 24px; }
   .launch-core { padding: 88px 0 64px; }
+  .launch-workflow-name { font-size: 27px; }
   .launch-drop-desktop { display: none; }
   .launch-drop-phone { display: block; }
   .launch-file { min-height: 76px; }
-  .launch-step-chain { --chain-gap: 13px; padding: 5px 2px 8px; }
+  .launch-step-chain { --chain-gap: clamp(10px, calc((100vw - 300px) / 4), 21px); padding: 5px 2px 8px; }
   .launch-file-copy { min-height: 40px; padding-left: 48px; }
   .launch-file-name > svg { width: 38px; height: 38px; padding: 9px; }
-  .launch-menu-item { grid-template-columns: minmax(0, 1fr); }
-  .launch-option-estimates { justify-content: flex-start; }
 
   .launch-file { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 12px; }
   .launch-file .launch-status { grid-column: 1; grid-row: 2; justify-self: start; }
@@ -382,8 +403,12 @@ button.launch-breadcrumb:not(.MuiButtonBase-root) { display: flex; gap: 6px; ali
 .launch-core .launch-preview.panel { border: 0; background: transparent; padding: 0; }
 .launch-preview summary { min-height: 44px; align-content: center; padding-inline: 5px; font-weight: 500; color: var(--muted); }
 /* FVA launch uses current shared OperationIcon and FileCard primitives. */
-button.launch-step:not(.MuiButtonBase-root) { background: transparent; padding: 0; width: 44px; height: 44px; min-height: 44px; }
-button.launch-step .shared-operation-icon { width: 44px; height: 44px; border-radius: 12px; }
+button.launch-step:not(.MuiButtonBase-root) { background: transparent; padding: 0; width: 40px; height: 40px; min-height: 40px; border: 0; }
+button.launch-step .shared-operation-icon { width: 40px; height: 40px; border-radius: 12px; }
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 689px) {
+  button.launch-step:not(.MuiButtonBase-root) { width: 44px; height: 44px; min-height: 44px; }
+  button.launch-step .shared-operation-icon { width: 44px; height: 44px; }
+}
 .launch-file-copy { padding-left: 0; }
 .launch-file .shared-file-icon { width: 48px; height: 48px; }
 .launch-file-copy strong { font-size: 15px; }
@@ -391,15 +416,12 @@ button.launch-step .shared-operation-icon { width: 44px; height: 44px; border-ra
 button.launch-play:not(.MuiButtonBase-root) { flex-basis: 48px; width: 48px; height: 48px; }
 button.launch-priority-button:not(.MuiButtonBase-root) { max-width: calc(100% - 60px); }
 .launch-priority-paper { width: 402px; max-width: calc(100vw - 24px) !important; }
-.launch-menu-item { grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) minmax(0, .70fr); gap: 5px 8px; align-items: center; }
-.launch-option-estimate { overflow-wrap: anywhere; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
-.launch-option-reason { grid-column: 1 / -1; }
-.launch-priority-heading { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.85fr) minmax(0,.70fr); gap: 5px 8px; padding: 8px 11px; color: var(--muted); font-size: 11px; }
 @media (max-width: 689px) {
   .launch-file .shared-file-icon { width: 38px; height: 38px; }
   .launch-file-copy .shared-file-main { gap: 8px; }
   .launch-file-copy { padding-left: 0; }
-  .launch-priority-options .MuiMenuItem-root { padding-inline: 8px; }
+  .launch-priority-options { --launch-menu-padding: 8px; --launch-menu-gap: 5px; }
+  .launch-priority-options .MuiMenuItem-root { min-height: 53px; }
 }
 
 .launch-route-actions { display:flex; align-items:center; justify-content:flex-end; gap:4px; min-width:0; flex-wrap:wrap; }
@@ -410,3 +432,15 @@ button.launch-priority-button:not(.MuiButtonBase-root) { max-width: calc(100% - 
 .launch-file:has(.launch-file-meta .ready) { grid-template-columns:minmax(0,1fr) auto; }
 .launch-file:has(.launch-file-meta .ready) .launch-file-actions { grid-column:auto; grid-row:auto; }
 @media (max-width:689px) { .launch-input { margin-top:30px; } }
+
+/* D/M20: the saved-step detail floats directly under its trigger, never a
+   detached bottom sheet. MUI retains Escape, focus trapping and restoration. */
+.launch-step-popover { background: var(--raised) !important; border: 1px solid var(--line); }
+.launch-step-detail > header { align-items: center; gap: 9px; }
+.launch-step-detail-title { flex: 1; }
+.launch-step-detail > header .shared-operation-icon { width: 40px; height: 40px; }
+
+.launch-priority-options .MuiMenuItem-root.Mui-selected,
+.launch-priority-options .MuiMenuItem-root.Mui-selected:hover {
+  background: var(--hover);
+}

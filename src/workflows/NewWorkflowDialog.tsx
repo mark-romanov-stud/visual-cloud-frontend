@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Button, DialogActions, DialogContent, DialogTitle } from '@mui/material'
+import { Button, DialogActions, DialogContent, DialogTitle, IconButton } from '@mui/material'
+import { X } from 'lucide-react'
 import type { InputCapabilities, InputKind } from '../contracts/capabilities'
 import { AdaptivePanel, Feedback, LabelledInput } from '../shared/ui'
+import { FieldSelect } from '../shared/ui/FieldSelect'
 import type { WorkflowDraftSeed } from './draft-seed'
 
 export function NewWorkflowDialog({ capabilities, close, create }: {
@@ -17,20 +19,19 @@ export function NewWorkflowDialog({ capabilities, close, create }: {
   }
   return <AdaptivePanel open onClose={close} labelledBy="new-workflow-title">
     <form className="wf-dialog wf-library-dialog" onSubmit={submit} noValidate>
-      <DialogTitle id="new-workflow-title">New workflow</DialogTitle>
+      <DialogTitle id="new-workflow-heading"><span id="new-workflow-title">New workflow</span><IconButton aria-label="Close dialog" onClick={close}><X size={20} aria-hidden="true" /></IconButton></DialogTitle>
       <DialogContent>
         <div className="wf-form-fields">
-          <LabelledInput id="new-workflow-name" label="Workflow name" autoFocus maxLength={64} required
+          <LabelledInput id="new-workflow-name" label="Workflow name" placeholder="Untitled workflow" autoFocus maxLength={64} required
             value={name} onChange={event => { setName(event.target.value); setError(false) }}
             aria-invalid={error} aria-describedby={error ? 'new-workflow-error' : undefined} />
-          <label htmlFor="new-workflow-kind">Input format</label>
-          <select id="new-workflow-kind" value={kind} onChange={event => setKind(event.target.value as InputKind)}>
-            {capabilities.kinds.map(value => <option key={value} value={value}>{value}</option>)}
-          </select>
+          <span>Input format</span>
+          <FieldSelect id="new-workflow-kind" label="Input format" value={kind}
+            options={capabilities.kinds.map(value => ({ value, label:value }))} onChange={value => setKind(value as InputKind)} />
           {error && <Feedback id="new-workflow-error" kind="alert" className="error">Enter a name and choose an available input format.</Feedback>}
         </div>
       </DialogContent>
-      <DialogActions><Button onClick={close}>Cancel</Button><Button type="submit" variant="contained">Continue</Button></DialogActions>
+      <DialogActions><Button variant="outlined" onClick={close}>Cancel</Button><Button type="submit" variant="contained">Continue</Button></DialogActions>
     </form>
   </AdaptivePanel>
 }

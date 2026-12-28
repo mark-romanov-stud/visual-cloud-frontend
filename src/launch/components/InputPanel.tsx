@@ -106,13 +106,11 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
           </>
         )}
         {upload.kind === 'ready' && upload.file.image && <p className="muted launch-expiry">{imageDescription(upload.file.image)}</p>}
-        {upload.kind === 'ready' && (upload.file.expiresAt === null
-          ? <p className="muted launch-expiry">No expiry date provided.</p>
-          : <p className="muted launch-expiry">
+        {upload.kind === 'ready' && upload.file.expiresAt !== null && <p className="muted launch-expiry">
             {readyFile ? 'Available until' : 'Expired'} <time dateTime={new Date(upload.file.expiresAt).toISOString()}>
               {new Date(upload.file.expiresAt).toLocaleString()}
             </time>{!readyFile && '. Choose another file to run.'}
-          </p>)}
+          </p>}
       </section>
     </>
   );

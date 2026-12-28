@@ -45,8 +45,8 @@ test('Focused routes: touch toolbar, contrasting filled-button focus and narrow/
           const state=states.find(s=>s.id===id)
           await state.setup({page,go:path=>page.goto(origin+path),...fixtures})
           await overflow(page,`${colorScheme} ${width} ${state.name}`)
-          const menu=page.getByRole('button',{name:'Workspace menu',exact:true})
-          await dimensions(menu,`${colorScheme} ${width} ${state.name} nav`)
+          const back=page.getByRole('button',{name:'Workflows',exact:true})
+          await dimensions(back,`${colorScheme} ${width} ${state.name} nav`)
           if(id==='17') {
             await dimensions(page.getByRole('button',{name:'Choose CSV',exact:true}),`${colorScheme} ${width} upload`)
             await dimensions(page.getByRole('button',{name:/^Step 1:/}),`${colorScheme} ${width} launch step`)

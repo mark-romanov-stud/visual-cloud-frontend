@@ -1,7 +1,8 @@
-import { ArrowLeft, ChevronDown, Check } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
 import { FocusedWorkspaceSlot } from '../../app/FocusedWorkspaceSlot'
 import { Button } from '@mui/material'
 import { Feedback, PageHeader } from '../../shared/ui'
+import { FieldSelect } from '../../shared/ui/FieldSelect'
 import { fieldDiagnostic } from './diagnostics'
 import type { InputKind } from '../../contracts/capabilities'
 import type { Diagnostic } from '../graph'
@@ -47,14 +48,11 @@ export function EditorToolbar({ name, workflowId, navigate, loading, loadError, 
         {!dirty && latest && !saving && <Check size={14} aria-hidden="true" />}
         {saving ? 'Saving…' : dirty ? 'Unsaved changes' : latest ? `Changes saved · v${latest.version}` : 'New workflow'}
       </Feedback>}
-      <label className="wf-format-control">
+      <div className="wf-format-control">
         <span>Input format</span>
-        <select aria-label="Input format" value={kind} disabled={loading || saving || !!loadError || kinds.length < 2}
-          onChange={event => changeKind(event.target.value as InputKind)}>
-          {kinds.map(value => <option key={value} value={value}>{value}</option>)}
-        </select>
-        <ChevronDown className="wf-format-chevron" size={16} aria-hidden="true" />
-      </label>
+        <FieldSelect label="Input format" variant="toolbar" value={kind} disabled={loading || saving || !!loadError || kinds.length < 2}
+          onChange={value => changeKind(value as InputKind)} options={kinds.map(value=>({value,label:value}))} />
+      </div>
       <Button variant="contained" className="wf-editor-save" disabled={loading || !!loadError || saving || blockedName || (!!latest && !dirty && !needsRecovery)}
         onClick={() => void sendSave()}>
         {saving ? 'Saving…' : workflowId ? 'Save' : 'Create'}

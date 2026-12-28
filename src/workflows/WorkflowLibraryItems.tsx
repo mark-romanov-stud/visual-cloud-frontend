@@ -29,9 +29,7 @@ export interface LibraryActions {
 function WorkflowTitle({ workflow, edit }: { workflow: WorkflowCard; edit: LibraryActions['edit'] }) {
   if (workflow.archived_at !== null) return <strong>{workflow.name}</strong>
   return <button type="button" className="wf-title-button" onClick={() => edit(workflow)}
-    aria-label={'Edit ' + workflow.name}>{workflow.name}
-    {workflow.is_pinned === true && <Pin size={14} className="wf-pin-indicator" aria-hidden="true" />}
-    {workflow.is_pinned === true && <span className="wf-sr">Pinned</span>}
+    aria-label={'Edit ' + workflow.name} aria-description={workflow.is_pinned ? 'Pinned workflow' : undefined}>{workflow.name}
   </button>
 }
 
@@ -73,12 +71,13 @@ function WorkflowMenu({ workflow, actions }: { workflow: WorkflowCard; actions: 
       slotProps={{ paper: { className: 'wf-library-menu' } }}>
       <ListSubheader disableSticky className="wf-menu-caption">{workflow.name} · {displayDate(workflow.archived_at ?? workflow.created_at)}</ListSubheader>
       {!archived && <MenuItem onClick={() => {setAnchor(null); actions.edit(workflow)}}><SquarePen size={17} aria-hidden="true" />Edit workflow</MenuItem>}
-      {saved && <MenuItem onClick={() => select('run-file')}><Play size={17} aria-hidden="true" />Run with new file…</MenuItem>}
-      {canPin && <MenuItem disabled={mutating} onClick={() => select('pin')}>{workflow.is_pinned ? <PinOff size={17} aria-hidden="true" /> : <Pin size={17} aria-hidden="true" />}{workflow.is_pinned ? 'Unpin' : 'Pin'}</MenuItem>}
+      {canPin && <MenuItem disabled={mutating} onClick={() => select('pin')}>{workflow.is_pinned ? <PinOff size={17} aria-hidden="true" /> : <Pin size={17} aria-hidden="true" />}{workflow.is_pinned ? 'Unpin workflow' : 'Pin workflow'}</MenuItem>}
       {actions.canManage && !archived && <MenuItem disabled={mutating} onClick={() => select('rename')}><SquarePen size={17} aria-hidden="true" />Rename</MenuItem>}
-      {actions.canManage && actions.canCopy && saved && <MenuItem disabled={mutating} onClick={() => select('copy')}><Copy size={17} aria-hidden="true" />Copy</MenuItem>}
+      {actions.canManage && actions.canCopy && saved && <MenuItem disabled={mutating} onClick={() => select('copy')}><Copy size={17} aria-hidden="true" />Duplicate</MenuItem>}
       {actions.canManage && !archived && <MenuItem disabled={mutating} onClick={() => select('archive')}><Archive size={17} aria-hidden="true" />Archive</MenuItem>}
       {actions.canManage && archived && <MenuItem disabled={mutating} onClick={() => select('restore')}><RotateCcw size={17} aria-hidden="true" />Restore</MenuItem>}
+      {/* B2 acceptance uses the direct native filechooser; keep it in addition to the reference Play route. */}
+      {saved && <MenuItem onClick={() => select('run-file')}><Play size={17} aria-hidden="true" />Run with new file…</MenuItem>}
     </Menu>
   </>
 }
@@ -104,15 +103,15 @@ export function WorkflowLibraryItems({ items, layout, actions }: {
   const archived = items.every(item => item.archived_at !== null)
   return <Panel className="wf-table-wrap">
     <table className="wf-table" role="table" aria-label="Saved workflows">
-      <thead><tr><th scope="col">Name</th><th scope="col">Version</th><th scope="col">{archived ? 'Archived' : 'Created'}</th><th scope="col"><span className="wf-sr">Actions</span></th></tr></thead>
+      <colgroup><col /><col /><col /><col /></colgroup>
+      <thead><tr><th scope="col">Name</th><th scope="col">Steps</th><th scope="col">{archived ? 'Archived' : 'Created'}</th><th scope="col"><span className="wf-sr">Actions</span></th></tr></thead>
       <tbody>{items.map(workflow => <tr key={workflow.id} role="row">
         <th scope="row" role="rowheader"><WorkflowTitle workflow={workflow} edit={actions.edit} />
-          {workflow.summary ? <WorkflowCardSummary summary={workflow.summary} version={versionLabel(workflow)} compact /> :
-            <span className="wf-mobile-version" aria-hidden="true">{versionLabel(workflow)}</span>}
+          {workflow.summary ? <WorkflowCardSummary summary={workflow.summary} version={versionLabel(workflow)} /> :
+            <span className="wf-summary">{versionLabel(workflow)}</span>}
           {workflow.archived_at && <small className="wf-mobile-archived-date" aria-hidden="true">{archiveDate(workflow)}</small>}
-          {workflow.summary && <WorkflowOperationChain summary={workflow.summary} />}
         </th>
-        <td role="cell"><span className="wf-card-label" aria-hidden="true">Version </span>{workflow.latest_version ? 'v' + workflow.latest_version.version : '—'}</td>
+        <td role="cell" className="wf-table-chain">{workflow.summary && <WorkflowOperationChain summary={workflow.summary} />}</td>
         <td role="cell"><span className="wf-card-label" aria-hidden="true">{archived ? 'Archived ' : 'Created '}</span><time dateTime={workflow.archived_at ?? workflow.created_at}>{displayDate(workflow.archived_at ?? workflow.created_at)}</time></td>
         <td role="cell"><div className="wf-row-actions"><WorkflowPrimaryAction workflow={workflow} actions={actions} /><WorkflowMenu workflow={workflow} actions={actions} /></div></td>
       </tr>)}</tbody>

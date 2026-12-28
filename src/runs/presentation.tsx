@@ -40,10 +40,10 @@ export function statusName(status: string) {
   return statusNames[status] ?? status;
 }
 
-export function RunStatus({ value }: { value: string }) {
+export function RunStatus({ value, completedLabel = false }: { value: string; completedLabel?: boolean }) {
   return <span className={`run-status run-status--${value.toLowerCase()}`}>
     <span aria-hidden="true">{statusMarks[value] ?? '•'}</span>
-    <span>{statusName(value)}</span>
+    <span>{completedLabel && value === "SUCCEEDED" ? "Completed" : statusName(value)}</span>
   </span>;
 }
 

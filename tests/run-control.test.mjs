@@ -28,6 +28,7 @@ test('VCP-08 · mock cancellation confirms, streams terminal state, and keeps co
   const status = page.getByRole('status', { name: 'Run status' })
   await status.getByText('Running', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Filter · Running' }).click()
+  await page.locator('.run-inspector > .run-diagnostics > summary').click()
   await page.getByRole('heading', { name: 'Attempt 1', exact: true }).waitFor()
   await page.getByText('Failed', { exact: true }).waitFor()
   await page.keyboard.press('Escape')

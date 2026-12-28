@@ -11,6 +11,7 @@ type RunNodeAction = {
   title: string;
   status: string;
   reason?: string | null;
+  selected?: boolean;
   open: (element: HTMLElement) => void;
 };
 
@@ -33,6 +34,7 @@ function RunNodeButton({ id, data, mobile = false, compact = false }: { id: stri
     data-node-status={data.status}
     onClick={event => data.open(event.currentTarget)}
     aria-label={`${data.title} · ${statusName(data.status)}`}
+    aria-pressed={data.selected}
   >
     {compact && <span className="run-operation-icon" aria-hidden="true"><OperationIcon code={code} />{StatusIcon && <span className="run-operation-mark"><StatusIcon size={10} strokeWidth={3} /></span>}</span>}
     {!compact && <><strong>{data.title}</strong><RunStatus value={data.status} /></>}
@@ -51,8 +53,8 @@ function RunTile({ id, data }: NodeProps<TileNode>) {
 
 const nodeTypes = { run: RunTile };
 
-export function SavedGraph({ snapshot, open }: {
-  snapshot: RunSnapshot; open: (nodeId: string, element: HTMLElement) => void;
+export function SavedGraph({ snapshot, open, selectedId }: {
+  snapshot: RunSnapshot; selectedId?: string | null; open: (nodeId: string, element: HTMLElement) => void;
 }) {
   const { mode } = useThemeMode();
   const stateById = new Map(snapshot.states.map(state => [state.nodeId, state]));
@@ -61,6 +63,7 @@ export function SavedGraph({ snapshot, open }: {
     position: { x: node.x, y: node.y },
     data: {
       title: node.title,
+      selected: node.id === selectedId,
       status: stateById.get(node.id)?.status ?? 'PENDING',
       reason: stateById.get(node.id)?.reason,
       open: element => open(node.id, element),

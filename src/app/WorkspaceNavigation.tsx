@@ -1,11 +1,12 @@
 import { lazy, Suspense, useState, type MouseEvent } from 'react'
-import { ChartNoAxesColumnIncreasing, History, List, LogOut, Moon, Pin, Sun, UserRound, Ellipsis } from 'lucide-react'
+import { History, LogOut, Moon, Sun, UserRound, Ellipsis } from 'lucide-react'
 import { IconButton, ListSubheader, Menu, MenuItem, useMediaQuery } from '@mui/material'
 import type { Session } from '../auth/session'
 import { Brand, Feedback, ModeBadge } from '../shared/ui'
 import { ProfileAvatar } from '../profile/ProfileAvatar'
 import type { ProfileUpdater } from '../profile/api'
 import { Link } from './Link'
+import { NavigationIcon } from './NavigationIcon'
 import { useLibraryScope } from '../workflows/WorkflowLibraryProvider'
 import { PinnedWorkflowNavigation } from '../workflows/PinnedWorkflowNavigation'
 import { getPath, move } from './location'
@@ -30,15 +31,15 @@ export function WorkspaceNavigation({ session, focused, compact = false, collaps
   const closeMenu = () => setAnchor(null)
   const openMenu = (event: MouseEvent<HTMLButtonElement>) => setAnchor(event.currentTarget)
   const researchLink = routeAvailability.research
-    ? <Link to="/research" current={research} className="workspace-link" label="Research"><ChartNoAxesColumnIncreasing size={20} aria-hidden="true" /><span className="nav-label">Research</span></Link>
-    : phone ? <button type="button" className="workspace-link workspace-disabled" aria-disabled="true" aria-label="Research" title="Research — unavailable in this mode"><ChartNoAxesColumnIncreasing size={20} aria-hidden="true" /><span className="nav-label">Research</span></button> : null
+    ? <Link to="/research" current={research} className="workspace-link" label="Research"><NavigationIcon name="research" size={20} /><span className="nav-label">Research</span></Link>
+    : phone ? <button type="button" className="workspace-link workspace-disabled" aria-disabled="true" aria-label="Research" title="Research — unavailable in this mode"><NavigationIcon name="research" size={20} /><span className="nav-label">Research</span></button> : null
   const pins = <PinnedWorkflowNavigation collapsed={collapsed} focused={focused} />
   const accountMenu = <>
       <Menu anchorEl={anchor} open={open} onClose={closeMenu} anchorOrigin={{ vertical: focused ? 'bottom' : 'top', horizontal: phone || focused ? 'right' : 'left' }}
         transformOrigin={{ vertical: focused ? 'top' : 'bottom', horizontal: phone || focused ? 'right' : 'left' }}>
-        {compact && <MenuItem onClick={() => { closeMenu(); move('/workflows') }}><List size={18} aria-hidden="true" />My workflows</MenuItem>}
-        {compact && pinSupport && <MenuItem onClick={() => { closeMenu(); move('/workflows/pinned') }}><Pin size={18} aria-hidden="true" />Pinned</MenuItem>}
-        {compact && routeAvailability.research && <MenuItem onClick={() => { closeMenu(); move('/research') }}><ChartNoAxesColumnIncreasing size={18} aria-hidden="true" />Research</MenuItem>}
+        {compact && <MenuItem onClick={() => { closeMenu(); move('/workflows') }}><NavigationIcon name="workflows" size={18} />My workflows</MenuItem>}
+        {compact && pinSupport && <MenuItem onClick={() => { closeMenu(); move('/workflows/pinned') }}><NavigationIcon name="pinned" size={18} />Pinned</MenuItem>}
+        {compact && routeAvailability.research && <MenuItem onClick={() => { closeMenu(); move('/research') }}><NavigationIcon name="research" size={18} />Research</MenuItem>}
         <ListSubheader component="li" sx={{ overflowWrap: 'anywhere', maxWidth: 240, lineHeight: 1.5, py: 1 }}>{displayName}</ListSubheader>
         <MenuItem onClick={() => { closeMenu(); setProfile(true) }}><UserRound size={18} aria-hidden="true" />Profile</MenuItem>
         {routeAvailability.history && <MenuItem selected={history} onClick={() => { closeMenu(); move('/history') }}><History size={18} aria-hidden="true" />History</MenuItem>}
@@ -50,7 +51,7 @@ export function WorkspaceNavigation({ session, focused, compact = false, collaps
         <MenuItem disabled={signingOut} onClick={() => { closeMenu(); logout() }}><LogOut size={18} aria-hidden="true" />Log out</MenuItem>
       </Menu>
       {profile && <Suspense fallback={<Feedback kind="status">Loading profile…</Feedback>}>
-        <ProfileDialog key={session.user.id} session={session} updateProfile={updateProfile} onClose={() => setProfile(false)} />
+        <ProfileDialog key={session.user.id} session={session} updateProfile={updateProfile} onClose={() => setProfile(false)} logout={logout} />
       </Suspense>}
   </>
   if (compact) return <>
@@ -63,7 +64,7 @@ export function WorkspaceNavigation({ session, focused, compact = false, collaps
     <div className="navigation-brand"><Brand iconOnly={collapsed || focused} /></div>
     <nav aria-label="Workspace">
       <Link to="/workflows" current={!research && !history && getPath() !== '/workflows/pinned'} className="workspace-link" label="My workflows">
-        <List size={20} aria-hidden="true" /><span className="nav-label">Workflows</span>
+        <NavigationIcon name="workflows" size={20} /><span className="nav-label">Workflows</span>
       </Link>
       {phone ? <>{pins}{researchLink}</> : <>{researchLink}{pins}</>}
     </nav>

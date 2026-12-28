@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
+import { installVisualFixtures } from './visual/fixtures.mjs'
 
 const origin = process.env.VCP_HTTP_TEST_URL ?? 'http://127.0.0.1:5187'
 const session = JSON.parse(await readFile(new URL('../fixtures/ui-scenarios.json', import.meta.url), 'utf8')).scenarios.find(item => item.id === 'session-active').response
@@ -49,6 +50,7 @@ test('FVA-03 rail, pinned disclosure, collapsed keyboard popup, dock and profile
   const geometry=await rail.evaluate(el=>({height:el.getBoundingClientRect().height,controls:Array.from(el.querySelectorAll('nav .workspace-link,.account-trigger')).map(control=>({width:control.getBoundingClientRect().width,height:control.getBoundingClientRect().height}))}))
   assert.equal(Math.round(geometry.height),73)
   assert.equal(geometry.controls.length,4)
+  assert.equal(await rail.evaluate(el=>getComputedStyle(el).paddingInlineStart),'4px')
   assert.ok(geometry.controls.every(box=>Math.abs(box.width-geometry.controls[0].width)<1 && box.width>=44 && box.height>=44),JSON.stringify(geometry))
   assert.equal(await rail.getByRole('link',{name:'My workflows'}).getAttribute('aria-current'),'page')
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
@@ -63,4 +65,43 @@ test('FVA-03 rail, pinned disclosure, collapsed keyboard popup, dock and profile
   await page.getByRole('heading',{name:'Pinned workflows'}).waitFor()
   assert.equal(await rail.getByRole('link',{name:'Pinned',exact:true}).getAttribute('aria-current'),'page')
   assert.deepEqual(mutations,[])
+})
+
+
+test('Expanded Pinned shares one hover surface while link and disclosure remain independent', async t => {
+  const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE})
+  t.after(()=>browser.close())
+  for(const colorScheme of ['light','dark']) {
+    const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme,reducedMotion:'reduce',hasTouch:true})
+    try {
+      await page.clock.setFixedTime(new Date('2026-11-24T09:04:00Z'))
+      await installVisualFixtures(page,origin)
+      await page.goto(origin+'/workflows')
+      const rail=page.locator('.sidebar'), row=rail.locator('.pinned-navigation-controls')
+      const link=row.getByRole('link',{name:'Pinned',exact:true})
+      const disclosure=row.getByRole('button',{name:'Collapse pinned workflows',exact:true})
+      await link.waitFor()
+      const transparent='rgba(0, 0, 0, 0)'
+      const background=locator=>locator.evaluate(el=>getComputedStyle(el).backgroundColor)
+      const expected=await row.evaluate(el=>{const sample=document.createElement('span');sample.style.backgroundColor='var(--hover)';el.append(sample);const color=getComputedStyle(sample).backgroundColor;sample.remove();return color})
+      await link.hover();assert.equal(await background(row),expected);assert.equal(await background(link),transparent);assert.equal(await background(disclosure),transparent)
+      await disclosure.hover();assert.equal(await background(row),expected);assert.equal(await background(link),transparent);assert.equal(await background(disclosure),transparent)
+      await page.setViewportSize({width:834,height:1194})
+      for(const control of [link,disclosure]){const box=await control.boundingBox();assert.ok(box.width>=43.9 && box.height>=43.9,JSON.stringify(box))}
+      await page.keyboard.press('Tab');await link.focus();await page.keyboard.press('Tab')
+      assert.equal(await disclosure.evaluate(el=>document.activeElement===el),true)
+      assert.equal(await disclosure.evaluate(el=>getComputedStyle(el).outlineStyle),'solid')
+      await page.keyboard.press('Enter')
+      assert.equal(new URL(page.url()).pathname,'/workflows')
+      assert.equal(await row.getByRole('button',{name:'Expand pinned workflows'}).getAttribute('aria-expanded'),'false')
+      await page.keyboard.press('Enter')
+      await rail.getByRole('list',{name:'Pinned workflows'}).waitFor()
+      await link.click()
+      await page.getByRole('heading',{name:'Pinned workflows'}).waitFor()
+      assert.equal(await link.getAttribute('aria-current'),'page')
+      await page.mouse.move(600,150)
+      await page.locator('#main-content').focus()
+      assert.equal(await background(row),transparent)
+    } finally {await page.close()}
+  }
 })

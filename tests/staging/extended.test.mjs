@@ -193,7 +193,7 @@ test('BE-09 extended live acceptance (explicitly opt in)', { skip: !optIn && 'Se
       for (const node of others) assert.ok(await page.locator(`[data-run-node="${node.node_id}"][data-node-status="SKIPPED"]`).isVisible())
       await evidence.screenshot(page, 'csv-invalid-run')
       await page.locator(`[data-run-node="${validation.node_id}"]`).click()
-      await page.getByRole('heading', { name: 'Inspect block' }).waitFor()
+      await page.getByRole('region', { name: 'Inspect block' }).waitFor()
       const details = await ownerGet(page, `/runs/${run.id}/nodes/${validation.node_id}`)
       assert.equal(details.status, 'FAILED')
       const attempt = details.attempts.find(attempt => attempt.status === 'FAILED')

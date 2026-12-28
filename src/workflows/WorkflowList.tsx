@@ -1,7 +1,7 @@
 import { Feedback, PageHeader, Panel } from '../shared/ui'
 import { Button, IconButton, Tooltip, useMediaQuery } from '@mui/material'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { LayoutGrid, List, Plus, Search } from 'lucide-react'
+import { Archive, LayoutGrid, List, Plus, Search } from 'lucide-react'
 import { ApiError, isMock } from '../api'
 import type { SessionCapabilities } from '../auth/session'
 import { pickFileAndOpenLaunch } from '../launch/file-picker'
@@ -37,7 +37,7 @@ function storedLayout(userId: string, key: string): Layout {
 }
 
 const sectionTitles: Record<WorkflowSection, string> = {
-  active: 'Workflows', pinned: 'Pinned workflows', archive: 'Workflows',
+  active: 'Workflows', pinned: 'Pinned', archive: 'Workflows',
 }
 const sectionPath: Record<WorkflowSection, string> = {
   active: '/workflows', pinned: '/workflows/pinned', archive: '/workflows/archive',
@@ -87,7 +87,7 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
   return (
     <section className="page wf-page wf-library-page">
       <PageHeader className="wf-heading">
-        <h1 aria-label={section === 'active' ? 'My workflows' : section === 'archive' ? 'Archived workflows' : undefined}>{sectionTitles[section]}</h1>
+        <h1 aria-label={section === 'active' ? 'My workflows' : section === 'archive' ? 'Archived workflows' : 'Pinned workflows'}>{sectionTitles[section]}</h1>
         {(section === 'active' || (section === 'archive' && managementEnabled)) && <Button size="small" variant="contained"
           startIcon={<Plus size={18} aria-hidden="true" />} aria-label="New workflow" onClick={() => setCreating(true)}>
           <span>New<span className="wf-new-full"> workflow</span></span>
@@ -120,6 +120,7 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
         </div>
         {notice && <Feedback kind="status">{notice}</Feedback>}
         {actionError && <Feedback kind="alert">{actionError}</Feedback>}
+        {views[breakpoint] === 'list' && search.trim() && !loading && !error && visibleItems.length > 0 && <p className="wf-list-count" role="status">{visibleItems.length} {visibleItems.length === 1 ? 'workflow' : 'workflows'} {cursor !== null || isMock ? 'loaded' : 'found'}</p>}
         {visibleItems.length > 0 && <WorkflowLibraryItems items={visibleItems} layout={views[breakpoint]} actions={{
           canManage: isMock || managementEnabled, canCopy: managementEnabled, canPin: !isMock, loading: loading || error, locked,
           edit: workflow => navigate('/workflows/' + encodeURIComponent(workflow.id) + '/edit'),
@@ -145,8 +146,10 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
           <Button size="small" variant="outlined" onClick={() => cursor !== null ? void loadMore() : refresh()}>Try again</Button>
         </Panel>}
 
-        {!loading && !error && items.length === 0 && cursor === null && !q && <Panel className="wf-state">
+        {!loading && !error && items.length === 0 && cursor === null && !q && <Panel className={"wf-state" + (section === 'archive' ? ' wf-empty-archive' : '')}>
+          {section === 'archive' && <span className="wf-empty-archive-icon"><Archive size={24} aria-hidden="true" /></span>}
           <strong>{section === 'active' ? 'No workflows yet' : section === 'pinned' ? 'No pinned workflows' : 'No archived workflows'}</strong>
+          {section === 'archive' && <p className="muted">Workflows you archive will appear here. You can restore them at any time.</p>}
           {section === 'active' && <p className="muted">Create a workflow to start processing {capabilities.kinds.includes('IMAGE') ? 'CSV or image' : 'CSV'} files.</p>}
         </Panel>}
         {!loading && !error && !isMock && q && items.length === 0 && cursor === null && <Panel className="wf-state" role="status">No matching workflows.</Panel>}

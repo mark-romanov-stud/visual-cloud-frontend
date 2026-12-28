@@ -10,6 +10,8 @@ const fixtures = JSON.parse(readFileSync(new URL(
   '../fixtures/ui-scenarios.json', import.meta.url,
 ), 'utf8'))
 const scenario = id => fixtures.scenarios.find(entry => entry.id === id).response
+const localSampleBytes = readFileSync(new URL('../fixtures/input-valid.csv', import.meta.url))
+const localSampleRecommendation = JSON.parse(readFileSync(new URL('../fixtures/forecast-recommendation/sameTime.json', import.meta.url), 'utf8'))
 const { user, capabilities: legacyCapabilities } = scenario('session-active')
 const retryScenario = fixtures.scenarios.find(entry => entry.id === 'node-retry-scheduled')
 const cancellingSnapshot = scenario('run-cancelling')
@@ -311,8 +313,20 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       if (!version || (connectedParity && owned(workflows,version.saved.version.workflow_id,owner)?.workflow.archived_at !== null)) return unavailable(response)
       const body = await bodyJson(request, response)
       if (!body) return
-      if (!owned(files, body.input_upload_id, owner)) return unavailable(response)
-      const result = { ...scenario('forecast-limited'), id: randomUUID(), workflow_version_id: id,
+      const input = owned(files, body.input_upload_id, owner)
+      if (!input) return unavailable(response)
+      // Only the exact bundled teaching sample in local parity has a published
+      // eligible recommendation example. Arbitrary uploads and legacy mock
+      // retain their original trade-off estimates; connected API is untouched.
+      const sample = connectedParity && input.dto.original_name === 'sample.csv' && input.bytes.equals(localSampleBytes)
+      const base = scenario('forecast-limited')
+      const result = { ...base, ...(sample ? {
+        alternatives: localSampleRecommendation.alternatives,
+        accounting_scope: localSampleRecommendation.accounting_scope,
+        rate_date: localSampleRecommendation.rate_date,
+        recommended_priority: localSampleRecommendation.recommended_priority,
+        recommendation_reason: localSampleRecommendation.recommendation_reason,
+      } : {}), id: randomUUID(), workflow_version_id: id,
         input_upload_id: body.input_upload_id, generated_at: now(), expires_at: new Date(Date.now() + 600_000).toISOString() }
       forecasts.set(result.id, { owner, result })
       return json(response, 200, result)

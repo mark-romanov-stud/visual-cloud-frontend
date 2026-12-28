@@ -44,7 +44,7 @@ export function PriorityMenu({ priority, setPriority, currentForecast, locked, c
           paper: { className: 'launch-priority-paper' },
           list: { className: 'launch-priority-options', id: `${priorityId}-menu`, 'aria-label': 'Run mode' },
         }}>
-        <li className="launch-priority-heading" role="presentation" aria-hidden="true"><span>Mode</span><span>Est. cost</span><span>Est. time</span></li>
+        <li className="launch-priority-heading" role="presentation" aria-hidden="true"><span>Mode</span><span>Est. cost</span><span>Est. time</span><span /></li>
         {priorities.map((option) => {
           const predicted = currentForecast?.alternatives.find((item) => item.priority === option);
           const blocked = Boolean(predicted && !predicted.allowed);
@@ -60,9 +60,11 @@ export function PriorityMenu({ priority, setPriority, currentForecast, locked, c
                 </span>
                 <span className="launch-option-estimate">{!predicted || !currentForecast || predicted.cost === null ? 'Cost unavailable' : `≈ ${forecastCost(predicted.cost, currentForecast.currency)}`}</span>
                 <span className="launch-option-estimate">{!predicted || predicted.duration === null ? 'Time unavailable' : `≈ ${predicted.duration / 1000} s`}</span>
+                <span className="launch-option-indicator" aria-hidden="true">
+                  {option === priority && <Check size={16} />}
+                </span>
                 {blocked && predicted && <span className="launch-caution launch-option-reason">{blockingMessage(predicted)}</span>}
               </span>
-              {option === priority && <Check size={16} aria-hidden="true" />}
             </MenuItem>
           );
         })}

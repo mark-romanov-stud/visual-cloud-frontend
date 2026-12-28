@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api } from '../api'
 import { Feedback } from '../shared/ui'
-import { AuthLayout, AuthStatusIcon } from './AuthLayout'
+import { AuthDemoNotice, AuthLayout, AuthStatusIcon } from './AuthLayout'
 import { PasswordField } from './PasswordField'
 import { confirmPasswordReset, confirmVerification } from './mail-api'
 import { describeMailFailure, passwordValidation } from './mail-model'
@@ -78,7 +78,7 @@ export function ConfirmMailLink({ kind, token, discardToken, back, signIn, reque
       </section>
     </AuthLayout>
   }
-  return <AuthLayout brand={!reset ? <AuthStatusIcon kind="mail" /> : undefined}>
+  return <AuthLayout inlineDemoNotice brand={!reset ? <AuthStatusIcon kind="mail" /> : undefined}>
     <form className="login-form" onSubmit={confirm} noValidate aria-busy={busy}>
       <h1 ref={heading} tabIndex={-1}>{reset ? 'Set a new password' : 'Confirm your email'}</h1>
       {!reset && <p className="muted auth-description">Confirm this address to activate email sign-in.</p>}
@@ -96,6 +96,7 @@ export function ConfirmMailLink({ kind, token, discardToken, back, signIn, reque
       {failure && <Feedback kind="alert" className="error">{failure}</Feedback>}
       <button className="primary" type="submit" disabled={busy || remaining > 0}>{busy ? 'Submitting…'
         : remaining > 0 ? `Try again in ${remaining}s` : reset ? 'Save password' : 'Confirm email'}</button>
+      <AuthDemoNotice />
       {back}
       {reset && requestResetLink}
     </form>

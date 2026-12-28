@@ -1,5 +1,5 @@
 import { Button, IconButton } from '@mui/material'
-import { Download } from 'lucide-react'
+import { BookOpen, Download } from 'lucide-react'
 import { useState } from 'react'
 import { PageHeader } from '../shared/ui'
 import { B1Results, useB1Selection } from './B1Results'
@@ -16,7 +16,7 @@ export default function ObservedResearch() {
     <PageHeader className="observed-page-header">
       <h1>Research</h1>
       <div className="observed-header-actions">
-        <Button variant="outlined" aria-expanded={method} aria-controls="research-methodology" onClick={() => setMethod(open => !open)}>Methodology</Button>
+        <Button className="observed-method-toggle" variant="outlined" startIcon={<BookOpen size={16} aria-hidden="true" />} aria-expanded={method} aria-controls="research-methodology" onClick={() => setMethod(open => !open)}>Methodology</Button>
         <IconButton className="observed-download" aria-label={isB1 ? 'Export B1 results' : 'Export comparison'} title="Download visible results (JSON)" onClick={isB1 ? b1.download : historical.download}>
           <Download size={20} aria-hidden="true" />
         </IconButton>

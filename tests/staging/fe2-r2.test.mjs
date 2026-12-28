@@ -31,9 +31,11 @@ async function publish(page, kind, evidence) {
     const settings=page.getByRole('dialog',{name:'Block settings',exact:true})
     await settings.waitFor()
     if(kind==='IMAGE'&&i===1){
-      await settings.getByLabel('Output format').selectOption('PNG')
+      await settings.getByRole('combobox',{name:'Output format',exact:true}).click()
+      await page.getByRole('option',{name:'PNG',exact:true}).click()
       assert.equal(await settings.getByLabel('Quality',{exact:true}).count(),0)
-      await settings.getByLabel('Output format').selectOption('JPEG')
+      await settings.getByRole('combobox',{name:'Output format',exact:true}).click()
+      await page.getByRole('option',{name:'JPEG',exact:true}).click()
       assert.equal(await settings.getByLabel('Quality',{exact:true}).inputValue(),'85')
     }
     await settings.getByRole('button',{name:'Done',exact:true}).click()

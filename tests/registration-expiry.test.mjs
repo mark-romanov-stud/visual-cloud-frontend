@@ -80,7 +80,7 @@ test('A10 expired artifact · terminal run stays visible and download is unavail
     if (/\/api\/v1\/uploads\/.*\/download/.test(request.url())) downloadRequests.push(request.url())
   })
   await page.goto(origin + '/runs/' + expired.run.id)
-  await page.getByRole('status', { name: 'Run status' }).getByText('Succeeded', { exact: true }).waitFor({ timeout: 6_000 })
+  await page.getByRole('status', { name: 'Run status' }).getByText('Completed', { exact: true }).waitFor({ timeout: 6_000 })
   const results = page.getByRole('region', { name: 'Results' })
   const download = results.getByRole('button', { name: 'Download result.csv' })
   await results.getByText('File expired.', { exact: true }).waitFor()

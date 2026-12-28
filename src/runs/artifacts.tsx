@@ -1,7 +1,7 @@
 import { useCallback, useId, useRef } from 'react';
 import { Feedback, FileCard } from '../shared/ui';
 import Button from '@mui/material/Button';
-import { Download, Eye, File, FileSpreadsheet, Image as ImageIcon } from 'lucide-react';
+import { Download, Eye, File, Table2, Image as ImageIcon } from 'lucide-react';
 import { imageDescription } from '../contracts/capabilities';
 import { type RunArtifact, type RunSnapshot, type RunUpload } from './model';
 import { dateLabel, sizeLabel } from './presentation';
@@ -20,14 +20,14 @@ export function FileDownload({ file, onUnavailable }: { file: RunUpload; onUnava
     else document.querySelector<HTMLElement>('.run-page h1[tabindex="-1"]')?.focus({preventScroll:true});
   }, []);
   const csv = file.previewMetadata.media_kind === 'CSV';
-  const Icon = csv ? FileSpreadsheet : file.image ? ImageIcon : File;
+  const Icon = csv ? Table2 : file.image ? ImageIcon : File;
   function closeInline() {
     closePreview();
     requestAnimationFrame(() => { if (document.activeElement === document.body) restoreFocus(); });
   }
   return <div ref={shell} className="run-file-shell" tabIndex={-1} role="group" aria-label={`File ${file.name}`}>
     <FileCard className="run-file-row" copyClassName="run-file-label" label={file.name} icon={<Icon size={24} />}
-      metadata={`${file.image ? imageDescription(file.image) : file.media} · ${sizeLabel(file.bytes)}${file.expiresAt ? ` · Expires ${dateLabel(file.expiresAt)}` : ''}`}
+      metadata={`${file.image ? imageDescription(file.image) : csv ? "CSV" : file.media} · ${sizeLabel(file.bytes)}${file.expiresAt ? ` · Expires ${dateLabel(file.expiresAt)}` : ''}`}
       note={<>
         {unavailableReason && <div className="run-file-note" role="status">{unavailableReason}</div>}
         {failure && <Feedback kind="alert" as="div" className="run-file-note">{failure}</Feedback>}

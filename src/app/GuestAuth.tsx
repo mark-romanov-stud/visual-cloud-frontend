@@ -26,7 +26,7 @@ export function GuestAuth({ path, notice, onSignIn }: { path: string; notice?: s
     back={<button className="auth-back-link" type="button" onClick={() => setVerification(null)}>Back to sign in</button>} />
   if (path === '/register') {
     if (demo) return <DemoRegistrationRoute />
-    if (enabled) return <Registration signIn={<Link to="/login">Back to sign in</Link>} onSuccess={email => {
+    if (enabled) return <Registration signIn={<Link to="/login">Sign in</Link>} onSuccess={email => {
       setVerification({ email, initiated: true, path: '/login' })
       move('/login', true)
     }} />

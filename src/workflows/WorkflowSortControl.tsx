@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Menu, MenuItem } from '@mui/material'
+import { Button, Divider, Menu, MenuItem } from '@mui/material'
 import { ArrowDownUp, Check, ChevronDown } from 'lucide-react'
 
 const serverOptions = [
@@ -7,8 +7,8 @@ const serverOptions = [
   ['created_asc', 'Oldest first'],
   ['name_asc', 'Name A–Z'],
   ['name_desc', 'Name Z–A'],
-  ['steps_asc', 'Fewest steps'],
   ['steps_desc', 'Most steps'],
+  ['steps_asc', 'Fewest steps'],
 ] as const
 const loadedOptions = [['newest', 'Newest first'], ['name', 'Name A–Z']] as const
 
@@ -30,11 +30,13 @@ export function WorkflowSortControl({ value, local, change }: {
     <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       slotProps={{ paper: { className: 'wf-sort-menu' }, list: { 'aria-label': label } }}>
-      {options.map(([key, title]) =>
+      {options.flatMap(([key, title], index) => [
         <MenuItem key={key} role="menuitemradio" aria-checked={key === value} selected={key === value}
           onClick={() => {setAnchor(null); change(key)}}>
           {title}{key === value && <Check size={17} strokeWidth={1.8} aria-hidden="true" />}
-        </MenuItem>)}
+        </MenuItem>,
+        ...(!local && (index === 1 || index === 3) ? [<Divider key={key+'-divider'} component="li" aria-hidden="true" />] : [])
+        ])}
     </Menu>
   </>
 }

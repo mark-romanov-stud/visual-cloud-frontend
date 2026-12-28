@@ -1,0 +1,46 @@
+/* Native Figma D/M27 field and D/M16 compact settings; open-state chrome
+   follows D08 menu family (there is no dedicated open-field reference). */
+.shared-field-select.MuiInputBase-root {
+  --selector-height: 42px;
+  --selector-radius: 12px;
+  --selector-padding: 13px;
+  width: 100%; min-width: 0; min-height: var(--selector-height);
+  font-size: 14px; color: var(--text); background: var(--field-bg);
+  border-radius: var(--selector-radius);
+}
+.shared-field-select .MuiSelect-select.MuiInputBase-input {
+  box-sizing: border-box; display: flex; align-items: center;
+  min-height: var(--selector-height); padding: 0 calc(var(--selector-padding) + 18px) 0 var(--selector-padding);
+  line-height: 1.25; text-overflow: ellipsis; white-space: nowrap;
+}
+.shared-field-select .MuiOutlinedInput-notchedOutline { border: 1px solid var(--field-border); border-radius: inherit; }
+.shared-field-select:hover:not(.Mui-disabled) .MuiOutlinedInput-notchedOutline { border-color: var(--muted); }
+.shared-field-select.Mui-focused .MuiOutlinedInput-notchedOutline { border: 1px solid var(--primary); }
+.shared-field-select.Mui-error .MuiOutlinedInput-notchedOutline { border-color: var(--danger); }
+.shared-field-select .MuiSelect-select:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--selector-radius); }
+.shared-field-select .MuiSelect-icon { width: 14px; height: 14px; right: var(--selector-padding); top: calc(50% - 7px); color: var(--muted); pointer-events: none; stroke-width: 1.7; }
+.shared-field-select--editor.MuiInputBase-root { --selector-height: 34px; --selector-radius: 7px; --selector-padding: 8px; font-size: 13px; background: var(--canvas); }
+.shared-field-select--toolbar.MuiInputBase-root { --selector-height: 38px; --selector-radius: 7px; --selector-padding: 6px; width: auto; min-width: 62px; font-size: 14px; background: transparent; font-weight: 600; }
+.shared-field-select--toolbar .MuiOutlinedInput-notchedOutline { border-color: transparent; }
+.shared-field-select-paper.MuiPaper-root { color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 26px #0003; margin-top: 6px; }
+.shared-field-select-list.MuiList-root { padding: 6px; }
+.shared-field-select-list .MuiMenuItem-root { display: flex; gap: 12px; min-height: 39px; padding: 8px 11px; border-radius: 9px; font-size: 14px; white-space: normal; }
+.shared-field-select-list .MuiMenuItem-root.Mui-selected { background: var(--hover); }
+.shared-field-select-list .MuiMenuItem-root.Mui-selected:hover, .shared-field-select-list .MuiMenuItem-root.Mui-focusVisible { background: var(--hover); }
+.shared-field-select-option { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.shared-field-select-check { flex: none; color: var(--success); }
+@media (pointer:coarse), (max-width: 689px) {
+  .shared-field-select.MuiInputBase-root { --selector-height: 44px; font-size: 16px; }
+  .shared-field-select--editor.MuiInputBase-root { --selector-radius: 12px; }
+  .shared-field-select--toolbar.MuiInputBase-root { font-size: 16px; }
+  .shared-field-select-list .MuiMenuItem-root { min-height: 44px; font-size: 16px; }
+}
+/* Measured D27 light field and D08 selected popup surfaces. Field borders stay
+   stronger than the design's decorative border for non-text contrast. */
+html[data-theme="light"] .shared-field-select--field.MuiInputBase-root { background: #fbfbfb; }
+html[data-theme="dark"] .shared-field-select-paper.MuiPaper-root { background: #272727; }
+html[data-theme="dark"] .shared-field-select-list .MuiMenuItem-root:is(.Mui-selected,.Mui-focusVisible) { background: #323232; }
+html[data-theme="light"] .shared-field-select-paper.MuiPaper-root { background: #fff; }
+html[data-theme="light"] .shared-field-select-list .MuiMenuItem-root:is(.Mui-selected,.Mui-focusVisible) { background: #f0f0f0; }
+.shared-field-select--toolbar.MuiInputBase-root:not(.Mui-focused) .MuiOutlinedInput-notchedOutline { border-color: transparent; }
+.shared-field-select--toolbar.Mui-disabled .MuiSelect-select { -webkit-text-fill-color: var(--muted); }

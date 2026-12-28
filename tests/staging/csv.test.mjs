@@ -39,7 +39,7 @@ async function login(page, account) {
 }
 
 async function verifyResult(page, launchPath, id, input, expected, requireSse) {
-  await page.getByRole('status', { name: 'Run status' }).getByText('Succeeded', { exact: true }).waitFor({ timeout: 120_000 })
+  await page.getByRole('status', { name: 'Run status' }).getByText('Completed', { exact: true }).waitFor({ timeout: 120_000 })
   const count = await page.evaluate(runId => window.__vcpStagingEvents.filter(event => event.url.includes(`/runs/${runId}/events`) && event.type === 'run_snapshot').length, id)
   if (requireSse) assert.ok(count > 0, 'At least one actual run_snapshot SSE event must arrive.')
   // Use browser fetch rather than the separate Playwright APIRequestContext:

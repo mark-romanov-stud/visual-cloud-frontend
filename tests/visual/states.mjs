@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { fixture, saved, visualRegistration } from './fixtures.mjs'
+import { fixture, saved, designEditor, visualRegistration } from './fixtures.mjs'
 
 const button = (page, name) => page.getByRole('button', {name, exact:true})
 const heading = (page, name) => page.getByRole('heading', {name, exact:true})
@@ -23,14 +23,14 @@ const menu = async (page, title = workflow) => {
 const selectMenu = async (page,name) => page.getByRole('menuitem',{name,exact:true}).click()
 const editor = async ({page,go}) => {
   await go(path+'/edit')
-  await heading(page,workflow).waitFor()
-  const step = page.getByRole('button',{name:/^(Configure Validate|Edit Validate, step 1)$/i})
+  await heading(page,designEditor.workflow.name).waitFor()
+  const step = page.getByRole('button',{name:/^(Configure Check columns|Edit Check columns, step 1)$/i})
   await step.waitFor()
 }
-const launch = async ({page,go}) => {
+const launch = async ({page,go,activeSaved=saved}) => {
   await go(launchPath)
   await heading(page,'Input file').waitFor()
-  await heading(page,workflow).waitFor()
+  await heading(page,activeSaved.workflow.name).waitFor()
 }
 const ready = async context => {
   await launch(context)
@@ -41,7 +41,7 @@ const ready = async context => {
 }
 const run = async ({page,go,snapshot}) => {
   await go('/runs/'+snapshot.run.id)
-  await page.getByRole('status',{name:'Run status'}).getByText(snapshot.run.status === 'RUNNING' ? 'Running' : 'Succeeded',{exact:true}).waitFor()
+  await page.getByRole('status',{name:'Run status'}).getByText(snapshot.run.status === 'RUNNING' ? 'Running' : 'Completed',{exact:true}).waitFor()
 }
 const research = async ({page,go}) => {
   await go('/research')
@@ -158,32 +158,51 @@ export const states = [
       if(await pins.getAttribute('aria-expanded')!=='true')throw Error('Collapsed pinned popup is not open')
     }
   },{mappingNote:'D12 collapsed rail with pins popup; M12 grid view. Tablet uses adaptive collapsed popup.'}),
-  row(13,'profile',async context=>{await library(context);await button(context.page,'Profile').click();await selectMenu(context.page,'Profile');await context.page.getByRole('dialog',{name:'Profile'}).waitFor()}),
-  row(14,'workflow-editor',editor),
-  row(15,'editor-catalog',async context=>{await editor(context);await context.page.getByRole('button',{name:/^Add (first )?node$/}).click();await context.page.getByRole(context.page.viewportSize().width<690?'button':'menuitem',{name:'Add Validate block',exact:true}).waitFor()}),
+  row(13,'profile',async context=>{
+    await library(context);await button(context.page,'Profile').click();await selectMenu(context.page,'Profile')
+    const panel=context.page.getByRole('dialog',{name:'Profile'});await panel.waitFor()
+    const theme=await context.page.locator('html').getAttribute('data-theme')
+    const radio=panel.getByRole('group',{name:'Appearance',exact:true}).getByRole('radio',{name:theme==='dark'?'Dark':'Light',exact:true})
+    await radio.check()
+    assert.equal(await radio.isChecked(),true)
+    assert.equal(await panel.getByRole('button',{name:'Save changes',exact:true}).isEnabled(),true)
+  },{mappingIdentity:'andrey-live-2026-12-28:13:profile:v2',mappingNote:'Native selected appearance shown as an actual pending local preference, not a profile mutation.'}),
+  row(14,'workflow-editor',editor,{editorDesign:true,mappingIdentity:'andrey-live-2026-12-28:14:workflow-editor:v2',mappingNote:'Synthetic five-step typed CSV design graph; operations use supported contracts, no staging data.'}),
+  row(15,'editor-catalog',async context=>{
+    await editor(context)
+    const {page}=context,viewport=page.viewportSize()
+    if(viewport.width<690)await page.getByRole('button',{name:/^Add (first )?node$/}).click()
+    else await page.locator('.react-flow__pane').click({button:'right',position:{x:Math.round(viewport.width/3),y:Math.round(viewport.height*492/900)}})
+    await page.getByRole(viewport.width<690?'button':'menuitem',{name:'Add Validate block',exact:true}).waitFor()
+    if(viewport.width>=690)await page.getByText('Add node · CSV',{exact:true}).waitFor()
+  },{editorDesign:true,mappingIdentity:'andrey-live-2026-12-28:15:editor-catalog:v3',mappingNote:'Desktop D15 opens actual canvas context menu at native proportional anchor; mobile uses Add node bottom sheet.'}),
   row(16,'editor-filter-settings',async context=>{
     await editor(context)
-    await context.page.getByRole('button',{name:/^(Configure Filter|Edit Filter, step 2)$/i}).click()
-    await context.page.getByRole('dialog').getByLabel('Column',{exact:true}).waitFor()
+    await context.page.getByRole('button',{name:/^(Configure Greater than 500|Edit Greater than 500, step 3)$/i}).click()
+    const panel=context.page.getByRole('dialog')
+    await panel.getByLabel('Column',{exact:true}).waitFor()
+    assert.equal(await panel.getByLabel('Column',{exact:true}).inputValue(),'total_eur')
+    assert.equal(await panel.getByRole('combobox',{name:'Operator',exact:true}).textContent(),'>')
+    assert.equal(await panel.getByLabel('Value',{exact:true}).inputValue(),'500')
     // The drawer can trigger a React Flow viewport settle after its portal opens.
     // Wait for that transient geometry before the independent pixel-stability check.
     await context.page.waitForTimeout(500)
-  }),
-  row(17,'launch-empty',launch),
-  row(18,'launch-ready',ready),
-  row(19,'launch-priority',async context=>{await ready(context);await context.page.getByRole('button',{name:/^Priority Balanced/}).click();await context.page.getByRole('menu').waitFor()}),
-  row(20,'launch-step-inspect',async context=>{await launch(context);await context.page.getByRole('button',{name:/^Step 1:/}).click();await context.page.getByRole('dialog').waitFor()}),
-  row(21,'run-progress',run,{run:'run-running', mappingNote:'Deterministic fixture snapshot and finite SSE stream; live connection indicator may differ. No live execution.'}),
-  row(22,'run-completed',run),
-  row(23,'output-preview',async context=>{await run(context);await context.page.getByRole('button',{name:/^Preview /}).first().click();await context.page.locator('.run-file-shell .file-preview-inline').getByRole('region',{name:'CSV preview table'}).waitFor()},{mappingNote:'Fixture CSV content only.'}),
+  },{editorDesign:true,mappingIdentity:'andrey-live-2026-12-28:16:editor-filter-settings:v2',mappingNote:'Exact third Filter in synthetic typed five-step CSV design graph.'}),
+  row(17,'launch-empty',launch,{editorDesign:true,mappingIdentity:'andrey-live-2026-12-28:17:launch-empty:v2',mappingNote:'Synthetic typed native five-step graph; upload not selected.'}),
+  row(18,'launch-ready',ready,{editorDesign:true,mappingIdentity:'andrey-live-2026-12-28:18:launch-ready:v2',mappingNote:'Synthetic typed native five-step graph; fixture upload/forecast IDs, no real execution.'}),
+  row(19,'launch-priority',async context=>{await ready(context);await context.page.getByRole('button',{name:/^Priority Balanced/}).click();await context.page.getByRole('menu').waitFor()},{editorDesign:true,mappingIdentity:'andrey-live-2026-12-28:19:launch-priority:v2',mappingNote:'Synthetic typed native five-step graph; recommendation comes only from the actual fixture forecast and may differ from design.'}),
+  row(20,'launch-step-inspect',async context=>{await ready(context);await context.page.getByRole('button',{name:/^Step 3:/}).click();await context.page.getByRole('dialog').waitFor()},{editorDesign:true,mappingIdentity:'andrey-live-2026-12-28:20:launch-step-inspect:v2',mappingNote:'Synthetic five-step typed CSV design graph; inspection of the third Filter; forecast and upload use local fixture IDs, no execution.'}),
+  row(21,'run-progress',async context=>{await run(context);await context.page.getByRole('button',{name:'Cancel run'}).waitFor()},{run:'run-running',healthyRun:true,mappingIdentity:'andrey-live-2026-12-28:21:run-progress:healthy-capability-v2',mappingNote:'Existing RUNNING response, visual-only supported can_cancel capability variant and held-open test EventSource, no real execution or cancellation. Disconnection remains covered by behavior tests.'}),
+  row(22,'run-completed',run,{run:'run-metrics-late',mappingIdentity:'andrey-live-2026-12-28:22:run-completed:published-measurements-v2',mappingNote:'Published completed metrics fixture; not live measurements.'}),
+  row(23,'output-preview',async context=>{await run(context);await context.page.getByRole('button',{name:/^Preview /}).first().click();await context.page.locator('.run-file-shell .file-preview-inline').getByRole('region',{name:'CSV preview table'}).waitFor()},{run:'run-metrics-late',mappingIdentity:'andrey-live-2026-12-28:23:output-preview:published-measurements-v2',mappingNote:'Published completed metrics fixture and existing local CSV bytes only.'}),
   row(24,'run-step-details',async context=>{
     await run(context)
-    const {node_id:id}=fixture('node-selection-fallback')
+    const {node_id:id}=context.snapshot.nodes[0]
     await context.page.locator(`[data-mobile-run-node="${id}"]:visible,[data-run-node="${id}"]:visible`).first().click()
-    await heading(context.page,'Inspect block').waitFor()
-    await context.page.locator('[data-detail-source="live"]').waitFor()
-  },{run:'run-running',mappingNote:'Uses the genuine node-details fixture paired with its running snapshot.'}),
-  row(25,'run-details',async context=>{await run(context);await context.page.getByText('Run details',{exact:true}).click();await context.page.locator('details[open]').waitFor()}),
+    await context.page.getByRole('region',{name:'Inspect block'}).waitFor()
+    await context.page.locator('[data-detail-source="live"]').waitFor({state:'attached'})
+  },{run:'run-metrics-late',completedStepView:true,mappingIdentity:'D/M24 completed Validate; published run-metrics-late snapshot with synthetic coherent attempt/output fixture',mappingNote:'Test-only synthetic completed Validate detail; saved parameters, graph revision and source-attempt/output identity are consistent; not production observations.'}),
+  row(25,'run-details',async context=>{await run(context);await context.page.getByText('Run details',{exact:true}).click();await context.page.locator('details[open]').waitFor()},{run:'run-metrics-late',mappingIdentity:'andrey-live-2026-12-28:25:run-details:published-measurements-v2',mappingNote:'Published completed metrics fixture; not live measurements.'}),
   row(26,'research-b1',research),
   row(27,'research-historical',historical),
   row(28,'research-workload-details',async context=>{
@@ -193,11 +212,12 @@ export const states = [
     await review.click()
     assert.equal(await review.getAttribute('aria-expanded'),'true')
     const details=page.getByRole('region',{name:'CSV · Small / Grouped',exact:true})
-    await details.getByText('Evidence source',{exact:true}).waitFor()
-    await details.getByText('Both measured ratios are at or below the required threshold.',{exact:true}).waitFor()
-    if(page.viewportSize().width<690)await heading(page,'Auto balanced vs. fixed modes').evaluate(element=>element.scrollIntoView({block:'start'}))
+    await details.getByText('Evidence · Small CSV spaced live series',{exact:true}).waitFor()
+    await details.getByText(/Both ratios met the 1.20× limit/).waitFor()
+    // Native M28 is M26 scrolled by 176 CSS px (pixel-matched heading).
+    if(page.viewportSize().width<690)await page.evaluate(()=>window.scrollTo({top:176,behavior:'instant'}))
     else await details.scrollIntoViewIfNeeded()
-  },{mappingNote:'Verified Figma M28: B1 CSV Small / Grouped workload detail expanded inline, scrolled to comparison heading on phone, with actual evidence.'}),
+  },{mappingNote:'Verified native Figma M28: B1 CSV Small / Grouped workload detail expanded inline; phone scroll offset 176 CSS px, measured against M26 heading pixels; actual evidence.'}),
   row(29,'archived-library',archive),
   row(30,'archived-actions',async context=>{await archive(context);await menu(context.page,'Archived workflow');await context.page.getByRole('menuitem',{name:'Restore',exact:true}).waitFor()}),
   row(31,'archive-confirmation',async context=>{await library(context);await menu(context.page);await selectMenu(context.page,'Archive');await button(context.page,'Archive workflow').waitFor()}),

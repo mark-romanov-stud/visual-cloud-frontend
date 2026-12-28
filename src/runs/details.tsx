@@ -1,12 +1,13 @@
-import { PageHeader, Panel } from '../shared/ui';
+import { OperationIcon, PageHeader, Panel } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
+import { ChevronDown, X } from 'lucide-react';
 import { imageDescription } from '../contracts/capabilities';
 import { api } from '../api';
 import { RunFreshness, type RunFreshnessState } from './RunFreshness';
 import { FileDownload } from './artifacts';
 import { decodeNodeDetails, isTerminal, type NodeDetails, type RunSnapshot } from './model';
-import { costLabel, dateLabel, durationLabel, readableEnvironment, readablePriority, RunStatus, sizeLabel } from './presentation';
+import { costLabel, dateLabel, durationLabel, readableEnvironment, readablePriority, RunStatus, sizeLabel, orderedRunNodeIds, statusName } from './presentation';
 
 type Decision = NodeDetails['decisions'][number];
 type Attempt = NodeDetails['attempts'][number];
@@ -103,9 +104,9 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
   </Panel>;
 }
 
-function ExecutionAttempt({ attempt, decision, onArtifactUnavailable }: { attempt: Attempt; decision?: Decision; onArtifactUnavailable: () => void }) {
+function ExecutionAttempt({ attempt, decision, onArtifactUnavailable, showFile = true }: { attempt: Attempt; decision?: Decision; onArtifactUnavailable: () => void; showFile?: boolean }) {
   const metrics = attempt.measurements;
-  return <section className="run-attempt" data-attempt-id={attempt.id} aria-label={`Execution attempt ${attempt.number}`}>
+  return <section className="run-attempt" data-attempt-id={showFile ? attempt.id : undefined} aria-label={showFile ? `Execution attempt ${attempt.number}` : `Execution attempt ${attempt.number} diagnostics`}>
     <div className="run-section-title"><h3>Attempt {attempt.number}</h3><RunStatus value={attempt.status} /></div>
     {attempt.safeMessage && <p className="run-warning">{attempt.safeMessage}</p>}
     <dl className="run-data">
@@ -124,7 +125,7 @@ function ExecutionAttempt({ attempt, decision, onArtifactUnavailable }: { attemp
       <div><dt>Modeled attempt cost</dt><dd>{costLabel(metrics?.modeledCost ?? null, metrics?.costModel?.currency)}</dd></div>
     </dl>}
     {metrics?.unavailableReason && <p className="muted">{metrics.unavailableReason}</p>}
-    {attempt.output && <FileDownload key={attempt.output.id} file={attempt.output} onUnavailable={onArtifactUnavailable} />}
+    {showFile && attempt.output && <FileDownload key={attempt.output.id} file={attempt.output} onUnavailable={onArtifactUnavailable} />}
   </section>;
 }
 
@@ -153,6 +154,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
   const error = failedKey === requestKey;
   const updating = !error && loaded?.requestKey !== requestKey;
   const detailStatus = details?.status ?? state?.status ?? 'PENDING';
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const detailAttempt = details?.attempts.reduce<number | null>((number, attempt) => Math.max(number ?? 0, attempt.number), null);
   useEffect(() => { latestRevision.current = snapshot.revision; }, [snapshot.revision]);
   useEffect(() => { back.current?.focus(); }, []);
@@ -178,6 +180,14 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [runId, nodeId, executionId, executionKey, requestKey, retry]);
 
+  const ordered = orderedRunNodeIds(snapshot);
+  const stepIndex = ordered?.indexOf(nodeId) ?? -1;
+  const currentAttempt = details?.attempts.find(attempt => attempt.number === detailAttempt);
+  const currentDecision = details?.decisions.find(decision => decision.id === currentAttempt?.decisionId && decision.planNumber === currentAttempt?.number);
+  const metrics = currentAttempt?.measurements;
+  const requiredColumns = details?.operation.code === 'validate' && Array.isArray(details.operation.rules.required_columns)
+    ? details.operation.rules.required_columns.filter((column): column is string => typeof column === 'string') : null;
+
   return <section className="run-inspector" aria-label="Inspect block" onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented) {
       event.preventDefault();
@@ -185,17 +195,38 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
     }
   }}>
     <PageHeader className="run-inspector-header">
-      <div>
-        <h2>Inspect block</h2>
-        <p className="muted">Run {runId.slice(0, 8)} · Saved version v{snapshot.workflow.version.version} · {node?.title}</p>
+      <OperationIcon code={details?.operation.code} />
+      <div className="run-inspector-title">
+        <h2>{node?.title ?? 'Workflow block'}</h2>
+        <p className="muted">{[details?.operation.code, stepIndex >= 0 && ordered ? `Step ${stepIndex + 1} of ${ordered.length}` : null, detailStatus === 'SUCCEEDED' ? 'Completed' : statusName(detailStatus)].filter(Boolean).join(' · ')}</p>
       </div>
-      <div className="run-facts">
-        {refresh && <Button size="small" variant="outlined" aria-disabled={freshness.refreshing} onClick={() => { if (!freshness.refreshing) refresh(); }}>Refresh measurements</Button>}
-        <Button ref={back} size="small" variant="outlined" onClick={close}>Back to run</Button>
-      </div>
+      <Button ref={back} className="run-inspector-close" size="small" aria-label="Back to run" onClick={close}><X size={17} aria-hidden="true" /></Button>
     </PageHeader>
     <RunFreshness state={freshness} observedAt={snapshot.observedAt} />
-    <div className="run-details-grid">
+    <section className="run-inspector-primary" data-attempt-id={currentAttempt?.id} aria-label={currentAttempt ? `Execution attempt ${currentAttempt.number}` : "Step details"}>
+      {(details ? details.reason : state?.reason) && <p className="run-warning">{details ? details.reason : state?.reason}</p>}
+      {currentAttempt?.safeMessage && currentAttempt.safeMessage !== (details ? details.reason : state?.reason) && <p className="run-warning">{currentAttempt.safeMessage}</p>}
+      {currentAttempt?.errorCode && !currentAttempt.safeMessage && <p className="run-warning">{currentAttempt.errorCode}</p>}
+      {details && state?.status !== detailStatus && <p className="muted">Latest step details differ from the displayed graph revision.</p>}
+      {updating && details && <p className="muted">Updating details…</p>}
+
+      {error && <div role="alert"><p>Could not load this block’s details.</p><Button size="small" onClick={() => setRetry(value => value + 1)}>Retry</Button></div>}
+      {!error && !details && <p role="status">Loading execution details…</p>}
+      {details && <>
+        {requiredColumns?.length ? <div className="run-rule-columns"><p>Required columns</p><div>{requiredColumns.map(column => <code key={column}>{column}</code>)}</div></div>
+          : <p className="run-rule-text">{ruleDescription(details.operation)}</p>}
+        <dl className="run-data run-key-value">
+          <div><dt>Environment</dt><dd>{currentDecision?.selected ? readableEnvironment(currentDecision.selected.runtime.name) : 'No data'}</dd></div>
+          <div><dt>Duration</dt><dd>{durationLabel(metrics?.processingMs ?? null)}</dd></div>
+          <div><dt>Modeled cost</dt><dd>{costLabel(metrics?.modeledCost ?? null, metrics?.costModel?.currency)}</dd></div>
+        </dl>
+        {currentAttempt?.output && <div className="run-step-output"><FileDownload key={currentAttempt.output.id} file={currentAttempt.output} onUnavailable={() => { setRetry(value => value + 1); onArtifactUnavailable(); }} /></div>}
+      </>}
+    </section>
+    <details className="run-diagnostics" open={diagnosticsOpen}>
+      <summary onClick={event => {event.preventDefault(); setDiagnosticsOpen(!diagnosticsOpen);}}>Execution details<ChevronDown size={16} aria-hidden="true" /></summary>
+      {refresh && <Button size="small" aria-disabled={freshness.refreshing} onClick={() => { if (!freshness.refreshing) refresh(); }}>Refresh measurements</Button>}
+      <div className="run-details-grid">
       <Panel as="section" className="run-panel" aria-label="Block summary">
         <h2>{node?.title ?? 'Workflow block'}</h2>
         <RunStatus value={detailStatus} />
@@ -217,16 +248,11 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
           {state?.retryAt && <div><dt>Retry scheduled (graph revision {snapshot.revision})</dt><dd>{dateLabel(state.retryAt)}</dd></div>}
         </dl>
         {details && details.attempts.length > 0 &&
-          details.attempts.map(attempt => <ExecutionAttempt key={attempt.id} attempt={attempt}
+          details.attempts.map(attempt => <ExecutionAttempt key={attempt.id} attempt={attempt} showFile={attempt.id !== currentAttempt?.id}
             onArtifactUnavailable={() => { setRetry(value => value + 1); onArtifactUnavailable(); }}
             decision={details.decisions.find(decision => decision.id === attempt.decisionId && decision.planNumber === attempt.number)} />)}
       </Panel>
       <div className="run-detail-decisions">
-        {error && <Panel className="run-panel" role="alert">
-          <p>Could not load this block’s details.</p>
-          <Button size="small" variant="outlined" onClick={() => setRetry(value => value + 1)}>Retry</Button>
-        </Panel>}
-        {!error && !details && <Panel className="run-panel" role="status">Loading execution details…</Panel>}
         {details && !details.decisions.length && <Panel className="run-panel">
           <h2>Execution decision</h2>
           <p className="muted">No execution decision recorded.</p>
@@ -234,5 +260,6 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
         {details?.decisions.map(decision => <RuntimeDecision key={decision.id} decision={decision} />)}
       </div>
     </div>
+    </details>
   </section>;
 }

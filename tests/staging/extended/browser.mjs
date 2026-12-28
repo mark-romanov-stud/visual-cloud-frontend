@@ -58,7 +58,7 @@ export async function openLaunch(page, version) {
 }
 
 export async function terminal(page, expected) {
-  await page.getByRole('status', { name: 'Run status' }).getByText(expected, { exact: true }).waitFor({ timeout: 120_000 })
+  await page.getByRole('status', { name: 'Run status' }).getByText(expected === 'Succeeded' ? 'Completed' : expected, { exact: true }).waitFor({ timeout: 120_000 })
 }
 
 export async function fileBytes(page, region, file) {
@@ -147,7 +147,8 @@ export async function publishPngVersion(page, previous, evidence, baseOrigin = o
   await exportSettings.click()
   const settings = page.getByRole('dialog', { name: 'Block settings' })
   await settings.waitFor()
-  await settings.getByLabel('Output format').selectOption('PNG')
+  await settings.getByRole('combobox',{name:'Output format',exact:true}).click()
+  await page.getByRole('option',{name:'PNG',exact:true}).click()
   assert.equal(await settings.getByLabel('Quality', { exact: true }).count(), 0)
   await settings.getByRole('button', { name: 'Done', exact: true }).click()
   await settings.waitFor({ state: 'hidden' })
