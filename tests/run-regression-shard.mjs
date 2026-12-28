@@ -1,0 +1,60 @@
+import { readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+
+// Approximate seconds from the serial browser job; only scheduling hints,
+// never test inclusion criteria. New test files join the least-loaded shard.
+const weights = {
+  'advanced-input-preview.test.mjs': 17,
+  'api-recovery.test.mjs': 12,
+  'auth-mail.test.mjs': 28,
+  'auth.test.mjs': 15,
+  'connected-cancellation.test.mjs': 27,
+  'connected-registration.test.mjs': 13,
+  'editor-toolbar-tabs.test.mjs': 18,
+  'field-select.test.mjs': 13,
+  'focused-touch-accessibility.test.mjs': 15,
+  'history.test.mjs': 8,
+  'interaction-state-hierarchy.test.mjs': 16,
+  'launch.test.mjs': 57,
+  'parity-auth.test.mjs': 3,
+  'parity-image.test.mjs': 7,
+  'preview.test.mjs': 32,
+  'profile.test.mjs': 40,
+  'r1-adaptive.test.mjs': 65,
+  'r2-mobile-editor.test.mjs': 9,
+  'research-live.test.mjs': 8,
+  'research.test.mjs': 13,
+  'run-control.test.mjs': 7,
+  'runs.test.mjs': 38,
+  'workflow-library-be14.test.mjs': 27,
+  'workflow-management-v2.test.mjs': 17,
+  'workflows.test.mjs': 16,
+}
+const root = new URL('./', import.meta.url)
+const files = readdirSync(root).filter(name => name.endsWith('.test.mjs')).sort()
+const count = Number(process.argv[3] ?? 3)
+assert.ok(Number.isInteger(count) && count > 0 && count <= files.length, 'Invalid shard count')
+const shards = Array.from({ length: count }, () => ({ seconds: 0, files: [] }))
+for (const name of [...files].sort((a,b) => (weights[b]??10)-(weights[a]??10) || a.localeCompare(b))) {
+  const shard=shards.reduce((best,next)=>next.seconds<best.seconds?next:best)
+  shard.files.push(name)
+  shard.seconds+=weights[name]??10
+}
+for(const shard of shards) shard.files.sort()
+// The default root-level test inventory remains authoritative.
+assert.deepEqual(shards.flatMap(shard => shard.files).sort(), files)
+assert.equal(new Set(shards.flatMap(shard => shard.files)).size, files.length)
+if (process.argv[2] === '--list') {
+  console.log(JSON.stringify({totalFiles:files.length,shards},null,2))
+} else {
+  const index = Number(process.argv[2])
+  assert.ok(Number.isInteger(index) && index >= 0 && index < count, 'Invalid shard index')
+  const shard=shards[index]
+  console.log(`Regression shard ${index+1}/${count}: ${shard.files.length} files, estimated ${shard.seconds}s`)
+  console.log(shard.files.join('\n'))
+  const result=spawnSync(process.execPath,['--test','--test-reporter=tap','--test-concurrency=1',...shard.files.map(name=>fileURLToPath(new URL(name,root)))],{stdio:'inherit'})
+  if(result.error) throw result.error
+  process.exitCode=result.status??1
+}

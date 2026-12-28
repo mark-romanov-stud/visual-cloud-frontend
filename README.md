@@ -69,6 +69,8 @@ npx playwright install chromium
 
 For component and full frontend regression commands, see [testing and acceptance](docs/ACCEPTANCE.md). The repository includes isolated component tests, domain and contract checks, browser workflows, a connected production artifact smoke and a CI secret scan. Production demo smoke tests are available on the separate demo branch.
 
+CI checks TypeScript once, builds both production variants, runs contracts and artifact smoke once, and runs the complete root-level browser/component test inventory in three parallel, isolated, balanced shards. Each test file executes exactly once; the existing `verify` check succeeds only if the build and every browser shard succeed. Local HTTP mock parity runs once on the third shard. Use `node tests/run-regression-shard.mjs --list 3` to inspect assignment; `npm test` remains the full serial local regression.
+
 ## Documentation
 
 - [Usage and user journeys](docs/USAGE.md)

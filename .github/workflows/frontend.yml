@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -25,8 +25,11 @@ jobs:
       - run: npm ci --include=dev
       - run: npm run lint
       - run: npm run test:acceptance:offline
-      - run: npm run build
-      - run: npm run build:connected
+      - run: npm run check
+      # Both bundles use the same TypeScript inputs; check them once, then bundle both.
+      - run: npx --no-install vite build
+      - run: npx --no-install vite build --config vite.connected.config.mjs
+      - run: node --test --test-reporter=tap tests/contracts/*.test.mjs
       - run: npx playwright install --with-deps chromium
       - run: npm run visual:self-test
       - name: Connected production artifact smoke and isolated harness compatibility
@@ -42,10 +45,32 @@ jobs:
           done
           curl -fsS "$VCP_CONNECTED_DIST_ORIGIN" >/dev/null
           node --test --test-concurrency=1 tests/build/*.test.mjs
-      - name: Component, contract and browser regression
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npx playwright install --with-deps chromium
+      - name: Component and browser regression
         env:
           VCP_TEST_URL: http://127.0.0.1:5174
           VCP_HTTP_TEST_URL: http://127.0.0.1:5173
+          VITE_AUTH_ORIGIN: http://127.0.0.1:5173
+          VITE_WORKFLOWS_ORIGIN: http://127.0.0.1:5173
+          VITE_UPLOADS_ORIGIN: http://127.0.0.1:5173
+          VITE_RUNS_ORIGIN: http://127.0.0.1:5173
         run: |
           npm run dev:mock:legacy -- --port 5174 --strictPort > mock.log 2>&1 &
           mock_server=$!
@@ -58,8 +83,9 @@ jobs:
           done
           curl -fsS "$VCP_TEST_URL" >/dev/null
           curl -fsS "$VCP_HTTP_TEST_URL" >/dev/null
-          npm test
+          node tests/run-regression-shard.mjs ${{ matrix.shard }} 3
       - name: Local HTTP mock and connected UI parity
+        if: matrix.shard == 2
         env:
           VCP_MOCK_PARITY_URL: http://127.0.0.1:5175
         run: |
@@ -71,7 +97,24 @@ jobs:
             sleep 1
           done
           curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null
-          node --test --test-concurrency=1 tests/parity/*.test.mjs
+          node --test --test-reporter=tap --test-concurrency=1 tests/parity/*.test.mjs
+
+  # Keep the existing required check name and fail closed if any shard is
+  # cancelled, skipped, or fails. The secret scan remains an independent check.
+  verify:
+    runs-on: ubuntu-24.04
+    needs: [build, browser]
+    if: always()
+    timeout-minutes: 2
+    steps:
+      - name: Require all frontend verification jobs
+        env:
+          BUILD: ${{ needs.build.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          echo "Build: $BUILD; browser: $BROWSER"
+          test "$BUILD" = success
+          test "$BROWSER" = success
 
   secrets:
     runs-on: ubuntu-24.04
