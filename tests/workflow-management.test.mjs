@@ -88,12 +88,15 @@ test('VCP-11-01 · mock search, sort, rename persists, and archive preserves sav
   assert.equal(await page.getByRole('button', { name: 'Open ' + secondName, exact: true }).count(), 0)
   await search.fill('')
 
-  await page.getByRole('combobox', { name: 'Sort loaded workflows' }).selectOption('name')
+  await page.getByRole('button',{name:'List view',exact:true}).click()
+  await page.getByRole('button',{name:'Sort loaded workflows',exact:true}).click()
+  await page.getByRole('menuitemradio',{name:'Name A–Z',exact:true}).click()
   const rowsByName = await page.getByRole('table', { name: 'Saved workflows' }).locator('tbody tr').allTextContents()
   const alphaIndex = rowsByName.findIndex(text => text.includes(firstName))
   const zuluIndex = rowsByName.findIndex(text => text.includes(secondName))
   assert.ok(alphaIndex >= 0 && zuluIndex >= 0 && alphaIndex < zuluIndex)
-  await page.getByRole('combobox', { name: 'Sort loaded workflows' }).selectOption('newest')
+  await page.getByRole('button',{name:'Sort loaded workflows',exact:true}).click()
+  await page.getByRole('menuitemradio',{name:'Newest first',exact:true}).click()
   const rowsNewest = await page.getByRole('table', { name: 'Saved workflows' }).locator('tbody tr').allTextContents()
   assert.ok(rowsNewest.findIndex(text => text.includes(secondName)) < rowsNewest.findIndex(text => text.includes(firstName)))
 
@@ -126,8 +129,9 @@ test('VCP-11-01 · mock search, sort, rename persists, and archive preserves sav
   assert.equal(version.graph.nodes[0].title, 'Export')
   assert.equal(second.workflow.id === first.workflow.id, false)
   await page.goto(origin + '/runs/' + runId)
-  await page.getByText('Exact saved version v' + first.version.version, { exact: false }).waitFor()
-  await page.getByRole('status', { name: 'Run status' }).getByText('Succeeded', { exact: true }).waitFor()
+  await page.locator('.run-summary-details > summary').click()
+  await page.locator('.run-summary-details').getByText('v' + first.version.version + ' · ', {exact:false}).waitFor()
+  await page.getByRole('status', { name: 'Run status' }).getByText('Completed', { exact: true }).waitFor()
 })
 
 test('VCP-11-01 · HTTP mode hides management controls and sends no mutation', async t => {
@@ -153,7 +157,7 @@ test('VCP-11-01 · HTTP mode hides management controls and sends no mutation', a
   await page.goto(httpOrigin + '/workflows')
   await page.getByRole('heading', { name: 'My workflows' }).waitFor()
   assert.equal(await page.getByRole('searchbox', { name: 'Search loaded workflows' }).count(), 0)
-  assert.equal(await page.getByRole('combobox', { name: 'Sort loaded workflows' }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'Sort loaded workflows' }).count(), 0)
   await page.getByRole('button', { name: /^Actions for / }).first().click()
   assert.equal(await page.getByRole('menuitem', { name: 'Rename', exact: true }).count(), 0)
   assert.equal(await page.getByRole('menuitem', { name: 'Archive', exact: true }).count(), 0)

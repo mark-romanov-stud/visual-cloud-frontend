@@ -2,29 +2,27 @@ import { createTheme } from '@mui/material'
 
 import type { ThemeMode } from '../shared/ui/theme-mode'
 
-const palettes = {
-  light: {
-    background: { default: '#ffffff', paper: '#ffffff' },
-    primary: { main: '#08794f', contrastText: '#ffffff' },
-    text: { primary: '#1c1c1d', secondary: '#616166' },
-    divider: '#e2e2e5',
-    success: { main: '#08774c' }, error: { main: '#b32931' },
-    warning: { main: '#805500' }, info: { main: '#245a9a' },
-  },
-  dark: {
-    background: { default: '#171717', paper: '#1d1d1d' },
-    primary: { main: '#54dba2', contrastText: '#0c251b' },
-    text: { primary: '#f5f5f5', secondary: '#ababaf' },
-    divider: '#414143',
-    success: { main: '#57dba3' }, error: { main: '#ff9994' },
-    warning: { main: '#e7c485' }, info: { main: '#a8c9ee' },
-  },
-} as const
+import { foundationFontFamily, foundationTokens } from './foundation-tokens'
+
+function palette(mode: ThemeMode) {
+  const tokens = foundationTokens[mode]
+  return {
+    mode,
+    background: { default: tokens['--canvas'], paper: tokens['--panel'] },
+    primary: { main: tokens['--primary'], contrastText: tokens['--on-primary'] },
+    text: { primary: tokens['--text'], secondary: tokens['--muted'] },
+    divider: tokens['--line'],
+    action: { hover: tokens['--hover'], selected: tokens['--selected'] },
+    success: { main: tokens['--success'] }, error: { main: tokens['--danger'] },
+    warning: { main: tokens['--warning'] }, info: { main: tokens['--info'] },
+  }
+}
 
 export const themes = Object.fromEntries((['light', 'dark'] as const).map(mode => [mode, createTheme({
-  palette: { mode, ...palettes[mode] },
+  palette: palette(mode),
   typography: {
-    fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    fontFamily: foundationFontFamily,
+    h1: { fontSize: 'var(--heading-size)', fontWeight: 650, lineHeight: 1.24 },
     fontSize: 13,
     button: { textTransform: 'none', fontWeight: 600 },
   },
@@ -35,6 +33,11 @@ export const themes = Object.fromEntries((['light', 'dark'] as const).map(mode =
     } } },
     MuiIconButton: { styleOverrides: { root: {
       '@media (pointer: coarse), (max-width: 689px)': { minHeight: 44, minWidth: 44 },
+    } } },
+    MuiMenuItem: { styleOverrides: { root: {
+      '&:hover': { backgroundColor: 'var(--menu-hover)' },
+      '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': { backgroundColor: 'var(--menu-selected)' },
+      '&.Mui-focusVisible:not(.Mui-selected)': { backgroundColor: 'var(--menu-hover)' },
     } } },
     MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
   },

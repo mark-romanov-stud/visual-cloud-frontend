@@ -1,31 +1,45 @@
 import { Background, Controls, Handle, Position, ReactFlow, type Node, type NodeProps } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Panel } from '../shared/ui';
+import { OperationIcon, Panel } from '../shared/ui';
+import { useThemeMode } from '../shared/ui/theme-mode';
+import { Check, X, Minus, AlertCircle } from 'lucide-react';
+import { operationIcons } from '../shared/ui';
 import type { RunSnapshot } from './model';
-import { RunStatus, statusName } from './presentation';
+import { orderedRunNodeIds, RunStatus, statusName } from './presentation';
 
 type RunNodeAction = {
   title: string;
   status: string;
   reason?: string | null;
+  selected?: boolean;
   open: (element: HTMLElement) => void;
 };
 
 type TileNode = Node<RunNodeAction, 'run'>;
 
-function RunNodeButton({ id, data, mobile = false }: { id: string; data: RunNodeAction; mobile?: boolean }) {
+function RunNodeButton({ id, data, mobile = false, compact = false }: { id: string; data: RunNodeAction; mobile?: boolean; compact?: boolean }) {
+  // A run snapshot has no authoritative operation code. Exact canonical labels
+  // get a decorative operation icon, while arbitrary custom titles stay neutral.
+  const possibleCode = data.title.toLowerCase();
+  const code = operationIcons.has(possibleCode) ? possibleCode : 'unknown';
+  const StatusIcon = data.status === 'SUCCEEDED' ? Check : data.status === 'FAILED' ? AlertCircle
+    : data.status === 'CANCELLED' ? X : data.status === 'SKIPPED' ? Minus : undefined;
   return <button
-    className={`nodrag nopan run-tile run-tile--${data.status.toLowerCase()}`}
+    className={`nodrag nopan run-tile run-tile--${data.status.toLowerCase()}${compact ? ' run-tile--compact' : ''}`}
+    data-operation={code}
+    title={`${data.title} · ${statusName(data.status)}${data.reason ? ' · ' + data.reason : ''}`}
     type="button"
     data-run-node={mobile ? undefined : id}
     data-mobile-run-node={mobile ? id : undefined}
     data-node-status={data.status}
     onClick={event => data.open(event.currentTarget)}
     aria-label={`${data.title} · ${statusName(data.status)}`}
+    aria-pressed={data.selected}
   >
-    <strong>{data.title}</strong><RunStatus value={data.status} />
-    {data.reason && <span className="run-step-reason">{data.reason}</span>}
-    {data.status === 'RUNNING' && <span className="run-step-progress" aria-hidden="true" />}
+    {compact && <span className="run-operation-icon" aria-hidden="true"><OperationIcon code={code} />{StatusIcon && <span className="run-operation-mark"><StatusIcon size={10} strokeWidth={3} /></span>}</span>}
+    {!compact && <><strong>{data.title}</strong><RunStatus value={data.status} /></>}
+    {data.reason && !compact && <span className="run-step-reason">{data.reason}</span>}
+    {data.status === 'RUNNING' && !compact && <span className="run-step-progress" aria-hidden="true" />}
   </button>;
 }
 
@@ -39,15 +53,17 @@ function RunTile({ id, data }: NodeProps<TileNode>) {
 
 const nodeTypes = { run: RunTile };
 
-export function SavedGraph({ snapshot, open }: {
-  snapshot: RunSnapshot; open: (nodeId: string, element: HTMLElement) => void;
+export function SavedGraph({ snapshot, open, selectedId }: {
+  snapshot: RunSnapshot; selectedId?: string | null; open: (nodeId: string, element: HTMLElement) => void;
 }) {
+  const { mode } = useThemeMode();
   const stateById = new Map(snapshot.states.map(state => [state.nodeId, state]));
   const nodes: TileNode[] = snapshot.workflow.nodes.map(node => ({
     id: node.id, type: 'run',
     position: { x: node.x, y: node.y },
     data: {
       title: node.title,
+      selected: node.id === selectedId,
       status: stateById.get(node.id)?.status ?? 'PENDING',
       reason: stateById.get(node.id)?.reason,
       open: element => open(node.id, element),
@@ -57,22 +73,15 @@ export function SavedGraph({ snapshot, open }: {
 
   // Use the compact ordered chain only if saved edges form a single linear path.
   // Nonlinear graphs retain their saved topology rather than implying serial execution.
-  const inbound = new Set(edges.map(edge => edge.target));
-  const roots = nodes.filter(node => !inbound.has(node.id));
-  const steps: TileNode[] = [];
-  if (roots.length === 1 && edges.length === nodes.length - 1) {
-    let next: TileNode | undefined = roots[0];
-    while (next && !steps.includes(next)) {
-      steps.push(next);
-      const outgoing = edges.filter(edge => edge.source === next?.id);
-      next = outgoing.length === 1 ? nodes.find(node => node.id === outgoing[0].target) : undefined;
-    }
-  }
-  const linear = steps.length === nodes.length && nodes.length > 0;
-  return <Panel as="section" className="run-graph-panel" aria-label="Saved workflow graph">
-    {linear ? <ol className="run-step-chain" aria-label="Workflow steps">
-      {steps.map(({ id, data }) => <li key={id}><RunNodeButton id={id} data={data} /></li>)}
-    </ol> : <>
+  const ordered = orderedRunNodeIds(snapshot);
+  const steps = ordered?.map(id => nodes.find(node => node.id === id)!) ?? [];
+  const linear = ordered !== null;
+  return <Panel as="section" className={`run-graph-panel${linear ? ' run-graph-panel--compact' : ''}`} aria-label="Saved workflow graph">
+    {linear ? <>
+    <ol className="run-step-chain" aria-label="Workflow steps">
+      {steps.map(({ id, data }) => <li key={id} data-step-status={data.status}><RunNodeButton id={id} data={data} compact /></li>)}
+    </ol>
+    </> : <>
     <div className="run-graph">
       <ReactFlow<TileNode>
         nodes={nodes}
@@ -86,7 +95,7 @@ export function SavedGraph({ snapshot, open }: {
         fitView
         fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
         proOptions={{ hideAttribution: true }}
-        forceColorMode="dark"
+        className={mode === 'dark' ? 'dark' : undefined}
       >
         <Background gap={18} size={1} color="var(--line)" />
         <Controls showInteractive={false} />

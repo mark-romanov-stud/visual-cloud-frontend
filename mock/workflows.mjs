@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
+import { invalidImageParameters } from './parity-image-catalog.mjs'
 
 export const now = () => new Date().toISOString()
 
 function mapParams(operation, value) {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return []
+  if (operation.input_kind === 'IMAGE') return invalidImageParameters(operation,value)
   const spec = operation.parameter_contract
   const invalid = Object.entries(spec.properties).filter(([key, validator]) => {
     const input = value[key]
@@ -26,6 +28,7 @@ export function validateGraph(graph, operations) {
   }
   const fields = []
   const nodeIds = new Set()
+  const operationByNode = new Map()
   for (const [index, node] of nodes.entries()) {
     const path = 'graph.nodes[' + index + ']'
     if (typeof node?.client_id !== 'string' || !node.client_id || nodeIds.has(node.client_id) ||
@@ -40,6 +43,7 @@ export function validateGraph(graph, operations) {
       fields.push({ path, node_client_id: node.client_id, code: 'GRAPH_INVALID', message: 'Select an operation from the catalog.' })
       continue
     }
+    operationByNode.set(node.client_id,operation)
     if (typeof node.parameters !== 'object' || node.parameters === null || Array.isArray(node.parameters)) {
       fields.push({ path: path + '.parameters', node_client_id: node.client_id, code: 'PARAMETERS_INVALID', message: 'Enter valid parameters.' })
     } else {
@@ -58,6 +62,10 @@ export function validateGraph(graph, operations) {
       fields.push({ path: 'graph.edges[' + index + ']', code: 'GRAPH_INVALID',
         message: 'Connect each block once in a single directed chain.',
         ...(typeof source === 'string' && typeof target === 'string' ? { edge } : {}) })
+    }
+    const sourceOperation=operationByNode.get(source), targetOperation=operationByNode.get(target)
+    if (sourceOperation && targetOperation && sourceOperation.output_kind!==targetOperation.input_kind) {
+      fields.push({path:'graph.edges['+index+']',code:'GRAPH_INVALID',message:'Block output and input types differ.',edge})
     }
     incoming.add(target)
     outgoing.set(source, target)

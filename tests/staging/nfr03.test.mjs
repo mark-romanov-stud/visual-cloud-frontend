@@ -105,7 +105,7 @@ async function takeSession({ browser, account, chain, out, number, acceptedRuns 
     await startControl(page, submit.runId)
     phase = 'await-rendered-terminal'
     await page.waitForURL(`${origin}/runs/${submit.runId}`, { timeout: 45_000 })
-    await page.getByRole('status', { name: 'Run status' }).getByText(/^(Succeeded|Failed|Cancelled)$/, { exact: true }).waitFor({ timeout: 180_000 })
+    await page.getByRole('status', { name: 'Run status' }).getByText(/^(Completed|Failed|Cancelled)$/, { exact: true }).waitFor({ timeout: 180_000 })
     terminalUiText = await page.getByRole('status', { name: 'Run status' }).innerText()
     terminalStatus = normalizeTerminalStatus(terminalUiText)
     assert.ok(terminalStatus, 'Actual terminal label is not recognized.')
@@ -160,6 +160,8 @@ async function takeSession({ browser, account, chain, out, number, acceptedRuns 
 // Deterministic evaluator self-check, not acceptance evidence, no network/Chromium.
 test('NFR03 evaluator does not reconstruct missing revisions, and conservatively bounds HTTP Date uncertainty', () => {
   assert.equal(normalizeTerminalStatus('✓\nSUCCEEDED'), 'SUCCEEDED')
+  assert.equal(normalizeTerminalStatus('Completed'), 'SUCCEEDED')
+  assert.equal(normalizeTerminalStatus('Not completed'), null)
   assert.equal(normalizeTerminalStatus('!\nFailed'), 'FAILED')
   assert.equal(normalizeTerminalStatus('×\nCancelled'), 'CANCELLED')
   assert.equal(normalizeTerminalStatus('Not succeeded'), null)

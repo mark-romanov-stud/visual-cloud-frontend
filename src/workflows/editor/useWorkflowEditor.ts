@@ -92,7 +92,7 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
           }
           if (!keepRecovered.current) setDraft(previous => loadDraft(previous, workflow.name, inputKind ?? previous.kind, graph, version) ?? previous)
           else if (recovered?.draft.kind === 'IMAGE' && !imageEnabled) {
-            setLoadError('The unsaved draft requires an input type that is not available in this session.')
+            setLoadError('Your unsaved changes require an input type that is not available in this session.')
           }
         }
       } catch (error) {

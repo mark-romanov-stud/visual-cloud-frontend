@@ -25,6 +25,7 @@ export function AdaptivePanel({ open, onClose, labelledBy, children, anchor, max
     anchorOrigin={side ? { vertical: 'center', horizontal: side } : { vertical: 'bottom', horizontal: 'right' }}
     transformOrigin={side ? { vertical: 'center', horizontal: side === 'right' ? 'left' : 'right' } : { vertical: 'top', horizontal: 'right' }}
     slotProps={{ paper: {
+      className: 'shared-adaptive-panel shared-adaptive-panel--popover',
       role: 'dialog', 'aria-modal': true, 'aria-labelledby': labelledBy,
       sx: { width: 'min(420px, calc(100vw - 32px))', maxHeight: 'calc(100dvh - 32px)', borderRadius: '14px' },
     } }}>
@@ -32,9 +33,9 @@ export function AdaptivePanel({ open, onClose, labelledBy, children, anchor, max
   </Popover>
   }
   return <Dialog open={open} onClose={onClose} fullWidth maxWidth={maxWidth} aria-labelledby={labelledBy}
-    slotProps={{ paper: { sx: mobile ? {
-      alignSelf: 'flex-end', margin: 0, borderRadius: '18px 18px 0 0',
-      width: '100%', maxWidth: 'none', maxHeight: 'calc(100dvh - 24px)',
+    slotProps={{ paper: { className: `shared-adaptive-panel${mobile ? ' shared-adaptive-panel--sheet' : ''}`, sx: mobile ? {
+      alignSelf: 'flex-end', margin: 0, borderRadius: '22px 22px 0 0',
+      width: '100%', maxWidth: 'none', maxHeight: 'calc(100dvh - max(24px, env(safe-area-inset-top)))',
       paddingBottom: 'env(safe-area-inset-bottom)',
     } : {} } }}>
     {children}

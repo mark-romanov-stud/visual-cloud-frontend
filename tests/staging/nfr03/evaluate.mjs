@@ -5,8 +5,8 @@ const validNumber = value => typeof value === 'number' && Number.isFinite(value)
 // RunStatus includes an aria-hidden symbol in innerText. The label is the
 // terminal outcome; normalize only the component's known terminal strings.
 export function normalizeTerminalStatus(text) {
-  const match = typeof text === 'string' && text.trim().match(/^(?:[✓!×]\s*)?(SUCCEEDED|FAILED|CANCELLED)$/i)
-  return match ? match[1].toUpperCase() : null
+  const match = typeof text === 'string' && text.trim().match(/^(?:[✓!×]\s*)?(SUCCEEDED|COMPLETED|FAILED|CANCELLED)$/i)
+  return match ? (match[1].toUpperCase() === "COMPLETED" ? "SUCCEEDED" : match[1].toUpperCase()) : null
 }
 
 // A server Date header emitted at an instant in the browser's round trip has

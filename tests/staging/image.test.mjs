@@ -72,17 +72,20 @@ async function createImageWorkflow(page) {
   await page.goto(origin + '/workflows/new')
   const title='IMAGE browser acceptance ' + randomUUID().slice(0, 8)
   await page.getByLabel('Workflow name').fill(title)
-  await page.getByLabel('Input format').selectOption('IMAGE')
+  await page.getByRole('combobox',{name:'Input format',exact:true}).click()
+  await page.getByRole('option',{name:'IMAGE',exact:true}).click()
   assert.equal((await catalog).status(), 200)
   await page.getByRole('button', { name: 'Add first node' }).click()
   await page.getByRole('menuitem', { name: 'Add Resize block', exact: true }).click()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByRole('button', { name: 'Add node', exact: true }).click()
+  await page.getByRole('button', { name: 'Add node', exact: true }).press('Enter')
   await page.getByRole('menuitem', { name: 'Add Export image block', exact: true }).click()
   // PNG export must not expose JPEG quality. Select JPEG for the live run.
-  await page.getByLabel('Output format').selectOption('PNG')
+  await page.getByRole('combobox',{name:'Output format',exact:true}).click()
+  await page.getByRole('option',{name:'PNG',exact:true}).click()
   assert.equal(await page.getByLabel('Quality', { exact: true }).count(), 0)
-  await page.getByLabel('Output format').selectOption('JPEG')
+  await page.getByRole('combobox',{name:'Output format',exact:true}).click()
+  await page.getByRole('option',{name:'JPEG',exact:true}).click()
   await page.getByLabel('Quality', { exact: true }).fill('85')
   await page.waitForFunction(() => document.querySelectorAll('.react-flow__edge').length === 1)
   await evidence(page, '01-image-editor')
@@ -134,7 +137,7 @@ async function downloadImage(page, file, region, expectedFormat, width) {
 }
 
 async function verifyImageRun(page, path, id, input, width, inputFormat, resumed = false) {
-  await page.getByRole('status', { name: 'Run status' }).getByText('Succeeded', { exact: true }).waitFor({ timeout: 120_000 })
+  await page.getByRole('status', { name: 'Run status' }).getByText('Completed', { exact: true }).waitFor({ timeout: 120_000 })
   let sse = await page.evaluate(run => window.__vcpImageEvents.filter(event => event.url.includes(`/runs/${run}/events`)).length, id)
   if (resumed) {
     // Do not start a second A run just because a dev-server reload interrupted
@@ -206,7 +209,7 @@ test('Staging IMAGE Resize/Export, two inputs, SSE, downloads and owner isolatio
     if (existing) {
       assert.match(existing, /^[0-9a-f-]{36}$/i)
       await page.goto(origin + `/runs/${existing}`)
-      await page.getByRole('status', { name: 'Run status' }).getByText('Succeeded', { exact: true }).waitFor()
+      await page.getByRole('status', { name: 'Run status' }).getByText('Completed', { exact: true }).waitFor()
       const snapshot = await readSnapshot(page, existing)
       assert.equal(snapshot.status, 200)
       path = `/workflows/${snapshot.workflowId}/versions/${snapshot.versionId}/launch`

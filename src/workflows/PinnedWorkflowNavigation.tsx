@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useMediaQuery } from '@mui/material'
-import { Pin } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
+import { NavigationIcon } from '../app/NavigationIcon'
 import { Link } from '../app/Link'
 import { getPath } from '../app/location'
 import { useLibraryScope } from './WorkflowLibraryProvider'
@@ -15,9 +16,11 @@ export function PinnedWorkflowNavigation({ collapsed, focused }: { collapsed: bo
   const compact = !phone && (collapsed || focused)
   const trigger = useRef<HTMLButtonElement>(null)
   const [disclosed, setDisclosed] = useState(false)
+  const [expanded, setExpanded] = useState(true)
+  const listId = useId()
   const current = getPath() === '/workflows/pinned'
   if (!pinSupport) return <button type="button" className="workspace-link workspace-disabled" aria-disabled="true" title="Pinned — not available yet">
-    <Pin size={20} aria-hidden="true" /><span className="nav-label">Pinned</span>
+    <NavigationIcon name="pinned" /><span className="nav-label">Pinned</span>
   </button>
 
   const list = <>
@@ -39,17 +42,25 @@ export function PinnedWorkflowNavigation({ collapsed, focused }: { collapsed: bo
     }}>
     <button ref={trigger} type="button" className="workspace-link" aria-label="Pinned" aria-expanded={disclosed}
       aria-current={current ? 'page' : undefined} onFocus={() => setDisclosed(true)} onClick={() => setDisclosed(true)}>
-      <Pin size={20} aria-hidden="true" /><span className="nav-label">Pinned</span>
+      <NavigationIcon name="pinned" /><span className="nav-label">Pinned</span>
     </button>
     {disclosed && <div className="pinned-navigation-popover">
-      <Link to="/workflows/pinned" current={current}>Open pinned library</Link>
+      <Link to="/workflows/pinned" current={current} label="Open pinned library">Pinned workflows</Link>
       {list}
     </div>}
   </div>
   return <div className="pinned-navigation">
-    <Link to="/workflows/pinned" current={current} className="workspace-link" label="Pinned">
-      <Pin size={20} aria-hidden="true" /><span className="nav-label">Pinned</span>
-    </Link>
-    {!phone && list}
+    {phone ? <Link to="/workflows/pinned" current={current} className="workspace-link" label="Pinned">
+      <NavigationIcon name="pinned" /><span className="nav-label">Pinned</span>
+    </Link> : <>
+      <div className="pinned-navigation-heading">
+        <div className="pinned-navigation-controls">
+          <Link to="/workflows/pinned" current={current} className="workspace-link" label="Pinned"><span className="nav-label">Pinned</span></Link>
+          <button type="button" className="pinned-navigation-disclosure" aria-label={expanded ? 'Collapse pinned workflows' : 'Expand pinned workflows'}
+            aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(value => !value)}><ChevronDown size={16} aria-hidden="true" /></button>
+        </div>
+      </div>
+      <div id={listId} hidden={!expanded}>{expanded && list}</div>
+    </>}
   </div>
 }

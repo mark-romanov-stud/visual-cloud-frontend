@@ -1,3 +1,5 @@
+import type { RunSnapshot } from './model';
+
 const statusNames: Record<string, string> = {
   ACCEPTED: 'Accepted',
   PENDING: 'Pending',
@@ -38,10 +40,10 @@ export function statusName(status: string) {
   return statusNames[status] ?? status;
 }
 
-export function RunStatus({ value }: { value: string }) {
+export function RunStatus({ value, completedLabel = false }: { value: string; completedLabel?: boolean }) {
   return <span className={`run-status run-status--${value.toLowerCase()}`}>
     <span aria-hidden="true">{statusMarks[value] ?? '•'}</span>
-    <span>{statusName(value)}</span>
+    <span>{completedLabel && value === "SUCCEEDED" ? "Completed" : statusName(value)}</span>
   </span>;
 }
 
@@ -73,4 +75,21 @@ export function sizeLabel(bytes: number | null) {
 export function costLabel(value: string | null, currency?: string) {
   if (value === null || !currency) return 'No data';
   return `${value.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '.00')} ${currency}`;
+}
+
+// Only a single saved path has a reliable sequential step number.
+export function orderedRunNodeIds(snapshot: RunSnapshot): string[] | null {
+  const { nodes, edges } = snapshot.workflow;
+  if (!nodes.length || edges.length !== nodes.length - 1) return null;
+  const inbound = new Set(edges.map(edge => edge.target));
+  const roots = nodes.filter(node => !inbound.has(node.id));
+  if (roots.length !== 1) return null;
+  const ordered: string[] = [];
+  let current: string | undefined = roots[0].id;
+  while (current && !ordered.includes(current)) {
+    ordered.push(current);
+    const outgoing = edges.filter(edge => edge.source === current);
+    current = outgoing.length === 1 ? outgoing[0].target : undefined;
+  }
+  return ordered.length === nodes.length ? ordered : null;
 }

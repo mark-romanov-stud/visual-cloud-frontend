@@ -22,18 +22,20 @@ async function publish(page, kind, evidence) {
   const draft = page.getByRole('dialog',{name:'New workflow'})
   await draft.getByLabel('Workflow name').fill(name)
   await draft.getByLabel('Input format').selectOption(kind)
-  await draft.getByRole('button',{name:'Create draft'}).click()
+  await draft.getByRole('button',{name:'Continue'}).click()
   await page.getByLabel('Workflow name').waitFor()
   const titles = kind === 'CSV' ? ['Validate','Filter','Transform','Export'] : ['Resize','Export image']
   for(let i=0;i<titles.length;i++){
-    await page.getByRole('button',{name:i===0?'Add first node':'Add node',exact:true}).click()
+    await page.getByRole('button',{name:i===0?'Add first node':'Add node',exact:true}).press('Enter')
     await page.getByRole('menuitem',{name:'Add '+titles[i]+' block',exact:true}).click()
     const settings=page.getByRole('dialog',{name:'Block settings',exact:true})
     await settings.waitFor()
     if(kind==='IMAGE'&&i===1){
-      await settings.getByLabel('Output format').selectOption('PNG')
+      await settings.getByRole('combobox',{name:'Output format',exact:true}).click()
+      await page.getByRole('option',{name:'PNG',exact:true}).click()
       assert.equal(await settings.getByLabel('Quality',{exact:true}).count(),0)
-      await settings.getByLabel('Output format').selectOption('JPEG')
+      await settings.getByRole('combobox',{name:'Output format',exact:true}).click()
+      await page.getByRole('option',{name:'JPEG',exact:true}).click()
       assert.equal(await settings.getByLabel('Quality',{exact:true}).inputValue(),'85')
     }
     await settings.getByRole('button',{name:'Done',exact:true}).click()
@@ -198,7 +200,7 @@ test('FE 2.0 R2 connected acceptance: four CSV, two IMAGE, saved graph, SSE and 
       {label:'csv-empty',input:'input-empty-result.csv',expected:'expected-empty-output.csv',outage:true},
       {label:'csv-invalid',input:'input-invalid.csv',failed:true},
     ])results.push(await runCase(page,csv,scenario,evidence))
-    await page.getByRole('link',{name:'My workflows',exact:true}).click()
+    await page.getByRole('button',{name:'Workflows',exact:true}).click()
     const image=await publish(page,'IMAGE',evidence)
     validateVersion(image,'IMAGE')
     for(const scenario of [

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
-import { Feedback } from '../shared/ui'
+import { Button, DialogActions, DialogContent, DialogTitle, IconButton } from '@mui/material'
+import { X } from 'lucide-react'
+import { AdaptivePanel, Feedback } from '../shared/ui'
 import { ApiError, isMock } from '../api'
 import type { WorkflowCard } from '../contracts/workflows'
 import { manageWorkflow, updateMockWorkflow } from './api'
@@ -94,27 +95,27 @@ export function WorkflowActionDialog({ selection, close, onSuccess, onUnavailabl
     }
   }
 
-  return <Dialog open aria-labelledby="workflow-action-title" onClose={() => !busy && close()}>
-    <form className="wf-dialog" onSubmit={submit}>
-      <DialogTitle id="workflow-action-title">{titles[kind]}</DialogTitle>
+  return <AdaptivePanel open labelledBy="workflow-action-title" onClose={() => !busy && close()}>
+    <form className="wf-dialog wf-library-dialog" onSubmit={submit}>
+      <DialogTitle id="workflow-action-heading" aria-labelledby="workflow-action-title"><span id="workflow-action-title">{titles[kind]}{!nameAction && <span aria-hidden="true">?</span>}</span><IconButton aria-label="Close dialog" disabled={busy} onClick={close}><X size={20} aria-hidden="true" /></IconButton></DialogTitle>
       <DialogContent>
         {nameAction ? <label className="wf-field">Workflow name
           <input autoFocus value={name} onChange={event => setName(event.target.value)} disabled={blocked || Boolean(receiptKey)}
             maxLength={240} aria-required="true" aria-invalid={Boolean(failure && !validManagementName(name))} />
         </label> : kind === 'archive'
-          ? <p>Archive {workflow.name}? The workflow leaves the active list. Saved versions and previous runs stay available.</p>
-          : <p>Restore {workflow.name}? It will return to the active list without a pin.</p>}
+          ? <p>“{workflow.name}” will move to Archived and be unpinned. You can restore it at any time. Saved versions and previous runs stay available.</p>
+          : <p>“{workflow.name}” will return to Active without a pin. You can edit and run it again.</p>}
         {copy && <p className="muted">{receiptKey
           ? 'A previous copy is pending. Check its receipt and safely retry the original request.'
           : 'Copies the selected saved version without files, runs, or pins.'}</p>}
         {failure && <Feedback kind="alert" className="wf-field-error">{failure}</Feedback>}
       </DialogContent>
       <DialogActions>
-        <Button autoFocus={!nameAction} disabled={busy} onClick={close}>Cancel</Button>
-        <Button type="submit" variant="contained" disabled={blocked || !enabled || initialReceipt.kind === 'unavailable'}>
-          {busy ? 'Working…' : copy && receiptKey ? 'Check and retry copy' : buttonLabels[kind]}
+        <Button variant="outlined" autoFocus={!nameAction} disabled={busy} onClick={close}>Cancel</Button>
+        <Button type="submit" variant="contained" aria-label={!busy && !nameAction ? buttonLabels[kind] : undefined} disabled={blocked || !enabled || initialReceipt.kind === 'unavailable'}>
+          {busy ? 'Working…' : copy && receiptKey ? 'Check and retry copy' : kind === 'archive' ? 'Archive' : kind === 'restore' ? 'Restore' : buttonLabels[kind]}
         </Button>
       </DialogActions>
     </form>
-  </Dialog>
+  </AdaptivePanel>
 }

@@ -1,25 +1,28 @@
 # Product design and adaptive layouts
 
-The interface uses a Graphite visual system: restrained neutral surfaces, consistent typographic hierarchy, and status colours paired with readable labels or icons. The layout prioritizes workflow authoring, execution decisions and observable results.
+Visual Cloud uses a Graphite design system with equivalent dark and light palettes, local Inter typography, shared semantic status and operation colours, and reusable controls. Theme selection follows the system preference initially and is persisted locally after a user changes it.
 
-## Device variants
+## Reference and scope
+
+The current design authority is the native [Figma product design](https://www.figma.com/design/IMShhL3fzrFs9o2vAgQDfR/VCP?node-id=2-1121), specifically the Visual Cloud sections 00–07 (Foundations, Components, Authentication, Workspace, Workflow editor, Execution, Research and Mobile) and their Light variants. The D01–D33 and M01–M33 screen families cover the same product flows. Tablet behaviour adapts the design at intermediate widths.
 
 | Device | Layout |
 | --- | --- |
-| Desktop | Full workflow editor with navigation, operation palette, graph and properties inspector. |
-| Tablet | Adapted editor and touch controls in portrait and landscape layouts. |
-| Phone | Compact navigation and a saved-workflow flow for file selection, forecast, execution and result inspection. |
+| Desktop | Expanded/collapsed workspace rail (218/64 px); focused editor, launch and run routes with graph and contextual inspector. |
+| Tablet | Compact workspace rail at intermediate breakpoints; adaptive graph, contextual inspector and touch controls. |
+| Phone | Bottom workspace navigation; focused routes use a vertical step chain and contextual controls without the persistent workspace dock. |
 
-The same colours, type scale and interaction patterns are used across device variants. Loading, error, empty and completion states are included in the mockups.
+Both themes use the same component structure and interaction semantics. Screen content is driven by actual API capability, not by illustrative values in the design. Archived workflows are distinct from deletion; restore is supported, but copying archived workflows is not exposed while the backend rejects that operation. Unsaved editor changes remain local until saved; there is no separate public draft catalogue.
 
-## Design resources
+## Verification
 
-- [Figma product design](https://www.figma.com/design/IMShhL3fzrFs9o2vAgQDfR/VCP?node-id=2-1121)
-- [Desktop mockups](design/desktop-contact-sheet.png) (1440 × 900)
-- [Phone mockups](design/mobile-contact-sheet.png) (390 × 844 and 360 × 800)
-- [Tablet mockups](design/tablet-contact-sheet.png) (820 × 1180 and 1180 × 820)
-- [Native Figma design package](design/native-figma-generator.zip): organized editable frame generator; 82 frames, 10 component sets, 83 variants and 37 local variables, plus 25 separate implementation evidence screenshots.
+Visual regression uses deterministic local HTTP fixtures and actual browser captures at 1440 × 900, 834 × 1194 and 390 × 844 in both themes. Reference comparisons require independently exported native Figma frames; a captured screenshot is not an approved baseline. See the [visual test instructions](../tests/visual/README.md) for capture, exact comparison, review and explicit golden approval. Functional and accessibility verification remains independent of image comparison. See [verification and acceptance](ACCEPTANCE.md) for previous measured evidence and limitations.
 
-The linked design contains the organized product mockups for all three devices, the full component library and a separate implementation-evidence page. The structure was verified in Figma; the repository also contains the editable generator for reproducibility. Reviewer access should be checked when sharing the file. To regenerate the design, extract the package, open an empty Figma Desktop design file and import the supplied manifest from the Development plugin menu.
+## Historical design resources
 
-See [verification and acceptance](ACCEPTANCE.md) for responsive evidence and accessibility limitations.
+These resources document the earlier submission; they are retained for traceability and are not the current alignment authority:
+
+- [Desktop mockups](design/desktop-contact-sheet.png)
+- [Phone mockups](design/mobile-contact-sheet.png)
+- [Tablet mockups](design/tablet-contact-sheet.png)
+- [Previous native Figma generator](design/native-figma-generator.zip)

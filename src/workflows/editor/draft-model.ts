@@ -86,7 +86,7 @@ export function appendBlock(draft: DraftState, operation: Operation, id: string)
   let position = { x: 30, y: 42 }
   while (order.some(node => Math.abs(node.position.x - position.x) < 160 && Math.abs(node.position.y - position.y) < 100)) {
     index += 1
-    position = { x: 30 + (index % 4) * 184, y: 42 + Math.floor(index / 4) * 125 }
+    position = { x: 30 + (index % 5) * 184, y: 42 + Math.floor(index / 5) * 125 }
   }
   const block: Block = {
     id, type: 'operation',

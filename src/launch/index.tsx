@@ -1,4 +1,6 @@
 import { ArrowLeft, Pencil } from 'lucide-react';
+import { isMock } from '../api';
+import { AdvancedInputPreview } from './advanced-input-preview';
 import { Feedback, PageHeader, Panel } from '../shared/ui';
 import { useLaunchController, type LaunchOptions } from './hooks/useLaunchController';
 import { ErrorMessage } from './components/ErrorMessage';
@@ -21,14 +23,16 @@ function LaunchScreen(props: LaunchOptions) {
     <section className="page launch-page" aria-label="Prepare a new run">
       <PageHeader className="launch-header">
         <h1 className="launch-sr-only">Prepare a new run</h1>
-        <button type="button" className="launch-link launch-breadcrumb" disabled={locked}
+        <button type="button" className="launch-link launch-breadcrumb"
           onClick={() => navigate('/workflows')}><ArrowLeft size={18} aria-hidden="true" />Workflows</button>
+        <div className="launch-route-actions">
         {workflow.kind === 'loaded' && (
           <button type="button" className="launch-button launch-edit" disabled={locked}
             onClick={() => navigate(`/workflows/${encodeURIComponent(workflowId)}/edit`)}>
             <Pencil size={15} aria-hidden="true" /> Edit workflow
           </button>
         )}
+        </div>
       </PageHeader>
       {workflow.kind === 'loading' && <Feedback className="panel launch-panel" kind="status">Opening saved workflow…</Feedback>}
       {workflow.kind === 'failed' && (
@@ -45,6 +49,7 @@ function LaunchScreen(props: LaunchOptions) {
           <RunSettingsPanel
             {...{ priority, setPriority, currentForecast, locked, canRun, confirmRun,
               readyFile, forecast, forecastResult, alternative, refreshForecast, notice, run, launch }} />
+          {isMock && workflow.inputKind === 'CSV' && <AdvancedInputPreview />}
         </div>
       )}
     </section>

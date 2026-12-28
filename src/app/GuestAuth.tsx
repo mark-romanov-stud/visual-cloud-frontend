@@ -23,10 +23,10 @@ export function GuestAuth({ path, notice, onSignIn }: { path: string; notice?: s
   const demo = routeAvailability.registration
   const enabled = !isMock && availability === 'enabled'
   if (verification?.path === path) return <MailRequestForm kind="verification" initialEmail={verification.email} initiated={verification.initiated}
-    back={<button type="button" onClick={() => setVerification(null)}>Back to sign in</button>} />
+    back={<button className="auth-back-link" type="button" onClick={() => setVerification(null)}>Back to sign in</button>} />
   if (path === '/register') {
     if (demo) return <DemoRegistrationRoute />
-    if (enabled) return <Registration signIn={<Link to="/login">Back to sign in</Link>} onSuccess={email => {
+    if (enabled) return <Registration signIn={<Link to="/login">Sign in</Link>} onSuccess={email => {
       setVerification({ email, initiated: true, path: '/login' })
       move('/login', true)
     }} />
@@ -38,6 +38,6 @@ export function GuestAuth({ path, notice, onSignIn }: { path: string; notice?: s
   return <SignIn key={path} notice={notice}
     forgotPasswordLink={reset === 'enabled' ? <Link to="/forgot-password">Forgot your password?</Link> : undefined}
     onVerificationRequired={!isMock ? email => setVerification({ email, initiated: false, path }) : undefined}
-    registerLink={enabled || demo ? <Link to="/register">{demo ? 'Create demo account' : 'Create an account'}</Link> : undefined}
+    registerLink={enabled || demo ? <Link to="/register">Sign up</Link> : undefined}
     onSuccess={onSignIn} />
 }

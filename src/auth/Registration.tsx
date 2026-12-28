@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ApiError } from '../api'
+import { ApiError, isLocalMock } from '../api'
 import { mailPauseSeconds, retryAfterSeconds } from './mail-model'
 import { useCooldown } from './useCooldown'
 import { Feedback, LabelledInput } from '../shared/ui'
-import { AuthLayout } from './AuthLayout'
+import { AuthDemoNotice, AuthLayout } from './AuthLayout'
+import { PasswordField } from './PasswordField'
 import { registerAccount } from './registration-api'
 import { registrationFailure, validateRegistration, type RegistrationErrors, type RegistrationField } from './registration-model'
 
@@ -77,21 +78,37 @@ export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSucce
     }
   }
 
-  return <AuthLayout>
+  function fillDemo(form: HTMLFormElement | null) {
+    if (!isLocalMock || !form) return
+    const username = 'sample_' + crypto.randomUUID().slice(0, 8)
+    const password = 'Local-sample-' + crypto.randomUUID()
+    for (const [name, value] of Object.entries({ username, email: username + '@example.invalid', password, confirmPassword: password })) {
+      const field = form.elements.namedItem(name)
+      if (field instanceof HTMLInputElement) field.value = value
+    }
+    setErrors({})
+    setFailure(null)
+  }
+
+  return <AuthLayout inlineDemoNotice>
     <form className="login-form" onSubmit={submit} noValidate aria-busy={submitting}>
       <h1 ref={heading} tabIndex={-1}>Create your account</h1>
-      <LabelledInput label="Email" {...field('email')} type="email" autoComplete="email" />
-      {fieldError('email')}
-      <LabelledInput label="Username" {...field('username')} autoComplete="username" />
+      <div className="auth-labelled-action">
+      <LabelledInput label="Username" {...field('username')} autoComplete="username" placeholder="Your username" />
+      {isLocalMock && <button className="auth-fill-demo" type="button" disabled={submitting} onClick={event => fillDemo(event.currentTarget.form)}>Fill demo data</button>}
+      </div>
       {fieldError('username')}
-      <LabelledInput label="Password" {...field('password')} type="password" autoComplete="new-password" maxLength={1024} />
+      <LabelledInput label="Email" {...field('email')} type="email" autoComplete="email" placeholder="you@example.com" />
+      {fieldError('email')}
+      <PasswordField label="Password" {...field('password')} autoComplete="new-password" maxLength={1024} placeholder="At least 15 characters" />
       {fieldError('password')}
-      <p className="muted">Use at least 15 characters.</p>
-      <LabelledInput label="Confirm password" {...field('confirmPassword')} type="password" autoComplete="new-password" maxLength={1024} />
+      <p className="muted auth-field-hint">Use at least 15 characters.</p>
+      <PasswordField label="Confirm password" {...field('confirmPassword')} autoComplete="new-password" maxLength={1024} placeholder="Re-enter your password" />
       {fieldError('confirmPassword')}
       {failure && <Feedback className="error" kind="alert">{failure}</Feedback>}
       <button className="primary" type="submit" disabled={submitting || remaining > 0}>{submitting ? 'Creating account…' : remaining > 0 ? `Try again in ${remaining}s` : 'Create account'}</button>
-      {signIn}
+      <AuthDemoNotice />
+      <div className="auth-account-prompt"><span>Already have an account?</span>{signIn}</div>
     </form>
   </AuthLayout>
 }

@@ -1,10 +1,9 @@
 import { Feedback, FileCard } from '../../shared/ui';
 import { useId, useRef } from 'react';
-import { FileImage, FileSpreadsheet, RefreshCw, X } from 'lucide-react';
-import { isMock } from '../../api';
+import { FileImage, FileSpreadsheet, FileText, RefreshCw, X } from 'lucide-react';
 import { fileAccept, imageDescription, type InputCapabilities, type InputKind } from '../../contracts/capabilities';
 import type { UploadedFile, UploadIntent } from '../api';
-import { AdvancedInputPreview } from '../advanced-input-preview';
+import sampleCsv from '../../../fixtures/input-valid.csv?raw';
 import { fileLimitLabel, type Recovery, type UploadState } from '../model';
 import { ErrorMessage } from './ErrorMessage';
 
@@ -65,16 +64,18 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
           {!selected ? (
             <button type="button" ref={dropRef} className="launch-button launch-drop" disabled={locked}
               aria-label={imageInput ? 'Choose image' : 'Choose CSV'} onClick={openPicker}>
-              <span className="launch-drop-art" aria-hidden="true"><FileIcon size={42} strokeWidth={1.4} /><small>{inputKind}</small></span>
-              <strong>Drop {imageInput ? 'an image' : 'a CSV'} here or <u>choose a file</u></strong>
-              <span className="muted">{format} · maximum {fileLimitLabel(capabilities.maxUploadBytes)}, inclusive</span>
+              <span className="launch-drop-art" aria-hidden="true"><FileText size={42} strokeWidth={1.35} /><small>{inputKind}</small></span>
+              <span className="launch-drop-desktop">Drop {imageInput ? 'an image' : 'a CSV'} here or <u>choose a file</u></span>
+              <span className="launch-drop-phone">Choose {imageInput ? 'an image' : 'a CSV file'}</span>
+              <span className="muted">Up to {fileLimitLabel(capabilities.maxUploadBytes)}, inclusive</span>
               {imageInput && capabilities.maxImagePixels && <span className="muted">Static images · up to {capabilities.maxImagePixels.toLocaleString('en-US')} decoded pixels</span>}
             </button>
           ) : (
             <FileCard className="launch-file" copyClassName="launch-file-copy"
-              label={<span className="launch-file-name"><FileIcon size={23} aria-hidden="true" />{displayedName}</span>}
-              metadata={`${format} · ${new Intl.NumberFormat().format(displayedSize)} bytes`}
-              status={<Feedback as="span" className={`launch-status ${readyFile ? 'ready' : ''}`} kind="status">{inputStatus}</Feedback>}
+              label={displayedName}
+              icon={<FileIcon size={23} />}
+              metadata={<span className="launch-file-meta">{format} · {new Intl.NumberFormat().format(displayedSize)} bytes{readyFile && <Feedback as="span" className="launch-status ready" kind="status">{inputStatus}</Feedback>}</span>}
+              status={!readyFile && <Feedback as="span" className="launch-status" kind="status">{inputStatus}</Feedback>}
               actions={<div className="launch-file-actions">
                 <button type="button" className="launch-icon-button" disabled={locked} aria-label="Replace file" title="Replace file" onClick={openPicker}>
                   <RefreshCw size={17} aria-hidden="true" />
@@ -85,6 +86,8 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
               </div>} />
           )}
         </div>
+        {!imageInput && !selected && <button type="button" className="launch-link launch-sample" disabled={locked}
+          onClick={() => { if (!locked && !isRunInFlight()) chooseFile(new File([sampleCsv], 'sample.csv', {type:'text/csv'})); }}>Use sample CSV</button>}
         {uploadBusy && (
           <div className="launch-inline">
             {upload.kind === 'uploading' && (
@@ -103,15 +106,12 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
           </>
         )}
         {upload.kind === 'ready' && upload.file.image && <p className="muted launch-expiry">{imageDescription(upload.file.image)}</p>}
-        {upload.kind === 'ready' && (upload.file.expiresAt === null
-          ? <p className="muted launch-expiry">No expiry date provided.</p>
-          : <p className="muted launch-expiry">
+        {upload.kind === 'ready' && upload.file.expiresAt !== null && <p className="muted launch-expiry">
             {readyFile ? 'Available until' : 'Expired'} <time dateTime={new Date(upload.file.expiresAt).toISOString()}>
               {new Date(upload.file.expiresAt).toLocaleString()}
             </time>{!readyFile && '. Choose another file to run.'}
-          </p>)}
+          </p>}
       </section>
-      {isMock && !imageInput && <AdvancedInputPreview />}
     </>
   );
 }

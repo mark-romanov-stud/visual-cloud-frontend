@@ -1,17 +1,22 @@
 .sidebar .pinned-navigation { min-width: 0; width: 100%; }
 .sidebar .pinned-navigation > .workspace-link { width: 100%; }
 .sidebar .pinned-navigation--compact { position: relative; }
-.sidebar .pinned-workflow-names { list-style: none; margin: 0; padding: 2px 6px 6px 16px; max-height: min(220px, 30vh); overflow: auto; }
+.sidebar .pinned-workflow-names { list-style: none; margin: 0; padding: 0 0 6px; max-height: min(220px, 30vh); overflow: auto; }
 .sidebar .pinned-workflow-names a, .sidebar .pinned-navigation-popover > a {
-  display: block; min-height: 36px; padding: 8px; border-radius: 6px;
-  color: var(--text); text-decoration: none; white-space: normal; overflow-wrap: anywhere;
+  display: flex; align-items: center; min-height: 40px; padding: 8px 13px; border-radius: 6px;
+  color: color-mix(in srgb, var(--text) 28%, var(--muted)); text-decoration: none; white-space: normal; overflow-wrap: anywhere;
 }
 .sidebar .pinned-workflow-names a:hover, .sidebar .pinned-navigation-popover > a:hover { background: var(--hover); }
+.sidebar .pinned-navigation-popover .pinned-workflow-names a:hover, .sidebar .pinned-navigation-popover > a:hover { background: var(--menu-hover); }
 .sidebar .pinned-navigation-popover {
-  position: absolute; z-index: 25; left: 100%; top: 0; width: min(240px, calc(100vw - 64px));
-  border: 1px solid var(--line); background: var(--panel); padding: 8px; border-radius: 12px;
+  position: absolute; z-index: 25; left: calc(100% + 19px); top: 9px; box-sizing: border-box; width: min(244px, calc(100vw - 76px));
+  border: 1px solid var(--line); background: var(--raised); padding: 8px 4px; border-radius: 14px; box-shadow: 0 14px 28px #0002;
 }
-.sidebar .pinned-navigation-popover .pinned-workflow-names { padding-left: 0; }
+.sidebar .pinned-navigation-popover .pinned-workflow-names { padding: 0; }
+.sidebar .pinned-navigation-popover > a { min-height: 32px; font-size: 12px; color: var(--muted); }
+.sidebar .pinned-navigation-popover .pinned-workflow-names a { color: var(--text); font-size: 14px; }
+.sidebar .pinned-navigation--compact:has(> .workspace-link[aria-expanded="true"])::after { content: ""; position: absolute; top: 9px; left: 100%; width: 20px; height: 44px; }
+.sidebar .pinned-navigation--compact > .workspace-link[aria-expanded="true"] { background: var(--selected); color: var(--primary); }
 .sidebar .pinned-navigation-status { display: block; padding: 2px 8px; color: var(--muted); font-size: 12px; }
 .sidebar .pinned-navigation-retry { font-size: 12px; margin: 4px; }
 .workspace--focused .sidebar .pinned-navigation { width: auto; }
@@ -22,4 +27,33 @@
   .sidebar .pinned-navigation:hover { min-width: 44px; }
 }
 
-@media (pointer: coarse) { .sidebar .pinned-workflow-names a, .sidebar .pinned-navigation-popover > a { min-height: 44px; } }
+@media (pointer: coarse), (any-pointer: coarse) { .sidebar .pinned-workflow-names a, .sidebar .pinned-navigation-popover > a { min-height: 44px; } }
+/* One row surface with independent navigation and disclosure actions. The divider
+ * remains outside the hover pill, and each action retains its own focus ring. */
+.sidebar .pinned-navigation-heading { min-width: 0; margin-top: 15px; padding-top: 8px; position: relative; }
+.sidebar .pinned-navigation-heading::before, .sidebar .pinned-navigation--compact::before { content: ""; position: absolute; height: 1px; background: var(--line); top: 0; inset-inline: -12px; }
+.workspace--collapsed .sidebar .pinned-navigation--compact::before { inset-inline: -9px; }
+.sidebar .pinned-navigation-controls { display: flex; align-items: stretch; min-width: 0; border-radius: 11px; }
+.sidebar .pinned-navigation-controls:is(:hover, :focus-within) { background: var(--hover); }
+.sidebar .pinned-navigation-controls > .workspace-link { flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 400; padding-inline: 13px; color: var(--muted); }
+.sidebar .pinned-navigation-disclosure { flex: 0 0 34px; display: grid; place-items: center; min-height: 44px; border: 0; background: transparent; color: var(--muted); border-radius: 11px; padding: 0; }
+/* Keep one row-level surface even when the shared workspace-link hover rule
+ * becomes more specific. Link/disclosure still retain independent focus rings. */
+.sidebar .pinned-navigation-controls > :is(.workspace-link, .pinned-navigation-disclosure):is(:hover, [aria-current="page"]),
+.sidebar .pinned-navigation-controls > .workspace-link:not([aria-disabled="true"]):hover { background: transparent; }
+.sidebar .pinned-navigation-controls:has(> .workspace-link[aria-current="page"]) { background: var(--selected); }
+.sidebar .pinned-navigation-controls > .workspace-link[aria-current="page"] { color: var(--text); font-weight: 600; }
+.sidebar .pinned-navigation-controls:is(:hover, :focus-within) > :is(.workspace-link, .pinned-navigation-disclosure) { color: var(--text); }
+.sidebar .pinned-navigation-controls > :is(.workspace-link, .pinned-navigation-disclosure):focus-visible { outline-offset: -3px; }
+.sidebar .pinned-navigation-disclosure svg { transition: transform 160ms ease; }
+.sidebar .pinned-navigation-disclosure[aria-expanded="false"] svg { transform: rotate(-90deg); }
+
+.sidebar .pinned-workflow-names a { font-size: 13px; }
+.sidebar .pinned-navigation--compact { margin-top: 15px; padding-top: 9px; }
+.workspace--focused .sidebar .pinned-navigation--compact { padding-top: 0; margin-top: 0; border: 0; }
+.workspace--focused .sidebar .pinned-navigation--compact::before { display:none; }
+@media (pointer: coarse), (any-pointer: coarse) { .sidebar .pinned-navigation-disclosure { flex-basis: 44px; min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .sidebar .pinned-navigation-disclosure svg { transition: none; } }
+
+/* D12 native light popup uses the white surface rather than the raised rail chip. */
+html[data-theme="light"] .sidebar .pinned-navigation-popover { background: var(--canvas); }

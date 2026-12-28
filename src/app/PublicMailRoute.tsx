@@ -14,7 +14,7 @@ function ForgotPassword() {
     alternate={<Link to="/verify-email">Verify your email</Link>} />
   return <AuthLayout>
     <section className="login-form">
-      <h1>Forgot your password?</h1>
+      <h1>Reset your password</h1>
       <Feedback kind="status">{availability === 'loading' ? 'Checking password reset availability…' : 'Requesting a new password reset email is currently unavailable.'}</Feedback>
       <Link to="/login">Back to sign in</Link>
       <Link to="/verify-email">Verify your email</Link>

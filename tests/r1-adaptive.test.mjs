@@ -55,7 +55,7 @@ test('R1 adaptive matrix: both themes, 9 viewport/orientation pairs, auth/librar
       await noOverflow(page,description+' login')
       await target(page.getByRole('button',{name:'Sign in',exact:true}),description+' signin')
       await target(page.getByLabel('Password',{exact:true}),description+' password')
-      await page.getByRole('link',{name:'Create an account'}).click()
+      await page.getByRole('link',{name:'Sign up'}).click()
       await page.getByRole('heading',{name:'Create your account'}).waitFor()
       await noOverflow(page,description+' registration')
       await target(page.getByRole('button',{name:'Create account',exact:true}),description+' register')
@@ -69,18 +69,40 @@ test('R1 adaptive matrix: both themes, 9 viewport/orientation pairs, auth/librar
       await target(page.getByLabel('Search workflows'),description+' search')
       assert.equal(await page.locator('.sidebar').evaluate(el=>getComputedStyle(el).position),width<690?'fixed':'sticky')
       if(width>=690) {
+        const rail=await page.locator('.sidebar').boundingBox()
+        assert.ok(Math.abs(rail.width-(width<=885?196:218))<1,description+' expanded sidebar width')
         const transition=await page.locator('.nav-collapse svg').evaluate(el=>getComputedStyle(el).transitionDuration)
         assert.equal(transition,'0s',description+' reduced motion')
       }
-      await page.getByRole('button',{name:'Grid view'}).click()
+      if(width<690) {
+        const rail=await page.locator('.sidebar').boundingBox()
+        assert.ok(Math.abs(rail.height-73)<1,description+' dock height')
+        const dock=await page.locator('.sidebar').evaluate(el=>Array.from(el.querySelectorAll('nav .workspace-link, .account-trigger')).map(node=>({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height})))
+        assert.equal(dock.length,4,description+' four dock controls')
+        assert.ok(dock.every(box=>Math.abs(box.width-dock[0].width)<1 && box.width>=44 && box.height>=44),description+' equal touch targets')
+      }
+      const grid=page.getByRole('button',{name:'Grid view',exact:true})
+      const list=page.getByRole('button',{name:'List view',exact:true})
+      // On phones only the alternate view is a visible 44px action. Exercise both
+      // transitions even when a fresh/persisted library is already in Grid.
+      if(await grid.getAttribute('aria-pressed')==='true'){
+        await target(list,description+' list toggle')
+        await list.click()
+        await page.waitForFunction(()=>document.querySelector('[aria-label="List view"]')?.getAttribute('aria-pressed')==='true')
+      }
+      await target(grid,description+' grid toggle')
+      await grid.click()
       await page.getByRole('article',{name:cards[0].name,exact:true}).waitFor()
+      assert.equal(await grid.getAttribute('aria-pressed'),'true')
       await noOverflow(page,description+' grid')
-      await page.getByRole('button',{name:'List view'}).click()
+      await target(list,description+' list toggle')
+      await list.click()
+      await page.waitForFunction(()=>document.querySelector('[aria-label="List view"]')?.getAttribute('aria-pressed')==='true')
       await page.goto(origin+'/research')
       await page.getByRole('heading',{name:'Final B1 result'}).waitFor()
       await noOverflow(page,description+' Research')
       await target(page.getByRole('button',{name:'Export B1 results'}),description+' B1 export')
-      await target(page.getByLabel('Filter B1 by format'),description+' B1 filter')
+      await target(page.getByRole('group',{name:'Filter B1 by format',exact:true}).getByRole('button',{name:'All',exact:true}),description+' B1 filter')
     }
     assert.deepEqual(mutations,[])
     await page.close()

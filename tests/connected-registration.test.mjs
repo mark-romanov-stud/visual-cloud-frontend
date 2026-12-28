@@ -31,7 +31,7 @@ async function mockApi(page, { enabled = true, status = 200, register = () => ({
 }
 async function openForm(page) {
   await page.goto(origin + '/login')
-  await page.getByRole('link', { name: 'Create an account', exact: true }).click()
+  await page.getByRole('link', { name: 'Sign up', exact: true }).click()
   await page.getByRole('heading', { name: 'Create your account' }).waitFor()
   assert.match(page.url(), /\/register$/)
 }
@@ -60,7 +60,7 @@ test('connected registration: validated payload, 204 check-email and separate ex
   assert.equal(requests.length, 0)
   await fill(page)
   await submit(page)
-  await page.getByRole('heading', { name: 'Check your inbox' }).waitFor()
+  await page.getByRole('heading', { name: 'Check your email' }).waitFor()
   assert.equal(await page.getByLabel('Email').inputValue(), 'tester@example.invalid')
   assert.equal(await page.getByRole('button', { name: /Send again in/ }).isDisabled(), true)
   assert.equal(await page.getByLabel('Password', { exact: true }).count(), 0)
@@ -98,7 +98,7 @@ for (const [status, enabled] of [[200, false], [404, false], [503, false]]) {
     const requests = await mockApi(page, { status, enabled })
     await page.goto(origin + '/register')
     await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
-    assert.equal(await page.getByRole('link', { name: 'Create an account' }).count(), 0)
+    assert.equal(await page.getByRole('link', { name: 'Sign up' }).count(), 0)
     assert.equal(await page.getByRole('heading', { name: 'Create your account' }).count(), 0)
     await page.getByLabel('Email').fill('existing@example.invalid')
     await page.getByLabel('Password', { exact: true }).fill('example-password-15')
@@ -137,7 +137,7 @@ test('FE-2.1 / FE-2.3a: light and dark auth, mobile touch targets, theme survive
   await check('dark')
   await page.getByRole('button', { name: 'Switch to light theme' }).click()
   await check('light')
-  await page.getByRole('link', { name: 'Create an account', exact: true }).click()
+  await page.getByRole('link', { name: 'Sign up', exact: true }).click()
   await page.getByRole('heading', { name: 'Create your account' }).waitFor()
   await check('light')
   await page.reload()

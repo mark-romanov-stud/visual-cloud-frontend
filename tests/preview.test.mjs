@@ -43,7 +43,7 @@ async function setup(t, files, { cancelled = false } = {}) {
   })
   const open = async () => {
     await page.goto(origin + '/runs/' + snapshot.run.id)
-    await page.getByRole('status', { name: 'Run status' }).getByText(cancelled ? 'Cancelled' : 'Succeeded', { exact: true }).waitFor()
+    await page.getByRole('status', { name: 'Run status' }).getByText(cancelled ? 'Cancelled' : 'Completed', { exact: true }).waitFor()
   }
   return { page, snapshot, open, requestUrls, reads: () => reads, refreshed: refreshed.promise }
 }
@@ -55,7 +55,10 @@ test('BE-14.7 · CSV preview is lazy, safe text, accessible and preserves downlo
   assert.equal(requestUrls.length, 0)
   const button = page.getByRole('button', { name: 'Preview quoted.csv' })
   await button.click()
-  const dialog = page.getByRole('dialog', { name: 'Preview quoted.csv' })
+  const dialog = page.getByRole('region', { name: 'Preview quoted.csv' })
+  assert.equal(await page.getByRole('dialog').count(),0,'CSV uses an inline region, not a modal')
+  assert.ok(await dialog.evaluate(el=>Boolean(el.closest('.run-file-shell')?.querySelector('[aria-label="Download quoted.csv"]'))))
+  assert.equal(await button.getAttribute('aria-expanded'),'true')
   const rows = dialog.locator('tbody tr')
   await rows.last().waitFor()
   assert.equal(await rows.count(), 4)
@@ -67,6 +70,7 @@ test('BE-14.7 · CSV preview is lazy, safe text, accessible and preserves downlo
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
+  assert.equal(await button.getAttribute('aria-expanded'),'false')
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Preview quoted.csv')
   assert.equal(requestUrls.length, 1)
   const saving = page.waitForEvent('download')
@@ -92,12 +96,13 @@ test('BE-14.7 · 50 records, byte limit, unknown size and unavailable state pref
   }
   assert.equal(requestUrls.length, 0)
   await page.getByRole('button', { name: 'Preview rows-51.csv' }).click()
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByRole('region', {name:'Preview rows-51.csv'})
   await dialog.getByText(/Showing the first 50 records/).waitFor()
   assert.equal(await dialog.locator('tbody tr').count(), 50)
   assert.equal(await dialog.locator('tbody tr').last().locator('td').first().textContent(), '50')
   assert.deepEqual(await dialog.locator('tbody tr td:first-child').allTextContents(), Array.from({ length: 50 }, (_, index) => String(index + 1)))
-  await dialog.getByRole('button', { name: 'Close' }).click()
+  if (await dialog.evaluate(el => el.classList.contains('file-preview-inline'))) await dialog.press('Escape')
+    else await dialog.getByRole('button', { name: 'Close' }).click()
 })
 
 test('BE-14.7 · PNG/JPEG strict verified dimensions, object URL release, mismatches download-only', { timeout: 35_000 }, async t => {
@@ -130,7 +135,8 @@ test('BE-14.7 · PNG/JPEG strict verified dimensions, object URL release, mismat
     await image.evaluate(el => el.decode())
     assert.deepEqual(await image.evaluate(el => [el.naturalWidth, el.naturalHeight]), [width, height])
     assert.equal(await image.evaluate(el => Math.abs(el.width / el.height - el.naturalWidth / el.naturalHeight) < 0.02), true)
-    await dialog.getByRole('button', { name: 'Close' }).click()
+    if (await dialog.evaluate(el => el.classList.contains('file-preview-inline'))) await dialog.press('Escape')
+    else await dialog.getByRole('button', { name: 'Close' }).click()
     await dialog.waitFor({ state: 'hidden' })
     assert.deepEqual(await page.evaluate(() => window.previewUrls.created.filter(url => !window.previewUrls.revoked.includes(url))), [])
   }
@@ -152,7 +158,7 @@ test('BE-14.7 · 404/410 close preview, hide actions and refresh owner metadata'
     await page.getByText(label, { exact: true }).waitFor()
     assert.equal(await page.getByRole('button', { name: 'Preview result.csv' }).count(), 0)
     assert.equal(await page.getByRole('button', { name: 'Download result.csv' }).count(), 0)
-    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.locator('.file-preview-inline').waitFor({ state: 'hidden' })
     await refreshed
     assert.ok(reads() >= 2)
   }
@@ -170,7 +176,7 @@ test('BE-14.7 · response cap and malformed CSV disable preview, keep download',
   for (const name of ['overrun.csv', 'malformed.csv']) {
     await page.getByRole('button', { name: 'Preview ' + name }).click()
     await page.getByRole('button', { name: 'Preview ' + name }).waitFor({ state: 'hidden' })
-    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.locator('.file-preview-inline').waitFor({ state: 'hidden' })
     assert.equal(await page.getByRole('button', { name: 'Download ' + name }).isEnabled(), true)
   }
 })
@@ -181,8 +187,8 @@ test('BE-14.7 · cancelled run retains completed intermediate preview', async t 
   await open()
   const intermediate = page.getByRole('region', { name: 'Intermediate files' })
   await intermediate.getByRole('button', { name: 'Preview intermediate.csv' }).click()
-  await page.getByRole('dialog').locator('tbody tr').last().waitFor()
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  await page.locator('.file-preview-inline').locator('tbody tr').last().waitFor()
+  await page.locator('.file-preview-inline').press('Escape')
   assert.ok(await intermediate.getByRole('button', { name: 'Download intermediate.csv' }).isEnabled())
 })
 
@@ -200,12 +206,14 @@ test('BE-14.7 · close while loading aborts the preview and never publishes late
   await open()
   await page.getByRole('button', { name: 'Preview waiting.csv' }).click()
   await started.promise
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByRole('region', {name:'Preview waiting.csv'})
   await dialog.getByText('Loading preview…').waitFor()
-  await dialog.getByRole('button', { name: 'Close' }).click()
+  if (await dialog.evaluate(el => el.classList.contains('file-preview-inline'))) await dialog.press('Escape')
+    else await dialog.getByRole('button', { name: 'Close' }).click()
   await dialog.waitFor({ state: 'hidden' })
   release.resolve()
   await finished.promise
+  assert.equal(await page.locator('.file-preview-inline').count(), 0)
   assert.equal(await page.getByRole('dialog').count(), 0)
   assert.ok(await page.getByRole('button', { name: 'Preview waiting.csv' }).isEnabled())
 })
@@ -216,9 +224,10 @@ test('BE-14.7 · expiry closes an already displayed preview, hides actions and r
   await page.route('**/api/v1/uploads/*/download', route => route.fulfill({ body: csv, contentType: 'text/csv' }))
   await open()
   await page.getByRole('button', { name: 'Preview expiring.csv' }).click()
-  await page.getByRole('dialog').locator('tbody tr').last().waitFor()
+  await page.locator('.file-preview-inline').locator('tbody tr').last().waitFor()
   await page.getByText('File expired.', { exact: true }).waitFor()
-  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  await page.locator('.file-preview-inline').waitFor({ state: 'hidden' })
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='File expiring.csv')
   assert.equal(await page.getByRole('button', { name: 'Preview expiring.csv' }).count(), 0)
   assert.equal(await page.getByRole('button', { name: 'Download expiring.csv' }).count(), 0)
   await refreshed
@@ -233,6 +242,7 @@ test('BE-14.7 · a 401 preview response clears protected UI through existing ses
   await page.getByRole('button', { name: 'Preview private.csv' }).click()
   await page.getByRole('heading', { name: /welcome back|sign in/i }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Download private.csv' }).count(), 0)
+  assert.equal(await page.locator('.file-preview-inline').count(), 0)
   assert.equal(await page.getByRole('dialog').count(), 0)
 })
 
@@ -258,11 +268,11 @@ test('BE-14.7 · attempt preview uses the selected attempt output and Escape sta
   await page.getByRole('button', { name: 'Filter · Succeeded', exact: true }).click()
   const attempt = page.getByRole('region', { name: 'Execution attempt 1' })
   await attempt.getByRole('button', { name: 'Preview attempt.csv' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Preview attempt.csv' })
+  const dialog = attempt.getByRole('region', { name: 'Preview attempt.csv' })
   await dialog.locator('tbody tr').last().waitFor()
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
-  assert.ok(await page.getByRole('heading', { name: 'Inspect block', exact: true }).isVisible())
+  assert.ok(await page.getByRole('region', { name: 'Inspect block', exact: true }).isVisible())
   assert.ok(await attempt.getByRole('button', { name: 'Download attempt.csv' }).isEnabled())
 })
 
@@ -279,8 +289,23 @@ test('BE-14.7 · oversized error bodies keep authorization status and never beco
       await page.getByText('File unavailable.', { exact: true }).waitFor()
       await refreshed
     }
-    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.locator('.file-preview-inline').waitFor({ state: 'hidden' })
     assert.equal(await page.getByRole('button', { name: 'Preview private.csv' }).count(), 0)
     assert.equal(await page.getByRole('button', { name: 'Download private.csv' }).count(), 0)
   }
+})
+
+
+test('FVA inline expiry does not steal focus after the user leaves preview', {timeout:20_000}, async t=>{
+  const expiry = new Date(Date.now()+5000).toISOString()
+  const {page,open}=await setup(t,[artifact('other-focus.csv',csv.length,{expires_at:expiry})])
+  await page.route('**/api/v1/uploads/*/download',route=>route.fulfill({body:csv,contentType:'text/csv'}))
+  await open(); await page.getByRole('button',{name:'Preview other-focus.csv'}).click()
+  await page.getByRole('region',{name:'Preview other-focus.csv'}).locator('tbody tr').last().waitFor()
+  await page.locator('.run-summary-details > summary').click()
+  await page.locator('.run-summary-details .run-diagnostics > summary').click()
+  const refresh=page.getByRole('button',{name:'Refresh measurements'}); await refresh.focus()
+  await page.getByText('File expired.',{exact:true}).waitFor()
+  await page.getByRole('region',{name:'Preview other-focus.csv'}).waitFor({state:'hidden'})
+  assert.ok(await refresh.evaluate(el=>document.activeElement===el))
 })

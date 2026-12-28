@@ -58,7 +58,9 @@ export class ApiError extends Error {
   }
 }
 
+// Legacy synthetic routes are intentionally distinct from the local connected-contract mock.
 export const isMock = import.meta.env.MODE === 'mock'
+export const isLocalMock = isMock || import.meta.env.MODE === 'mock-parity'
 const origins: Record<Service, string> = {
   auth: import.meta.env.VITE_AUTH_ORIGIN ?? 'http://127.0.0.1:3000',
   workflows: import.meta.env.VITE_WORKFLOWS_ORIGIN ?? 'http://127.0.0.1:3002',
@@ -69,7 +71,7 @@ const origins: Record<Service, string> = {
 let session = new AbortController()
 
 function url(service: Service, path: string) {
-  return (isMock ? '' : origins[service].replace(/\/$/, '')) + '/api/v1' + path
+  return (isLocalMock ? '' : origins[service].replace(/\/$/, '')) + '/api/v1' + path
 }
 
 type RequestOptions = RequestInit & { timeoutMs?: number }

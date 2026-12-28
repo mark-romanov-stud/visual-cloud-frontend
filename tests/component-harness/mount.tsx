@@ -37,25 +37,31 @@ switch (component) {
   }
   case 'shared-ui': {
     const { PageHeader, Panel, LabelledInput, Feedback } = await import('../../src/shared/ui');
-    root.render(<>
+    const { ThemeRoot } = await import('../../src/app/ThemeRoot');
+    await import('../../src/style.css');
+    root.render(<ThemeRoot>
       <PageHeader className="example-heading"><h1>Shared UI</h1></PageHeader>
       <Panel as="section" className="example-panel" aria-label="Example settings">
-        <LabelledInput id="example-email" label="Email" type="email" required />
+        <LabelledInput id="example-email" label="Email" className="example-input" type="email" required />
         <Feedback kind="status">Saving</Feedback>
         <Feedback kind="alert" as="div">Could not save</Feedback>
       </Panel>
-    </>);
+    </ThemeRoot>);
     break;
   }
   case 'shared-chain-file': {
     const { StepChain, FileCard } = await import('../../src/shared/ui');
+    const { ThemeRoot } = await import('../../src/app/ThemeRoot');
+    const { FileSpreadsheet } = await import('lucide-react');
+    await import('../../src/style.css');
     const steps = ['validate','filter','filter','transform','resize','validate','filter','export']
       .map((code,index) => ({ id: String(index), code, label: code }));
-    root.render(<>
+    root.render(<ThemeRoot>
       <StepChain steps={steps} variant="icons" />
       <StepChain steps={steps} />
-      <FileCard label="sample.csv" metadata="CSV · 42 bytes" actions={<button>Download sample</button>} />
-    </>);
+      <FileCard label="sample.csv" icon={<FileSpreadsheet />} metadata="CSV · 42 bytes" status={<span role="status">Available</span>} actions={<button>Download sample</button>} />
+      <FileCard label="legacy.csv" metadata={0} />
+    </ThemeRoot>);
     break;
   }
   case 'adaptive-panel': {
