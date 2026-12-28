@@ -96,7 +96,7 @@ export function WorkflowActionDialog({ selection, close, onSuccess, onUnavailabl
   }
 
   return <AdaptivePanel open labelledBy="workflow-action-title" onClose={() => !busy && close()}>
-    <form className="wf-dialog" onSubmit={submit}>
+    <form className="wf-dialog wf-library-dialog" onSubmit={submit}>
       <DialogTitle id="workflow-action-heading" aria-labelledby="workflow-action-title"><span id="workflow-action-title">{titles[kind]}</span><IconButton aria-label="Close dialog" disabled={busy} onClick={close}><X size={20} aria-hidden="true" /></IconButton></DialogTitle>
       <DialogContent>
         {nameAction ? <label className="wf-field">Workflow name

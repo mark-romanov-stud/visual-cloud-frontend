@@ -75,7 +75,7 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
     </dl>
     {candidates.length > 0 && <>
       <h3>Candidate eligibility</h3>
-      <div className="run-table-wrap">
+      <div className="run-table-wrap" tabIndex={0} aria-label="Candidate eligibility table">
         <table className="run-table">
           <thead><tr><th>Environment</th><th>Eligibility</th><th>Predicted time</th><th>Predicted cost</th><th>Evidence</th></tr></thead>
           <tbody>
@@ -178,16 +178,15 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [runId, nodeId, executionId, executionKey, requestKey, retry]);
 
-  return <div className="page run-page" onKeyDown={event => {
+  return <section className="run-inspector" aria-label="Inspect block" onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented) {
       event.preventDefault();
       close();
     }
   }}>
-    <PageHeader className="run-heading">
+    <PageHeader className="run-inspector-header">
       <div>
-        <p className="run-path">Workflows / {snapshot.workflow.name} / Inspect block</p>
-        <h1>Inspect block</h1>
+        <h2>Inspect block</h2>
         <p className="muted">Run {runId.slice(0, 8)} · Saved version v{snapshot.workflow.version.version} · {node?.title}</p>
       </div>
       <div className="run-facts">
@@ -235,5 +234,5 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
         {details?.decisions.map(decision => <RuntimeDecision key={decision.id} decision={decision} />)}
       </div>
     </div>
-  </div>;
+  </section>;
 }

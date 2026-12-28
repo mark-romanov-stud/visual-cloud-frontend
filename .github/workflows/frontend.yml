@@ -28,6 +28,7 @@ jobs:
       - run: npm run build
       - run: npm run build:connected
       - run: npx playwright install --with-deps chromium
+      - run: npm run visual:self-test
       - name: Connected production artifact smoke and isolated harness compatibility
         env:
           VCP_CONNECTED_DIST_ORIGIN: http://127.0.0.1:4173

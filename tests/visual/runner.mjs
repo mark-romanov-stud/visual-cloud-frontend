@@ -19,6 +19,11 @@ const readJson=async file=>JSON.parse(await readFile(file,'utf8'))
 const writeJson=(file,value)=>writeFile(file,JSON.stringify(value,null,2)+'\n')
 const devices={desktop:{width:1440,height:900},tablet:{width:834,height:1194},phone:{width:390,height:844}}
 const themes=['dark','light']
+// Mac hardware-composited popover edges varied by 1–10 pixels between
+// identical consecutive captures. Software rendering yielded 8/8 zero-diff
+// observations on the same tablet settings screen. Pin this test environment
+// (not product code), and keep the exact RGBA assertion unchanged.
+const launchArgs=['--disable-gpu','--disable-gpu-compositing']
 const args=process.argv.slice(2)
 const command=args.shift()
 function take(name,fallback) {
@@ -46,7 +51,7 @@ function dirtySource(){
   // earlier approval, but all source and fixture inputs must be committed.
   return Boolean(execFileSync('git',['status','--porcelain','--untracked-files=normal','--','.',':(exclude)tests/visual/goldens'],{cwd:root,encoding:'utf8'}).trim())
 }
-const metadata=browser=>({browser:browser.version(),platform:os.platform(),arch:os.arch(),pixelScale:1,locale:'en-US',timezone:'UTC',fixedTime:'2026-11-24T09:04:00Z',fixtureHash:fixtureHash})
+const metadata=browser=>({browser:browser.version(),platform:os.platform(),arch:os.arch(),pixelScale:1,launchArgs,locale:'en-US',timezone:'UTC',fixedTime:'2026-11-24T09:04:00Z',fixtureHash:fixtureHash})
 const fixtureHash=sha(Buffer.concat(await Promise.all(fixtureInputs.map(file=>readFile(path.join(root,file))))))
 const keyPattern=/^(desktop|tablet|phone)-(dark|light)-\d{2}$/
 function checkKey(key){if(!keyPattern.test(key))throw Error('Invalid baseline key '+key);return key}
@@ -112,7 +117,7 @@ if(args.length)throw Error('Unknown arguments: '+args.join(' '))
 await mkdir(output,{recursive:true})
 const reference=referenceArg?parseReferenceManifest(await readFile(path.resolve(referenceArg))):null
 const captured=capturedArg?await readCaptureReport(path.resolve(capturedArg),root):null
-const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE})
+const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE,args:launchArgs})
 const comparator=await browser.newPage()
 const report={mode:command,revision:captured?.provenance.revision??revision(),sourceTree:captured?.provenance.sourceTree??execFileSync('git',['rev-parse','HEAD^{tree}'],{cwd:root,encoding:'utf8'}).trim(),
  dirtySource:captured?false:dirtySource(),environment:captured?.provenance.environment??metadata(browser),note:command==='design'?'Diagnostic only: Figma reference differs from actual data/behavior; pixels are not an acceptance threshold.':'Exact RGBA comparison. Capture never promotes goldens.',results:[]}

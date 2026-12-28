@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api } from '../api'
-import { Feedback, LabelledInput } from '../shared/ui'
-import { AuthLayout } from './AuthLayout'
+import { Feedback } from '../shared/ui'
+import { AuthLayout, AuthStatusIcon } from './AuthLayout'
+import { PasswordField } from './PasswordField'
 import { confirmPasswordReset, confirmVerification } from './mail-api'
 import { describeMailFailure, passwordValidation } from './mail-model'
 import { MailRequestForm } from './MailRequestForm'
@@ -59,7 +60,7 @@ export function ConfirmMailLink({ kind, token, discardToken, back, signIn, reque
     })
   }
 
-  if (complete) return <AuthLayout>
+  if (complete) return <AuthLayout brand={<AuthStatusIcon kind="success" />}>
     <section className="login-form">
       <h1 ref={heading} tabIndex={-1}>{reset ? 'Password changed' : 'Email confirmed'}</h1>
       <Feedback kind="status">{reset ? 'Sign in with your new password.' : 'Your email is verified. You can now sign in.'}</Feedback>
@@ -77,17 +78,17 @@ export function ConfirmMailLink({ kind, token, discardToken, back, signIn, reque
       </section>
     </AuthLayout>
   }
-  return <AuthLayout>
+  return <AuthLayout brand={!reset ? <AuthStatusIcon kind="mail" /> : undefined}>
     <form className="login-form" onSubmit={confirm} noValidate aria-busy={busy}>
-      <h1 ref={heading} tabIndex={-1}>{reset ? 'Reset your password' : 'Confirm your email'}</h1>
-      {!reset && <p className="muted">Confirm this address to activate email sign-in.</p>}
+      <h1 ref={heading} tabIndex={-1}>{reset ? 'Set a new password' : 'Confirm your email'}</h1>
+      {!reset && <p className="muted auth-description">Confirm this address to activate email sign-in.</p>}
       {reset && <>
-        <LabelledInput label="New password" id="reset-password" name="password" type="password" autoComplete="new-password" required
+        <PasswordField label="New password" id="reset-password" name="password" autoComplete="new-password" required placeholder="At least 15 characters"
           disabled={busy} maxLength={1024} onChange={() => setPasswordError(undefined)}
           aria-invalid={Boolean(passwordError)} aria-describedby={passwordError ? 'reset-password-error' : undefined} />
         {passwordError && <Feedback id="reset-password-error" kind="alert" className="error">{passwordError}</Feedback>}
-        <p className="muted">Use at least 15 characters.</p>
-        <LabelledInput label="Confirm password" id="reset-password-repeat" name="repeat" type="password" autoComplete="new-password" required
+        <p className="muted auth-field-hint">Use at least 15 characters.</p>
+        <PasswordField label="Confirm password" id="reset-password-repeat" name="repeat" autoComplete="new-password" required placeholder="Re-enter your password"
           disabled={busy} maxLength={1024} onChange={() => setRepeatError(undefined)}
           aria-invalid={Boolean(repeatError)} aria-describedby={repeatError ? 'reset-password-repeat-error' : undefined} />
         {repeatError && <Feedback id="reset-password-repeat-error" kind="alert" className="error">{repeatError}</Feedback>}

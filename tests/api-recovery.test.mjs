@@ -32,7 +32,7 @@ async function open(t, handlers = {}) {
 for (const [label, raw] of [['SPA HTML', '<html>Not an API response</html>'], ['empty body', '']]) {
   test(`Registration rejects HTTP 200 ${label}`, async t => {
     const page = await open(t, { '/api/v1/auth/register': { status: 200, body: raw, contentType: 'text/html' } })
-    await page.getByRole('link', { name: 'Create an account', exact: true }).click()
+    await page.getByRole('link', { name: 'Sign up', exact: true }).click()
     await page.getByLabel('Email', { exact: true }).fill('test@example.invalid')
     await page.getByLabel('Username', { exact: true }).fill('test_user')
     await page.getByLabel('Password', { exact: true }).fill('example-password-15')
@@ -62,13 +62,13 @@ test('Delayed sign-in hides registration and abandons stale result after navigat
     await route.fulfill({ status: 200, json: session, headers: cors }).catch(() => {})
   } })
   // Registration -> back-to-login populates browser history with both guest routes.
-  await page.getByRole('link', { name: 'Create an account', exact: true }).click()
+  await page.getByRole('link', { name: 'Sign up', exact: true }).click()
   await page.getByRole('link', { name: 'Back to sign in' }).click()
   await page.getByLabel('Email', { exact: true }).fill('test@example.invalid')
   await page.getByLabel('Password', { exact: true }).fill('example-password-15')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await started
-  assert.equal(await page.getByRole('link', { name: 'Create an account', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('link', { name: 'Sign up', exact: true }).count(), 0)
   await page.goBack()
   await page.getByRole('heading', { name: 'Create your account' }).waitFor()
   release()

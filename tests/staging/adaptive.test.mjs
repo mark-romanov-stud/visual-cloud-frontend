@@ -113,7 +113,7 @@ async function runProfile(browser, profile, account, origin, report) {
     await step('Priority Tab focus', () => tabTo(page, priority))
     await step('Enter opens priority menu; Escape restores focus', async () => {
       await priority.press('Enter')
-      const menu = page.getByRole('menu', { name: 'Priority' })
+      const menu = page.getByRole('menu', { name: 'Run mode' })
       await menu.waitFor()
       assert.equal(await menu.getByRole('menuitemradio').count(), 3)
       await page.keyboard.press('Escape')
@@ -131,6 +131,7 @@ async function runProfile(browser, profile, account, origin, report) {
       return { runStatus: 'Succeeded', existingRun: profile.run }
     }, true)
     const activity = page.getByRole('region', { name: 'Run activity' })
+    await activity.locator('.run-summary-details summary').click()
     const inspect = activity.getByRole('button', { name: 'Inspect block', exact: true })
     const download = page.getByRole('region', { name: 'Results', exact: true }).getByRole('button', { name: /^Download / })
     await step('Terminal run overflow', overflow)

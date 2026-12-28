@@ -73,7 +73,7 @@ test('A01 · protected return, safe credentials error, reload and confirmed logo
 
   await page.getByLabel('Workflow name').fill('Unsaved A01 draft')
   const logoutButton = { click: async () => {
-    await page.getByRole('button', { name: 'Profile' }).click()
+    await page.getByRole('button', { name: 'Workspace menu' }).click()
     await page.getByRole('menuitem', { name: 'Log out' }).click()
   } }
   await logoutButton.click()
@@ -133,8 +133,8 @@ for (const endSession of ['logout', 'expired']) {
 
     if (endSession === 'logout') {
       const logout = expectResponse(page, endpoints.logout, 'POST')
-      await page.getByRole('button', { name: 'Profile' }).click()
-    await page.getByRole('menuitem', { name: 'Log out' }).click()
+      await page.getByRole('button', { name: 'Workspace menu', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Log out' }).click()
       assert.equal((await logout).status(), 204)
     } else {
       const probe = expectResponse(page, snapshotUrl, 'GET')
@@ -181,13 +181,42 @@ test('FE-2.2 navigation collapses on library, focused editor preserves draft and
   for(const width of [690,689,390,1440]){
     await page.setViewportSize({width,height:900})
     assert.equal(await draft.inputValue(), 'Responsive draft')
-    assert.equal(await page.locator('.sidebar').evaluate(el=>getComputedStyle(el).position),'relative')
+    assert.equal(await page.locator('.sidebar').count(),0,'Focused editor has no persistent navigation rail')
+    await page.getByRole('button',{name:'Workspace menu'}).waitFor()
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
   }
-  await page.getByRole('button',{name:'Profile'}).click()
+  const workspaceMenu = page.getByRole('button',{name:'Workspace menu'})
+  await workspaceMenu.click()
+  await page.getByRole('menuitem',{name:'My workflows'}).waitFor()
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Workspace menu')
+  await workspaceMenu.click()
   await page.getByRole('menuitem',{name:'Profile'}).click()
   await page.getByRole('dialog',{name:'Profile'}).waitFor()
   await page.getByText('Account editing is not available yet.').waitFor()
   await page.getByRole('button',{name:'Close',exact:true}).click()
   assert.equal(await draft.inputValue(),'Responsive draft')
+})
+
+test('FVA auth · local demo fill is explicit and password visibility does not submit', async t => {
+  const page = await openPage(t)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const logins = []
+  page.on('request', request => { if (request.url() === endpoints.login && request.method() === 'POST') logins.push(request) })
+  await page.goto(origin + '/login')
+  await page.getByRole('button', { name: 'Fill demo data' }).waitFor()
+  await page.getByText('Interactive demo · Use sample credentials only', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Fill demo data' }).click()
+  assert.equal(await page.getByLabel('Email', { exact: true }).inputValue(), 'demo@example.test')
+  const password = page.getByLabel('Password', { exact: true })
+  assert.equal(await password.inputValue(), 'demo-password')
+  await page.getByRole('button', { name: 'Show characters', exact: true }).click()
+  assert.equal(await password.getAttribute('type'), 'text')
+  assert.equal(await page.getByRole('button', { name: 'Hide characters' }).getAttribute('aria-pressed'), 'true')
+  await page.getByRole('button', { name: 'Hide characters', exact: true }).click()
+  assert.equal(await password.getAttribute('type'), 'password')
+  assert.deepEqual(logins, [])
+  const input = await page.getByLabel('Email', { exact: true }).boundingBox()
+  assert.ok(input && Math.abs(input.width - 346) < 1 && input.height >= 48)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
 })

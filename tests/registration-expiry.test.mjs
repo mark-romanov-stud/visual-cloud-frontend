@@ -19,9 +19,9 @@ test('S08 registration demo · mock layout, validation and isolated empty previe
   const requests = []
   page.on('request', request => { if (request.resourceType() !== 'document') requests.push(request.url()) })
   await page.goto(origin + '/login')
-  await page.getByRole('link', { name: 'Create demo account' }).waitFor()
+  await page.getByRole('link', { name: 'Sign up' }).waitFor()
   requests.length = 0
-  await page.getByRole('link', { name: 'Create demo account' }).click()
+  await page.getByRole('link', { name: 'Sign up' }).click()
   assert.match(page.url(), /\/register$/)
   await page.getByRole('heading', { name: 'Registration demo' }).waitFor()
 
@@ -60,7 +60,7 @@ test('S08 registration · unavailable on HTTP and no registration request', { ti
   page.on('request', request => { if (request.resourceType() !== 'document') requests.push(request.url()) })
   await page.goto(httpOrigin + '/login')
   await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
-  assert.equal(await page.getByRole('link', { name: 'Create an account' }).count(), 0)
+  assert.equal(await page.getByRole('link', { name: 'Sign up' }).count(), 0)
   await page.goto(httpOrigin + '/register')
   await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
   assert.equal(await page.getByRole('heading', { name: 'Registration demo' }).count(), 0)

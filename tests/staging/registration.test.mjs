@@ -38,7 +38,7 @@ test('Staging auth smoke: connected feature flags, public routes, and existing c
       return route.continue()
     })
     await page.goto(origin + '/login')
-    await page.getByRole('link', { name: 'Create an account', exact: true }).waitFor()
+    await page.getByRole('link', { name: 'Sign up', exact: true }).waitFor()
     await page.getByRole('link', { name: 'Forgot your password?', exact: true }).waitFor()
     await page.goto(origin + '/verify-email')
     await page.getByRole('heading', { name: 'Verify your email' }).waitFor()

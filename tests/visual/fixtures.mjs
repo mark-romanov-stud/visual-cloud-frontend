@@ -22,6 +22,8 @@ const cards = [
 const session = fixture('session-active')
 session.user = {...session.user, display_name: 'Alex Morgan', username: 'visual_fixture', email:'visual@example.invalid'}
 session.capabilities = {...session.capabilities, workflow_management: true, profile_editing: true}
+// Synthetic, invalid-domain registration data; no real user, mail delivery, or credentials.
+export const visualRegistration = {username:'visual_fixture',email:'visual@example.invalid',password:'Visual-only-password-123!'}
 const csv = await readFile(new URL('../../fixtures/expected-output.csv', import.meta.url))
 const uploadCsv = await readFile(new URL('../../fixtures/input-valid.csv', import.meta.url))
 
@@ -43,6 +45,12 @@ export async function installVisualFixtures(page, origin, { guest = false, run =
     if (method === 'OPTIONS') return route.fulfill({status:204, headers:cors})
     if (p === '/auth/session') return guest ? error('AUTH_REQUIRED',401) : respond(session)
     if (p === '/auth/registration' || p === '/auth/password-reset') return respond({enabled:true})
+    if (p === '/auth/register' && method === 'POST' && guest) {
+      const body=req.postDataJSON()
+      if (body.username!==visualRegistration.username||body.email!==visualRegistration.email||body.password!==visualRegistration.password)
+        return error('INVALID_REQUEST',400)
+      return route.fulfill({status:204,headers:cors})
+    }
     if (p === '/workflows' && method === 'GET') {
       const match = cards.filter(card =>
         (url.searchParams.get('archived_only') === 'true' ? !noArchive && card.archived_at !== null : card.archived_at === null)

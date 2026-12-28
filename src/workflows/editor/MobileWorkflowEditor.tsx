@@ -1,9 +1,10 @@
 import { useId, useRef, useState } from 'react'
 import { Button, DialogActions, DialogContent, DialogTitle, IconButton } from '@mui/material'
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2, Workflow, X } from 'lucide-react'
-import { AdaptivePanel, operationIcons } from '../../shared/ui'
+import { AdaptivePanel, OperationIcon } from '../../shared/ui'
 import { BlockParameters, Field } from './BlockParameters'
 import { fieldDiagnostic } from './diagnostics'
+import { catalogInDisplayOrder } from './catalog'
 import { MAX_BLOCKS } from './draft-model'
 import type { useWorkflowEditor } from './useWorkflowEditor'
 import './mobile-editor.css'
@@ -22,20 +23,20 @@ export function MobileWorkflowEditor({ editor }: { editor: ReturnType<typeof use
   const closeSheet = () => setSheet(null)
 
   return (
-    <section className="wf-mobile-chain" aria-label="Workflow steps">
+    <section className="wf-mobile-chain" data-settings-open={sheet === 'settings'} aria-label="Workflow steps">
+      <div className="wf-mobile-scroll">
       <ol className="wf-mobile-steps" aria-label="Execution order">
         {ordered.map((block, index) => {
-          const Icon = operationIcons.get(block.data.operation?.code ?? '') ?? Workflow
           const invalid = editor.displayNodes.some(node => node.id === block.id && node.data.invalid)
           const title = block.data.title || block.data.operation?.title || 'Untitled step'
           return (
             <li key={block.id}>
-              <button type="button" className="wf-mobile-step"
+              <button type="button" className="wf-mobile-step" data-operation={block.data.operation?.code}
                 aria-label={`Edit ${title}, step ${index + 1}${invalid ? ", needs attention" : ""}`}
                 aria-pressed={current?.id === block.id} aria-haspopup="dialog"
                 data-invalid={invalid || undefined}
                 onClick={() => { editor.selectBlock(block.id); setSheet('settings') }}>
-                <span className="wf-mobile-icon"><Icon size={20} aria-hidden="true" /></span>
+                <OperationIcon code={block.data.operation?.code} />
                 <span className="wf-mobile-step-text">
                   <strong>{title}</strong>
                   <small>{block.data.operation?.title ?? 'Operation'} · Step {index + 1}</small>
@@ -43,7 +44,7 @@ export function MobileWorkflowEditor({ editor }: { editor: ReturnType<typeof use
                 </span>
                 <ChevronRight className="wf-mobile-chevron" size={18} aria-hidden="true" />
               </button>
-              {index < ordered.length - 1 && <span className="wf-mobile-connector" aria-hidden="true"><ArrowDown size={16} /></span>}
+              {index < ordered.length - 1 && <span className="wf-mobile-connector" aria-hidden="true"><span /></span>}
             </li>
           )
         })}
@@ -53,26 +54,27 @@ export function MobileWorkflowEditor({ editor }: { editor: ReturnType<typeof use
         <h2>Start your workflow</h2>
         <p>Add the first operation to build your processing chain.</p>
       </div>}
+      </div>
       <div className="wf-mobile-footer">
-        <span className="muted" aria-live="polite">{ordered.length} / {MAX_BLOCKS} blocks</span>
+        <span className="muted" aria-live="polite">{ordered.length} / {MAX_BLOCKS} nodes</span>
         <Button ref={addButton} variant="outlined" disabled={saving || limitReached} startIcon={<Plus size={18} />}
           aria-haspopup="dialog" onClick={() => setSheet('catalog')}>Add node</Button>
       </div>
 
-      <AdaptivePanel open={sheet !== null && (sheet === 'catalog' || !!current)} onClose={closeSheet} labelledBy={titleId}>
+      <AdaptivePanel open={sheet !== null && (sheet === 'catalog' || !!current)} onClose={closeSheet} labelledBy={titleId + '-text'}>
         <DialogTitle id={titleId} aria-labelledby={titleId + '-text'} className="wf-mobile-sheet-title">
-          <span id={titleId + '-text'}>{sheet === 'catalog' ? `Add node · ${kind}` : `${current?.data.operation?.title ?? 'Node'} settings`}</span>
+          <span id={titleId + '-text'} className={sheet === 'settings' ? 'wf-sr' : undefined}>{sheet === 'catalog' ? `Add node · ${kind}` : `${current?.data.operation?.title ?? 'Node'} settings`}</span>
+          {sheet === 'settings' && <><OperationIcon code={current?.data.operation?.code} /><span className="wf-sheet-operation-name">{current?.data.operation?.title ?? 'Node'}</span></>}
           <IconButton aria-label={sheet === 'catalog' ? 'Close catalog' : 'Close settings'} onClick={closeSheet}><X size={20} /></IconButton>
         </DialogTitle>
         {sheet === 'catalog' ? (
           <DialogContent className="wf-mobile-sheet wf-mobile-catalog">
-            {visibleOperations.map(operation => {
-              const Icon = operationIcons.get(operation.code) ?? Workflow
+            {catalogInDisplayOrder(visibleOperations).map(operation => {
               return <Button key={operation.id} variant="outlined" fullWidth disabled={saving || limitReached}
                 aria-label={`Add ${operation.title} block`}
                 onClick={() => { editor.addBlock(operation); setSheet('settings') }}>
-                <span className="wf-mobile-icon"><Icon size={20} aria-hidden="true" /></span>
-                <span>{operation.title}</span><ChevronRight size={18} aria-hidden="true" />
+                <OperationIcon code={operation.code} />
+                <span className="wf-catalog-item-name">{operation.title}</span><ChevronRight size={18} aria-hidden="true" />
               </Button>
             })}
             {visibleOperations.length === 0 && <p className="muted">No {kind} operations are available.</p>}

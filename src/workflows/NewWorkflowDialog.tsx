@@ -16,7 +16,7 @@ export function NewWorkflowDialog({ capabilities, close, create }: {
     create({ name: name.trim(), kind })
   }
   return <AdaptivePanel open onClose={close} labelledBy="new-workflow-title">
-    <form className="wf-dialog" onSubmit={submit} noValidate>
+    <form className="wf-dialog wf-library-dialog" onSubmit={submit} noValidate>
       <DialogTitle id="new-workflow-title">New workflow</DialogTitle>
       <DialogContent>
         <div className="wf-form-fields">

@@ -1,8 +1,9 @@
-import { Button, DialogActions, DialogContent, DialogTitle, Menu, MenuItem } from '@mui/material'
-import { Plus, Workflow } from 'lucide-react'
+import { Button, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Popover, useMediaQuery } from '@mui/material'
+import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { AdaptivePanel, operationIcons } from '../../shared/ui'
+import { OperationIcon } from '../../shared/ui'
 import type { Operation } from '../api'
+import { catalogInDisplayOrder } from './catalog'
 import { WorkflowCanvas } from './WorkflowCanvas'
 import { WorkflowInspector } from './WorkflowInspector'
 import type { useWorkflowEditor } from './useWorkflowEditor'
@@ -11,6 +12,7 @@ type Controller = ReturnType<typeof useWorkflowEditor>
 type CatalogAnchor = { element: HTMLElement } | { top: number; left: number }
 
 export function DesktopWorkflowEditor({ editor }: { editor: Controller }) {
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [catalog, setCatalog] = useState<CatalogAnchor | null>(null)
   const [settings, setSettings] = useState<HTMLElement | null>(null)
   const [openAfterAdd, setOpenAfterAdd] = useState(false)
@@ -52,7 +54,7 @@ export function DesktopWorkflowEditor({ editor }: { editor: Controller }) {
     requestAnimationFrame(() => addButton.current?.focus())
   }
 
-  return <div className="wf-desktop-editor" ref={surface}>
+  return <div className="wf-desktop-editor" data-settings-open={Boolean(editor.current && settings)} ref={surface}>
     <WorkflowCanvas nodeCount={editor.nodes.length} displayNodes={editor.displayNodes} displayEdges={editor.displayEdges}
       saving={editor.saving} changeNodes={editor.changeNodes} changeEdges={editor.changeEdges}
       connect={editor.connect} openSettings={openSettings} clearSelection={editor.clearSelection}
@@ -69,25 +71,41 @@ export function DesktopWorkflowEditor({ editor }: { editor: Controller }) {
       anchorReference={catalog && 'top' in catalog ? 'anchorPosition' : 'anchorEl'}
       anchorPosition={catalog && 'top' in catalog ? { top: catalog.top, left: catalog.left } : undefined}
       onClose={() => setCatalog(null)}
-      slotProps={{ transition: { onExited: () => {
+      slotProps={{ paper: { className: 'wf-editor-catalog-paper' }, transition: { onExited: () => {
         if (pendingAdd.current) { pendingAdd.current = false; setOpenAfterAdd(true) }
       } } }}>
-      {editor.visibleOperations.map(operation => {
-        const Icon = operationIcons.get(operation.code) ?? Workflow
+      {catalogInDisplayOrder(editor.visibleOperations).map(operation => {
         return <MenuItem key={operation.id} disabled={editor.nodes.length >= 30 || editor.saving}
           aria-label={`Add ${operation.title} block`} onClick={() => add(operation)}>
-          <Icon size={18} aria-hidden="true" />{operation.title}
+          <OperationIcon code={operation.code} size="compact" />{operation.title}
         </MenuItem>
       })}
     </Menu>
-    {editor.current && settings && <AdaptivePanel open onClose={() => setSettings(null)} anchor={settings} placement="side" labelledBy="desktop-block-title">
-      <DialogTitle id="desktop-block-title">Block settings</DialogTitle>
-      <DialogContent>
-        <WorkflowInspector current={editor.current} selectedErrors={editor.selectedErrors} ordered={editor.ordered}
-          saving={editor.saving} changeBlockTitle={editor.changeBlockTitle} changeParameter={editor.changeParameter}
-          removeBlock={removeBlock} moveBlock={editor.moveBlock} />
+    {editor.current && settings && <Popover open transitionDuration={reducedMotion ? 0 : 'auto'} onClose={() => setSettings(null)} anchorEl={settings}
+      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} transformOrigin={{ vertical: 'top', horizontal: 'center' }}
+      marginThreshold={16} slotProps={{ paper: { className: 'wf-desktop-settings-paper', role: 'dialog', 'aria-modal': true,
+        'aria-labelledby': 'desktop-block-title' } }}>
+      <DialogTitle className="wf-desktop-settings-title">
+        <span id="desktop-block-title" className="wf-sr">Block settings</span>
+        <OperationIcon code={editor.current.data.operation?.code} size="compact" />
+        <span className="wf-sheet-operation-name">{editor.current.data.operation?.title ?? 'Block settings'}</span>
+        <IconButton title="Close settings" aria-label="Close settings" onClick={() => setSettings(null)}><X size={18} aria-hidden="true" /></IconButton>
+      </DialogTitle>
+      <DialogContent className="wf-desktop-settings-content">
+        <WorkflowInspector current={editor.current} selectedErrors={editor.selectedErrors}
+          saving={editor.saving} changeBlockTitle={editor.changeBlockTitle} changeParameter={editor.changeParameter} />
       </DialogContent>
-      <DialogActions><Button onClick={() => setSettings(null)}>Done</Button></DialogActions>
-    </AdaptivePanel>}
+      <DialogActions className="wf-desktop-settings-actions">
+        <Button size="small" color="error" startIcon={<Trash2 size={16} aria-hidden="true" />} disabled={editor.saving}
+          onClick={() => currentId && removeBlock(currentId)}>Delete block</Button>
+        <div className="wf-desktop-reorder" role="group" aria-label="Step order">
+          <IconButton title="Move earlier" aria-label="Move earlier" disabled={editor.saving || editor.ordered[0]?.id === currentId}
+            onClick={() => currentId && editor.moveBlock(currentId, -1)}><ArrowUp size={16} aria-hidden="true" /></IconButton>
+          <IconButton title="Move later" aria-label="Move later" disabled={editor.saving || editor.ordered.at(-1)?.id === currentId}
+            onClick={() => currentId && editor.moveBlock(currentId, 1)}><ArrowDown size={16} aria-hidden="true" /></IconButton>
+        </div>
+        <Button variant="contained" className="wf-desktop-done" onClick={() => setSettings(null)}>Done</Button>
+      </DialogActions>
+    </Popover>}
   </div>
 }

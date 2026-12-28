@@ -1,3 +1,5 @@
+import { ArrowLeft, ChevronDown, Check } from 'lucide-react'
+import { FocusedWorkspaceSlot } from '../../app/FocusedWorkspaceSlot'
 import { Button } from '@mui/material'
 import { Feedback, PageHeader } from '../../shared/ui'
 import { fieldDiagnostic } from './diagnostics'
@@ -28,7 +30,7 @@ export function EditorToolbar({ name, workflowId, navigate, loading, loadError, 
   const nameError = fieldDiagnostic(errors, 'name')
   return <PageHeader className="wf-editor-toolbar">
     <div className="wf-editor-path">
-      <button type="button" className="wf-editor-crumb" onClick={() => navigate('/workflows')}>Workflows</button>
+      <button type="button" className="wf-editor-crumb" onClick={() => navigate('/workflows')}><ArrowLeft size={17} aria-hidden="true" />Workflows</button>
       <span aria-hidden="true" className="muted">/</span>
       {workflowId ? <h1>{name || 'Workflow'}</h1> : <>
         <h1 className="wf-sr">{name || 'New workflow'}</h1>
@@ -38,9 +40,11 @@ export function EditorToolbar({ name, workflowId, navigate, loading, loadError, 
             placeholder="Untitled workflow" maxLength={64} aria-invalid={Boolean(nameError)} />
         </label>
       </>}
+      <FocusedWorkspaceSlot />
     </div>
     <div className="wf-editor-toolbar-actions">
-      {!loading && !loadError && <Feedback as="span" className="wf-version" kind="status">
+      {!loading && !loadError && <Feedback as="span" className={`wf-version${!dirty && latest && !saving ? " wf-version--saved" : ""}`} kind="status">
+        {!dirty && latest && !saving && <Check size={14} aria-hidden="true" />}
         {saving ? 'Saving…' : dirty ? 'Unsaved changes' : latest ? `Changes saved · v${latest.version}` : 'New workflow'}
       </Feedback>}
       <label className="wf-format-control">
@@ -49,6 +53,7 @@ export function EditorToolbar({ name, workflowId, navigate, loading, loadError, 
           onChange={event => changeKind(event.target.value as InputKind)}>
           {kinds.map(value => <option key={value} value={value}>{value}</option>)}
         </select>
+        <ChevronDown className="wf-format-chevron" size={16} aria-hidden="true" />
       </label>
       <Button variant="contained" className="wf-editor-save" disabled={loading || !!loadError || saving || blockedName || (!!latest && !dirty && !needsRecovery)}
         onClick={() => void sendSave()}>

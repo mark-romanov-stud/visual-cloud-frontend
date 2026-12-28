@@ -92,6 +92,11 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   .login-form > a { display: inline-flex; align-items: center; justify-self: center; }
   .login-form input:not([type="hidden"]) { font-size: 16px; }
   .MuiButtonBase-root.Mui-focusVisible { outline: 2px solid var(--primary); outline-offset: -3px; }
+  /* An inset indicator must contrast with the button fill, not the surrounding page. */
+  .MuiButton-contained.Mui-focusVisible,
+  .MuiButtonBase-root.run-file-download.Mui-focusVisible,
+  .MuiButtonBase-root.observed-download.Mui-focusVisible,
+  .MuiButtonBase-root.wf-primary-action.Mui-focusVisible:hover { outline-color: currentColor; }
 }
 
 /* Shared primitives; feature styles retain contextual layout and semantics. */
@@ -129,4 +134,3 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 @media (pointer: coarse), (max-width: 689px) {
   .shared-labelled-input:where(:not([type="hidden"])) { min-height: var(--touch-target); font-size: 16px; }
 }
-

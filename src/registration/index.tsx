@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { AuthLayout } from '../auth/AuthLayout'
+import { PasswordField } from '../auth/PasswordField'
 import { Feedback, LabelledInput } from '../shared/ui'
 import type { RegistrationLayoutField } from '../contracts/proposed'
 
@@ -31,7 +32,7 @@ export default function Registration({ brand, signIn }: { brand: ReactNode; sign
     setPreview(true)
   }
 
-  return <AuthLayout brand={brand} showMode>
+  return <AuthLayout brand={brand} showMode demoNotice="Interactive demo · Use fictional values only">
     {preview
       ? <section className="login-form">
         <h1 ref={heading} tabIndex={-1}>Demo workspace</h1>
@@ -42,11 +43,11 @@ export default function Registration({ brand, signIn }: { brand: ReactNode; sign
       : <form className="login-form" onSubmit={submit} autoComplete="off">
         <h1 ref={heading} tabIndex={-1}>Registration demo</h1>
         <p className="muted">Use fictional values only. This preview does not create an account.</p>
-        <LabelledInput label="Email" id={fieldIds.email} inputMode="email" required />
-        <LabelledInput label="Username" id={fieldIds.username} required />
-        <LabelledInput label="Password" id={fieldIds.password} ref={password} type="password" autoComplete="new-password" required
+        <LabelledInput label="Username" id={fieldIds.username} placeholder="Your username" required />
+        <LabelledInput label="Email" id={fieldIds.email} inputMode="email" placeholder="you@example.com" required />
+        <PasswordField label="Password" id={fieldIds.password} ref={password} autoComplete="new-password" placeholder="Choose a password" required
           onChange={() => setMismatch(false)} />
-        <LabelledInput label="Confirm password" id={fieldIds.confirm_password} ref={confirmation} type="password" autoComplete="new-password" required
+        <PasswordField label="Confirm password" id={fieldIds.confirm_password} ref={confirmation} autoComplete="new-password" placeholder="Re-enter your password" required
           aria-invalid={mismatch} aria-describedby={mismatch ? 'demo-password-error' : undefined}
           onChange={() => setMismatch(false)} />
         {mismatch && <Feedback id="demo-password-error" className="error" kind="alert">Passwords do not match.</Feedback>}

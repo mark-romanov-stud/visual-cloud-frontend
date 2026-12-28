@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { ApiError, api, isMock } from '../api'
 import { Diagnostic, Feedback, LabelledInput } from '../shared/ui'
 import { AuthLayout } from './AuthLayout'
+import { PasswordField } from './PasswordField'
 import { decodeSession, type Session } from './session'
 
 export function SignIn({ notice, registerLink, forgotPasswordLink, onSuccess, onVerificationRequired }: {
@@ -49,10 +50,11 @@ export function SignIn({ notice, registerLink, forgotPasswordLink, onSuccess, on
       <h1>Welcome back</h1>
       {notice && <Feedback className="muted" kind="status">{notice}</Feedback>}
       <LabelledInput label="Email" id="email" type="email" autoComplete="username" required disabled={submitting}
-        value={email} onChange={(event) => setEmail(event.currentTarget.value)}
+        value={email} placeholder="you@example.com" onChange={(event) => setEmail(event.currentTarget.value)}
         aria-invalid={invalid} aria-describedby={invalid ? 'login-error' : undefined} />
-      <LabelledInput label="Password" id="password" type="password" autoComplete="current-password" required disabled={submitting}
-        value={password} onChange={(event) => setPassword(event.currentTarget.value)}
+      <PasswordField label="Password" id="password" autoComplete="current-password" required disabled={submitting}
+        labelAction={!submitting && forgotPasswordLink}
+        value={password} placeholder="Enter your password" onChange={(event) => setPassword(event.currentTarget.value)}
         aria-invalid={invalid} aria-describedby={invalid ? 'login-error' : undefined} />
       {failure && <Feedback id="login-error" className="error" kind="alert">
         {invalid ? 'Email or password is incorrect.' : failure.message}
@@ -61,8 +63,14 @@ export function SignIn({ notice, registerLink, forgotPasswordLink, onSuccess, on
       <button className="primary" type="submit" disabled={submitting}>
         {submitting ? 'Signing in…' : 'Sign in'}
       </button>
-      {!submitting && forgotPasswordLink}
-      {!submitting && registerLink}
+      {isMock && !submitting && <button className="auth-fill-demo" type="button" onClick={() => {
+        setEmail('demo@example.test')
+        setPassword('demo-password')
+        setFailure(null)
+      }}>Fill demo data</button>}
+      {!submitting && registerLink && <div className="auth-account-prompt">
+        <span>Don’t have an account?</span>{registerLink}
+      </div>}
     </form>
   </AuthLayout>
 }

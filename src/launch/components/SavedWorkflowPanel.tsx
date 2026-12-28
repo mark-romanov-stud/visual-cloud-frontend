@@ -1,6 +1,6 @@
 import { useId, useState, type MouseEvent } from 'react';
-import { Workflow, X } from 'lucide-react';
-import { AdaptivePanel, operationIcons } from '../../shared/ui';
+import { X } from 'lucide-react';
+import { AdaptivePanel, OperationIcon } from '../../shared/ui';
 import { versionSteps, type WorkflowInfo } from '../model';
 
 interface Props {
@@ -37,14 +37,13 @@ export function SavedWorkflowPanel({ workflow }: Props) {
         {versionSteps(workflow.version).map(([id, label], index) => {
           const node = nodes.get(id);
           const operation = node && operations.get(node.operation_version_id);
-          const Icon = operationIcons.get(operation?.code ?? '') ?? Workflow;
           return (
             <li key={id}>
               <button type="button" className="launch-step" data-operation={operation?.code ?? 'unknown'}
                 aria-label={`Step ${index + 1}: ${label}`} aria-haspopup="dialog"
                 aria-expanded={selection?.id === id} aria-controls={selection?.id === id ? panelId : undefined}
                 title={label} onClick={(event) => inspect(id, event)}>
-                <Icon size={20} aria-hidden="true" />
+                <OperationIcon code={operation?.code} />
                 <span className="launch-sr-only">{label}</span>
               </button>
             </li>

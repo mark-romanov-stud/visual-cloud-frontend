@@ -85,7 +85,7 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
   if (isMock && sort === 'name') visibleItems.sort((a, b) => a.name.localeCompare(b.name))
 
   return (
-    <section className="page wf-page">
+    <section className="page wf-page wf-library-page">
       <PageHeader className="wf-heading">
         <h1 aria-label={section === 'active' ? 'My workflows' : section === 'archive' ? 'Archived workflows' : undefined}>{sectionTitles[section]}</h1>
         {(section === 'active' || (section === 'archive' && managementEnabled)) && <Button size="small" variant="contained"

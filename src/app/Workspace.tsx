@@ -3,6 +3,7 @@ import { ApiError, isMock } from '../api'
 import type { Session } from '../auth/session'
 import type { ProfileUpdater } from '../profile/api'
 import { Feedback, ModeBadge } from '../shared/ui'
+import { FocusedWorkspaceContext } from './FocusedWorkspaceSlot'
 import { WorkspaceNavigation } from './WorkspaceNavigation'
 import { WorkflowLibraryProvider } from '../workflows/WorkflowLibraryProvider'
 import { move, requestNavigation } from './location'
@@ -18,7 +19,8 @@ export function Workspace({ session, path, signOut, updateProfile }: {
   const route = resolveWorkspaceRoute(path)
   const research = route.kind === 'research'
   const historyView = route.kind === 'history'
-  const focused = route.kind === 'editor' || route.kind === 'launch'
+  const focused = route.kind === 'editor' || route.kind === 'launch' || route.kind === 'run'
+  const integratedMenu = focused
 
   useEffect(() => {
     if (acceptedRunId && path !== `/runs/${encodeURIComponent(acceptedRunId)}`) setAcceptedRunId(null)
@@ -46,16 +48,21 @@ export function Workspace({ session, path, signOut, updateProfile }: {
     }
   }
 
+  const navigation = (compact: boolean) => <WorkspaceNavigation session={session} focused={focused} compact={compact}
+    collapsed={!focused && collapsed} toggle={() => setCollapsed(value => !value)}
+    research={research} history={historyView} signingOut={signingOut} logout={logout} updateProfile={updateProfile} />
+
   return <WorkflowLibraryProvider key={session.user.id} ownerId={session.user.id} managementEnabled={session.capabilities.workflowManagement}>
     <div className={focused ? 'workspace workspace--focused' : collapsed ? 'workspace workspace--collapsed' : 'workspace'}>
     <a className="skip" href="#main-content">Skip to content</a>
-    <WorkspaceNavigation session={session} focused={focused} collapsed={!focused && collapsed} toggle={() => setCollapsed(value => !value)}
-      research={research} history={historyView} signingOut={signingOut} logout={logout} updateProfile={updateProfile} />
+    {!integratedMenu && navigation(false)}
     <div className="workspace-main">
-      {isMock && <div className="workspace-demo-indicator"><ModeBadge /></div>}
+      {isMock && !integratedMenu && <div className="workspace-demo-indicator"><ModeBadge /></div>}
       {error && <Feedback className="session-error error" kind="alert">{error}</Feedback>}
       <main id="main-content" tabIndex={-1} key={path}>
-        <WorkspaceRouteView route={route} session={session} acceptedRunId={acceptedRunId} openAcceptedRun={openAcceptedRun} />
+        <FocusedWorkspaceContext.Provider value={integratedMenu ? navigation(true) : null}>
+          <WorkspaceRouteView route={route} session={session} acceptedRunId={acceptedRunId} openAcceptedRun={openAcceptedRun} />
+        </FocusedWorkspaceContext.Provider>
       </main>
     </div>
   </div>

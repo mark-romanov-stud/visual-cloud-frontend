@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { fixture, saved } from './fixtures.mjs'
+import { fixture, saved, visualRegistration } from './fixtures.mjs'
 
 const button = (page, name) => page.getByRole('button', {name, exact:true})
 const heading = (page, name) => page.getByRole('heading', {name, exact:true})
@@ -80,11 +80,42 @@ const row = (n, name, setup, options = {}) => {
  * Gaps must be explicit, not substituted with fabricated states.
  */
 export const states = [
-  row(1,'sign-in',async ({page,go})=>{await go('/login');await heading(page,'Welcome back').waitFor();await page.getByRole('link',{name:'Create an account'}).waitFor()},{guest:true}),
-  row(2,'registration',async ({page,go})=>{await go('/register');await heading(page,'Create your account').waitFor()},{guest:true}),
-  row(3,'email-verification',async ({page,go})=>{await go('/verify-email');await heading(page,'Verify your email').waitFor()},{guest:true, mappingNote:'Public verify page, not simulated verified mailbox.'}),
-  row(4,'forgot-password',async ({page,go})=>{await go('/forgot-password');await heading(page,'Forgot your password?').waitFor()},{guest:true}),
-  row(5,'reset-password',async ({page,go})=>{await go('/reset-password#token='+'A'.repeat(43));await heading(page,'Reset your password').waitFor()},{guest:true}),
+  row(1,'sign-in',async ({page,go})=>{
+    await go('/login')
+    await heading(page,'Welcome back').waitFor()
+    await page.getByRole('link',{name:'Sign up',exact:true}).waitFor()
+    await page.getByRole('link',{name:'Forgot your password?',exact:true}).waitFor()
+  },{guest:true}),
+  row(2,'registration',async ({page,go})=>{
+    await go('/register')
+    await heading(page,'Create your account').waitFor()
+    await page.getByLabel('Username',{exact:true}).waitFor()
+    await button(page,'Create account').waitFor()
+  },{guest:true}),
+  row(3,'email-verification',async ({page,go})=>{
+    await go('/register')
+    await heading(page,'Create your account').waitFor()
+    await page.getByLabel('Username',{exact:true}).fill(visualRegistration.username)
+    await page.getByLabel('Email',{exact:true}).fill(visualRegistration.email)
+    await page.getByLabel('Password',{exact:true}).fill(visualRegistration.password)
+    await page.getByLabel('Confirm password',{exact:true}).fill(visualRegistration.password)
+    await button(page,'Create account').click()
+    await heading(page,'Check your email').waitFor()
+    await page.getByRole('status').getByText('If this address is awaiting verification, an email will be sent.',{exact:true}).waitFor()
+    assert.equal(await page.getByLabel('Email',{exact:true}).inputValue(),visualRegistration.email)
+  },{guest:true,mappingIdentity:'andrey-live-2026-12-28:03:email-verification:v2',mappingNote:'Post-registration verification request using fixture-only HTTP 204; no account or email was created on a real backend.'}),
+  row(4,'forgot-password',async ({page,go})=>{
+    await go('/forgot-password')
+    await heading(page,'Reset your password').waitFor()
+    await button(page,'Send reset link').waitFor()
+  },{guest:true}),
+  row(5,'reset-password',async ({page,go})=>{
+    await go('/reset-password#token='+'A'.repeat(43))
+    await heading(page,'Set a new password').waitFor()
+    await page.getByLabel('New password',{exact:true}).waitFor()
+    await page.getByLabel('Confirm password',{exact:true}).waitFor()
+    assert.equal(new URL(page.url()).hash,'')
+  },{guest:true}),
   row(6,'workflow-library',async context=>{
     await library(context)
     const {page}=context
@@ -144,7 +175,7 @@ export const states = [
   row(20,'launch-step-inspect',async context=>{await launch(context);await context.page.getByRole('button',{name:/^Step 1:/}).click();await context.page.getByRole('dialog').waitFor()}),
   row(21,'run-progress',run,{run:'run-running', mappingNote:'Deterministic fixture snapshot and finite SSE stream; live connection indicator may differ. No live execution.'}),
   row(22,'run-completed',run),
-  row(23,'output-preview',async context=>{await run(context);await context.page.getByRole('button',{name:/^Preview /}).first().click();await context.page.getByRole('dialog').getByRole('region',{name:'CSV preview table'}).waitFor()},{mappingNote:'Fixture CSV content only.'}),
+  row(23,'output-preview',async context=>{await run(context);await context.page.getByRole('button',{name:/^Preview /}).first().click();await context.page.locator('.run-file-shell .file-preview-inline').getByRole('region',{name:'CSV preview table'}).waitFor()},{mappingNote:'Fixture CSV content only.'}),
   row(24,'run-step-details',async context=>{
     await run(context)
     const {node_id:id}=fixture('node-selection-fallback')
@@ -164,8 +195,9 @@ export const states = [
     const details=page.getByRole('region',{name:'CSV · Small / Grouped',exact:true})
     await details.getByText('Evidence source',{exact:true}).waitFor()
     await details.getByText('Both measured ratios are at or below the required threshold.',{exact:true}).waitFor()
-    await details.scrollIntoViewIfNeeded()
-  },{mappingNote:'Verified Figma M28: B1 CSV Small / Grouped workload detail expanded inline, with actual evidence.'}),
+    if(page.viewportSize().width<690)await heading(page,'Auto balanced vs. fixed modes').evaluate(element=>element.scrollIntoView({block:'start'}))
+    else await details.scrollIntoViewIfNeeded()
+  },{mappingNote:'Verified Figma M28: B1 CSV Small / Grouped workload detail expanded inline, scrolled to comparison heading on phone, with actual evidence.'}),
   row(29,'archived-library',archive),
   row(30,'archived-actions',async context=>{await archive(context);await menu(context.page,'Archived workflow');await context.page.getByRole('menuitem',{name:'Restore',exact:true}).waitFor()}),
   row(31,'archive-confirmation',async context=>{await library(context);await menu(context.page);await selectMenu(context.page,'Archive');await button(context.page,'Archive workflow').waitFor()}),

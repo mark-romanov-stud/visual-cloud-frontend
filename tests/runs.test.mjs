@@ -311,6 +311,7 @@ describe('Run browser · mock API', () => {
     unblock.resolve()
   })
 
+  // The text alternative remains available when operation symbols repeat or use custom names.
   // Deterministic browser-side SSE adapter: control headers, malformed frames,
   // reconnects and cursor arguments without depending on backend run timing.
   async function controlledStreams(page) {
@@ -339,6 +340,46 @@ describe('Run browser · mock API', () => {
   }, { snapshot, source })
   const waitRevision = (page, revision) => page.waitForFunction(revision =>
     document.querySelector('.run-page[data-revision]')?.dataset.revision === String(revision), revision)
+
+  test('FVA compact run chain shows ordered repeated title/status text and inline inspector', async t => {
+    const page = await browser.newPage({ viewport: {width:390,height:844}, hasTouch:true })
+    t.after(() => page.close())
+    await login(page.request); await controlledStreams(page)
+    const base = scenario('run-running'), graph = base.workflow.graph
+    const snapshot = {...base, workflow:{...base.workflow, graph:{...graph, nodes:graph.nodes.map((node,index)=>
+      index < 2 ? {...node,title:'Normalize records'} : node)}}}
+    await page.route(endpoint('/runs/' + snapshot.run.id), route => route.fulfill({ json:snapshot }))
+    await page.goto(origin + '/runs/' + snapshot.run.id)
+    const details = page.locator('.run-summary-details'); await details.locator('summary').waitFor()
+    assert.equal(await details.getAttribute('open'),null)
+    await details.locator('summary').tap()
+    const legend = page.locator('.run-step-legend'); await legend.waitFor()
+    assert.deepEqual(await legend.getByRole('listitem').allTextContents(),[
+      'Normalize records · Succeeded','Normalize records · Running','Transform · Pending','Export · Pending',
+    ])
+    assert.equal(await page.getByRole('button',{name:'Normalize records · Succeeded',exact:true}).count(),1)
+    await page.getByRole('button',{name:'Normalize records · Running',exact:true}).tap()
+    const inspector = page.getByRole('region',{name:'Inspect block',exact:true}); await inspector.waitFor()
+    assert.ok(await page.locator('.run-step-chain').isVisible())
+    assert.ok(await inspector.evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('.run-step-chain').getBoundingClientRect().bottom))
+    await page.getByRole('button',{name:'Back to run'}).click()
+    assert.equal(await inspector.count(),0)
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), true)
+  })
+
+  test('FVA terminal disclosure stays open and restores Inspect focus', async t=>{
+    const page=await browser.newPage(); t.after(()=>page.close()); await login(page.request)
+    const snapshot=scenario('run-completed'); await page.route(endpoint('/runs/'+snapshot.run.id),route=>route.fulfill({json:snapshot}))
+    await page.goto(origin+'/runs/'+snapshot.run.id); await runStatus(page,'Succeeded').waitFor()
+    await page.locator('.run-summary-details summary').click()
+    const inspect=page.getByRole('region',{name:'Run activity'}).getByRole('button',{name:'Inspect block',exact:true})
+    await inspect.focus(); await page.keyboard.press('Enter')
+    await page.getByRole('region',{name:'Inspect block',exact:true}).waitFor()
+    await page.getByRole('button',{name:'Back to run',exact:true}).press('Escape')
+    await inspect.waitFor()
+    await page.waitForFunction(()=>document.activeElement?.hasAttribute('data-run-inspect'))
+    assert.equal(await page.locator('.run-summary-details').getAttribute('open'),'')
+  })
 
   test('REV-11 · malformed SSE recovers by validated GET and advances cursor past poison frame', async t => {
     const page = await browser.newPage()
@@ -501,7 +542,9 @@ describe('Run browser · mock API', () => {
     await page.getByText('Cost measurement has not arrived yet').waitFor()
     await waitRevision(page, initial.revision)
     await page.getByRole('button', { name: 'Retry', exact: true }).click()
-    await page.getByText('0.0014 USD', { exact: true }).waitFor()
+    await page.locator('.run-summary-line').getByText('Modeled: 0.0014 USD', { exact: true }).waitFor()
+    await page.locator('.run-summary-details summary').click()
+    await page.locator('.run-summary-details').getByText('0.0014 USD', { exact: true }).waitFor()
     await waitRevision(page, late.revision)
     assert.equal(await page.evaluate(() => window.controlledStreams.length), 0)
     assert.equal(reads, 3)

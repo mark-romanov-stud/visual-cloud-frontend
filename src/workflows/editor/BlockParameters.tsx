@@ -75,11 +75,16 @@ export function BlockParameters({ node, update, errors, disabled }: {
     case 'filter': {
       const operatorError = fieldDiagnostic(errors, 'operator')
       const valueError = fieldDiagnostic(errors, 'value')
-      const operatorLabels: Record<string, string> = { GT: 'Greater than', LT: 'Less than', EQ: 'Equal to' }
+      const operatorLabels: Record<string, { symbol: string; label: string }> = {
+        GT: { symbol: '>', label: 'Greater than' },
+        LT: { symbol: '<', label: 'Less than' },
+        EQ: { symbol: '=', label: 'Equal to' },
+      }
       return (
         <>
+          <div className="wf-filter-fields">
           {textInput('Column', 'column')}
-          <Field label="Comparison" error={operatorError}>
+          <Field label="Operator" error={operatorError}>
             <select
               aria-invalid={Boolean(operatorError)}
               disabled={disabled}
@@ -87,7 +92,7 @@ export function BlockParameters({ node, update, errors, disabled }: {
               onChange={(event) => update('operator', event.target.value)}
             >
               {comparisonOptions(operation).map((option) =>
-                <option key={option} value={option}>{operatorLabels[option] ?? option}</option>)}
+                <option key={option} value={option} aria-label={operatorLabels[option]?.label ?? option}>{operatorLabels[option]?.symbol ?? option}</option>)}
             </select>
           </Field>
           <Field label="Value" error={valueError}>
@@ -99,7 +104,8 @@ export function BlockParameters({ node, update, errors, disabled }: {
               onChange={(event) => update('value', event.target.value)}
             />
           </Field>
-          <p className="muted">Keeps matching rows. No matches produce a valid empty result.</p>
+          </div>
+          <p className="muted wf-filter-help">Keeps matching rows. No matches produce a valid empty result.</p>
         </>
       )
     }

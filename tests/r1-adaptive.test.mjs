@@ -55,7 +55,7 @@ test('R1 adaptive matrix: both themes, 9 viewport/orientation pairs, auth/librar
       await noOverflow(page,description+' login')
       await target(page.getByRole('button',{name:'Sign in',exact:true}),description+' signin')
       await target(page.getByLabel('Password',{exact:true}),description+' password')
-      await page.getByRole('link',{name:'Create an account'}).click()
+      await page.getByRole('link',{name:'Sign up'}).click()
       await page.getByRole('heading',{name:'Create your account'}).waitFor()
       await noOverflow(page,description+' registration')
       await target(page.getByRole('button',{name:'Create account',exact:true}),description+' register')

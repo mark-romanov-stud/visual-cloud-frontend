@@ -26,3 +26,29 @@
   .run-file-actions { flex-shrink: 1; }
   .run-file-actions .MuiButton-root { min-height: var(--touch-target); }
 }
+
+/* FVA-15/23: the CSV preview extends the same output card. */
+.run-file-shell { min-width:0; border: 1px solid var(--line); background: var(--panel); border-radius: 20px; margin-block: 8px; }
+.run-file-shell .run-file-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items:center; gap: 12px; min-height:88px; min-width:0; margin:0; padding: 14px 16px; }
+.run-file-shell .shared-file-icon { width:48px; height:48px; border-radius:13px; }
+.run-file-shell .run-file-label strong { font-size: 15px; line-height: 1.3; }
+.run-file-shell .run-file-label .muted, .run-file-note { font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.run-file-shell .run-file-actions { max-width:none; flex-wrap:nowrap; align-items:center; gap:4px; }
+.run-file-actions .MuiButton-root { width:44px; min-width:44px; height:44px; min-height:44px; padding:0; border-radius:50%; }
+.run-file-actions .run-file-preview { color:var(--muted); }
+.run-file-actions .run-file-download { background:var(--primary); color:var(--on-primary); box-shadow:none; }
+.run-file-actions .run-file-download:hover { background:var(--primary-hover); box-shadow:none; }
+.run-file-actions .run-file-download.Mui-disabled { color:var(--muted); background:var(--raised); }
+.file-preview-inline { border-top: 1px solid var(--line); padding: 12px; display:grid; gap:8px; min-width:0; }
+.file-preview-inline-header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.file-preview-inline-header h3 { font-size:14px; min-width:0; overflow-wrap:anywhere; }
+.file-preview-inline-header .file-preview-close.MuiButton-root { min-width:44px; min-height:44px; color:var(--muted); padding:0; }
+.file-preview-inline .file-preview-scroll { max-height: 240px; border-radius:10px; }
+@media (max-width: 689px) {
+  .run-file-shell .run-file-row { min-height:76px; padding:11px 12px; gap:6px; }
+  .run-file-shell .shared-file-icon { width:40px; height:40px; border-radius:11px; }
+  .run-file-shell .shared-file-main { gap:8px; }
+  .run-file-shell .run-file-actions { gap:2px; }
+  .run-inspector .run-file-shell .run-file-row { grid-template-columns:minmax(0,1fr); }
+  .run-inspector .run-file-actions { justify-content:flex-start; }
+}

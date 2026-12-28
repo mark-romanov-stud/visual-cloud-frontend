@@ -198,7 +198,7 @@ test('FE 2.0 R2 connected acceptance: four CSV, two IMAGE, saved graph, SSE and 
       {label:'csv-empty',input:'input-empty-result.csv',expected:'expected-empty-output.csv',outage:true},
       {label:'csv-invalid',input:'input-invalid.csv',failed:true},
     ])results.push(await runCase(page,csv,scenario,evidence))
-    await page.getByRole('link',{name:'My workflows',exact:true}).click()
+    await page.getByRole('button',{name:'Workflows',exact:true}).click()
     const image=await publish(page,'IMAGE',evidence)
     validateVersion(image,'IMAGE')
     for(const scenario of [

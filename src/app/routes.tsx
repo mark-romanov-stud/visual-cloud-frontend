@@ -1,13 +1,13 @@
 import { lazy, Suspense } from 'react'
 import { isMock } from '../api'
 import type { Session } from '../auth/session'
-import { WorkflowList } from '../workflows/WorkflowList'
 import type { WorkflowSection } from '../contracts/workflows'
 import { readDraftSeed } from '../workflows/draft-seed'
 import { Brand, Feedback } from '../shared/ui'
 import { Link } from './Link'
 import { move } from './location'
 
+const WorkflowList = lazy(() => import('../workflows/WorkflowList').then(module => ({ default: module.WorkflowList })))
 const Launch = lazy(() => import('../launch').then(module => ({ default: module.Launch })))
 const WorkflowEditor = lazy(() => import('../workflows/WorkflowEditor').then(module => ({ default: module.WorkflowEditor })))
 const RunView = lazy(() => import('../runs').then(module => ({ default: module.RunView })))
@@ -59,7 +59,9 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
 }) {
   switch (route.kind) {
     case 'workflows':
-      return <WorkflowList section={route.section} navigate={move} userId={session.user.id} capabilities={session.capabilities} createDraft={seed => move('/workflows/new', false, { workflowDraft: { ...seed, ownerId: session.user.id } })} />
+      return <Suspense fallback={<Feedback kind="status">Loading workflows…</Feedback>}>
+        <WorkflowList section={route.section} navigate={move} userId={session.user.id} capabilities={session.capabilities} createDraft={seed => move('/workflows/new', false, { workflowDraft: { ...seed, ownerId: session.user.id } })} />
+      </Suspense>
     case 'editor':
       return <Suspense fallback={<Feedback kind="status">Loading editor…</Feedback>}>
         <WorkflowEditor key={session.user.id} ownerId={session.user.id} workflowId={route.workflowId} initialDraft={route.workflowId ? undefined : readDraftSeed(history.state?.workflowDraft, session.user.id)} navigate={move} capabilities={session.capabilities} />
@@ -90,6 +92,6 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
 export function DemoRegistrationRoute() {
   if (!Registration) return null
   return <Suspense fallback={<Feedback kind="status">Loading registration demo…</Feedback>}>
-    <Registration brand={<Brand />} signIn={<Link to="/login">Back to sign in</Link>} />
+    <Registration brand={<Brand iconOnly />} signIn={<Link to="/login">Back to sign in</Link>} />
   </Suspense>
 }
