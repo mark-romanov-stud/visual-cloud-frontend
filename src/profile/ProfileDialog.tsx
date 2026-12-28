@@ -2,9 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, Dialog, DialogActions, DialogContent, IconButton } from '@mui/material'
 import { Check, Monitor, Moon, RotateCcw, Sun, X } from 'lucide-react'
 import { ApiError } from '../api'
+import { retryAfterSeconds } from '../auth/mail-model'
+import { useCooldown } from '../auth/useCooldown'
 import type { Session } from '../auth/session'
 import { avatarColors } from '../contracts/session-features'
-import { Feedback } from '../shared/ui'
+import { Feedback, PendingIndicator } from '../shared/ui'
 import { useThemeMode, type ThemePreference } from '../shared/ui/theme-mode'
 import { avatarPalette, displayNameError, profileChanges, profileDraft, profileMatches, rebaseProfileDraft } from './model'
 import type { ProfileUpdater } from './api'
@@ -24,10 +26,12 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
   const [draft, setDraft] = useState(base)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const { remaining, start } = useCooldown()
   const request = useRef<AbortController | null>(null)
   const editable = session.capabilities.profileEditing
   const invalidName = displayNameError(draft.displayName)
   const changes = profileChanges(base, draft)
+  const writeCooldown = editable && changes !== null && remaining > 0
   const appearanceChanged = appearance !== preference
   const preview = { ...session.user, display_name: draft.displayName?.trim() || undefined, avatar_color: draft.avatarColor ?? undefined }
 
@@ -47,7 +51,7 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (request.current || (editable && invalidName)) return
+    if (request.current || writeCooldown || (editable && invalidName)) return
     if (!editable || !changes) {
       if (appearanceChanged) {setPreference(appearance); onClose()}
       return
@@ -70,8 +74,18 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
     } catch (error) {
       if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return
       if (error instanceof ApiError && error.status === 401) return
-      setMessage(error instanceof ApiError && error.status === 403
-        ? 'The service does not allow this origin. Your changes have not been confirmed.'
+      if (error instanceof ApiError && error.status === 429) {
+        const seconds = retryAfterSeconds(error.retryAfter)
+        if (seconds !== null) start(seconds)
+      }
+      setMessage(error instanceof ApiError && error.status === 429
+        ? 'Too many attempts. Please wait before saving again. Your edits are preserved.'
+        : error instanceof ApiError && error.status === 403
+        ? error.code === 'ORIGIN_FORBIDDEN'
+          ? 'The service does not allow this origin. Your edits are preserved.'
+          : 'Profile changes are not allowed in this session. Your edits are preserved.'
+        : error instanceof ApiError && error.status === 404
+        ? 'Profile editing is currently unavailable. Your edits are preserved.'
         : error instanceof Error ? error.message : 'Could not save your profile. Your changes are still here.')
     } finally {
       if (request.current === controller) request.current = null
@@ -103,7 +117,7 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
               <IconButton type="button" className="profile-reset" aria-label="Reset display name" title="Reset to username" disabled={saving || draft.displayName === null}
                 onClick={() => {setDraft(previous => ({ ...previous, displayName: null })); setMessage('')}}><RotateCcw size={15} aria-hidden="true" /></IconButton>
             </div>
-            {invalidName && <span id="profile-name-error" className="error">{invalidName}</span>}
+            {invalidName && <Feedback id="profile-name-error" kind="alert" className="error">{invalidName}</Feedback>}
           </div>
           <fieldset className="profile-colors" disabled={saving}>
             <legend>Avatar color</legend>
@@ -130,14 +144,14 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
             </label>)}
           </div>
         </fieldset>
-        {message && <Feedback kind="alert">{message}</Feedback>}
-        {saving && <Feedback kind="status">Saving profile…</Feedback>}
+        {message && <Feedback className="error" kind="alert">{message}</Feedback>}
+        <Feedback className="profile-submission-status" kind="status">{saving ? 'Saving profile…' : ''}</Feedback>
       </form>
     </DialogContent>
     <DialogActions className="profile-actions">
       {logout && <Button className="profile-logout" disabled={saving} onClick={() => {if (!request.current) {onClose(); logout()}}}>Log out</Button>}
       <Button variant="outlined" onClick={close} disabled={saving}>{editable || appearanceChanged ? 'Cancel' : 'Close'}</Button>
-      {(editable || appearanceChanged) && <Button variant="contained" type="submit" form="profile-edit-form" aria-label="Save changes" disabled={saving || (editable && Boolean(invalidName)) || (!appearanceChanged && changes === null)}>Save</Button>}
+      {(editable || appearanceChanged) && <Button variant="contained" type="submit" form="profile-edit-form" aria-label="Save changes" aria-busy={saving} disabled={saving || writeCooldown || (editable && Boolean(invalidName)) || (!appearanceChanged && changes === null)}>{saving && <span className="profile-save-indicator"><PendingIndicator /></span>}{writeCooldown ? `Try again in ${remaining}s` : 'Save'}</Button>}
     </DialogActions>
   </Dialog>
 }

@@ -1,7 +1,9 @@
-import { Feedback, PageHeader, Panel } from '../shared/ui'
+import { Feedback, PageHeader, Panel, StructuralSkeleton, PendingIndicator } from '../shared/ui'
 import { Button, IconButton, Tooltip, useMediaQuery } from '@mui/material'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Archive, LayoutGrid, List, Plus, Search } from 'lucide-react'
+import { historyAvailable } from '../history/availability'
+import { workflowHistoryPath } from '../history/model'
 import { ApiError, isMock } from '../api'
 import type { SessionCapabilities } from '../auth/session'
 import { pickFileAndOpenLaunch } from '../launch/file-picker'
@@ -74,7 +76,7 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
   const [sort, setSort] = useState('newest')
   const q = isMock ? '' : search.trim()
   const serverSort = isMock || sort === 'newest' ? undefined : sort as WorkflowListSort
-  const { items, cursor, error, loading, supportsServerQuery, loadMore, refresh } = useWorkflowLibrary(q, serverSort, section, queryEnabled)
+  const { items, cursor, error, errorMessage, retryBlocked, retryMore, scopedFailure, loaded, loading, supportsServerQuery, loadMore, refresh } = useWorkflowLibrary(q, serverSort, section, queryEnabled)
   const [action, setAction] = useState<ManagementSelection | null>(null)
   const [notice, setNotice] = useState('')
   const [actionError, setActionError] = useState('')
@@ -118,18 +120,26 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
             <Tooltip title="List view"><IconButton ref={listViewButton} aria-label="List view" tabIndex={phone && views[breakpoint] === 'list' ? -1 : undefined} aria-pressed={views[breakpoint] === 'list'} onClick={event => changeView('list', event)}><List size={19} aria-hidden="true" /></IconButton></Tooltip>
           </div>
         </div>
+        <div className="wf-refresh-feedback">
+          {loaded && loading && <Feedback kind="status"><PendingIndicator /> {retryMore ? 'Loading more workflows…' : 'Refreshing saved workflows…'}</Feedback>}
+          {loaded && error && <Feedback kind="alert">{errorMessage} {items.length > 0 && !scopedFailure && 'Showing previously loaded workflows.'}
+            {!scopedFailure && <Button size="small" disabled={retryBlocked} onClick={() => retryMore ? void loadMore() : refresh()}>Try again</Button>}
+          </Feedback>}
+        </div>
         {notice && <Feedback kind="status">{notice}</Feedback>}
         {actionError && <Feedback kind="alert">{actionError}</Feedback>}
-        {views[breakpoint] === 'list' && search.trim() && !loading && !error && visibleItems.length > 0 && <p className="wf-list-count" role="status">{visibleItems.length} {visibleItems.length === 1 ? 'workflow' : 'workflows'} {cursor !== null || isMock ? 'loaded' : 'found'}</p>}
+        {views[breakpoint] === 'list' && search.trim() && loaded && visibleItems.length > 0 && <p className="wf-list-count" role="status">{visibleItems.length} {visibleItems.length === 1 ? 'workflow' : 'workflows'} {cursor !== null || isMock ? 'loaded' : 'found'}</p>}
         {visibleItems.length > 0 && <WorkflowLibraryItems items={visibleItems} layout={views[breakpoint]} actions={{
-          canManage: isMock || managementEnabled, canCopy: managementEnabled, canPin: !isMock, loading: loading || error, locked,
+          jsonToCsv: capabilities.jsonToCsv, canManage: isMock || managementEnabled, canCopy: managementEnabled, canCopyArchived: managementEnabled, canHistory: historyAvailable(capabilities), canPin: !isMock, loading: false, locked,
           edit: workflow => navigate('/workflows/' + encodeURIComponent(workflow.id) + '/edit'),
           open: workflow => workflow.latest_version && navigate(launchPath(workflow.id, workflow.latest_version.id)),
           action: (kind, workflow) => {
             setNotice('')
             setActionError('')
-            if (kind === 'run-file') {
-              if (workflow.latest_version) pickFileAndOpenLaunch(workflow.id, workflow.latest_version.id, navigate, capabilities)
+            if (kind === 'history') {
+              navigate(workflowHistoryPath(workflow.id))
+            } else if (kind === 'run-file') {
+              if (workflow.latest_version) pickFileAndOpenLaunch(workflow.id, workflow.latest_version.id, navigate, capabilities, workflow.summary?.input_kind)
             } else if (kind === 'pin') {
               void togglePin(workflow).catch(failure => setActionError(failure instanceof ApiError && failure.status === 404
                 ? 'Workflow is unavailable.' : 'The pin could not be updated. The previous state has been restored.'))
@@ -138,15 +148,15 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
         }} />}
         {creating && <NewWorkflowDialog capabilities={capabilities} close={() => setCreating(false)}
           create={seed => { setCreating(false); createDraft(seed) }} />}
-        {loading && <Panel className="wf-state" role="status">Loading your saved workflows…</Panel>}
+        {loading && !loaded && <StructuralSkeleton label="Loading your saved workflows…" variant={views[breakpoint] === 'grid' ? 'cards' : 'list'} rows={6} />}
 
-        {error && <Panel className="wf-state" role="alert">
+        {error && !loaded && <Panel className="wf-state" role="alert">
           <strong>Workflows could not be loaded</strong>
-          <p className="muted">Check your connection and try again.</p>
-          <Button size="small" variant="outlined" onClick={() => cursor !== null ? void loadMore() : refresh()}>Try again</Button>
+          <p className="muted">{errorMessage}</p>
+          {!scopedFailure && <Button size="small" variant="outlined" disabled={retryBlocked} onClick={refresh}>Try again</Button>}
         </Panel>}
 
-        {!loading && !error && items.length === 0 && cursor === null && !q && <Panel className={"wf-state" + (section === 'archive' ? ' wf-empty-archive' : '')}>
+        {!loading && !error && items.length === 0 && cursor === null && !q && <Panel role="status" className={"wf-state" + (section === 'archive' ? ' wf-empty-archive' : '')}>
           {section === 'archive' && <span className="wf-empty-archive-icon"><Archive size={24} aria-hidden="true" /></span>}
           <strong>{section === 'active' ? 'No workflows yet' : section === 'pinned' ? 'No pinned workflows' : 'No archived workflows'}</strong>
           {section === 'archive' && <p className="muted">Workflows you archive will appear here. You can restore them at any time.</p>}
@@ -154,7 +164,7 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
         </Panel>}
         {!loading && !error && !isMock && q && items.length === 0 && cursor === null && <Panel className="wf-state" role="status">No matching workflows.</Panel>}
         {!loading && !error && isMock && search.trim() && visibleItems.length === 0 && items.length > 0 && <Panel className="wf-state" role="status">No matches in loaded workflows.</Panel>}
-        {!loading && !error && cursor !== null && <Button size="small" variant="outlined" onClick={() => void loadMore()}>Load more</Button>}
+        {loaded && !error && cursor !== null && <Button size="small" variant="outlined" disabled={loading} aria-busy={loading} startIcon={loading && retryMore ? <PendingIndicator /> : undefined} onClick={() => void loadMore()}>Load more</Button>}
       </>}
       {action && <Suspense fallback={<Feedback kind="status">Loading workflow action…</Feedback>}><WorkflowActionDialog key={action.kind + ':' + action.workflow.id} selection={action} close={() => setAction(null)}
         onUnavailable={() => { setAction(null); setActionError('Workflow is unavailable.') }}

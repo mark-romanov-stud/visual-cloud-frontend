@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type MouseEvent } from 'react'
-import { History, LogOut, Moon, Sun, UserRound, Ellipsis } from 'lucide-react'
+import { LogOut, Moon, Sun, UserRound, Ellipsis } from 'lucide-react'
 import { IconButton, ListSubheader, Menu, MenuItem, useMediaQuery } from '@mui/material'
 import type { Session } from '../auth/session'
 import { Brand, Feedback, ModeBadge } from '../shared/ui'
@@ -17,9 +17,9 @@ import './workspace-navigation.css'
 
 const ProfileDialog = lazy(() => import('../profile/ProfileDialog').then(module => ({ default: module.ProfileDialog })))
 
-export function WorkspaceNavigation({ session, focused, compact = false, collapsed, toggle, research, history, signingOut, logout, updateProfile }: {
+export function WorkspaceNavigation({ session, focused, compact = false, collapsed, toggle, research, signingOut, logout, updateProfile }: {
   session: Session; focused: boolean; compact?: boolean; collapsed: boolean; toggle: () => void
-  research: boolean; history: boolean; signingOut: boolean; logout: () => void; updateProfile: ProfileUpdater
+  research: boolean; signingOut: boolean; logout: () => void; updateProfile: ProfileUpdater
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [profile, setProfile] = useState(false)
@@ -43,7 +43,6 @@ export function WorkspaceNavigation({ session, focused, compact = false, collaps
         {compact && routeAvailability.research && <MenuItem onClick={() => { closeMenu(); move('/research') }}><NavigationIcon name="research" size={18} />Research</MenuItem>}
         <ListSubheader component="li" sx={{ overflowWrap: 'anywhere', maxWidth: 240, lineHeight: 1.5, py: 1 }}>{displayName}</ListSubheader>
         <MenuItem onClick={() => { closeMenu(); setProfile(true) }}><UserRound size={18} aria-hidden="true" />Profile</MenuItem>
-        {routeAvailability.history && <MenuItem selected={history} onClick={() => { closeMenu(); move('/history') }}><History size={18} aria-hidden="true" />History</MenuItem>}
         {isMock && <MenuItem onClick={() => { toggleTheme(); closeMenu() }}>
           {mode === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           {mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -64,14 +63,14 @@ export function WorkspaceNavigation({ session, focused, compact = false, collaps
   return <aside className={focused ? "sidebar sidebar--focused" : "sidebar"}>
     <div className="navigation-brand"><Brand iconOnly={collapsed || focused} /></div>
     <nav aria-label="Workspace">
-      <Link to="/workflows" current={!research && !history && getPath() !== '/workflows/pinned'} className="workspace-link" label="My workflows">
+      <Link to="/workflows" current={!research && getPath() !== '/workflows/pinned'} className="workspace-link" label="My workflows">
         <NavigationIcon name="workflows" size={20} /><span className="nav-label">Workflows</span>
       </Link>
       {phone ? <>{pins}{researchLink}</> : <>{researchLink}{pins}</>}
     </nav>
     <div className="account">
       <button className="workspace-link account-trigger" type="button" aria-label="Profile" title={displayName}
-        aria-haspopup="menu" aria-expanded={open} aria-current={history ? 'page' : undefined} onClick={openMenu}>
+        aria-haspopup="menu" aria-expanded={open} onClick={openMenu}>
         <ProfileAvatar user={session.user} />
         <span className="nav-label account-name" title={displayName}>{displayName}</span>
         <span className="mobile-profile-label" aria-hidden="true">Profile</span>

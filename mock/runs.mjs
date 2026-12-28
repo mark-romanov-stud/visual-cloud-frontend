@@ -137,10 +137,10 @@ export function createRun({ owner, version, input, forecast, priority, operation
   return { owner, id, accepted, history, listeners, nodeDetail }
 }
 
-export function streamRun(request, response, run, requestUrl, currentSession) {
+export function streamRun(request, response, run, requestUrl, currentSession, project = value => value) {
   const last = request.headers['last-event-id'] ?? requestUrl.searchParams.get('after_revision')
   const send = (name, snapshot) => response.write(
-    'id: ' + snapshot.revision + '\nevent: ' + name + '\ndata: ' + JSON.stringify(snapshot) + '\n\n',
+    'id: ' + snapshot.revision + '\nevent: ' + name + '\ndata: ' + JSON.stringify(project(snapshot)) + '\n\n',
   )
   response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache',
     'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' })

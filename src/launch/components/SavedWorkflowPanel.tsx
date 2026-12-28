@@ -1,6 +1,6 @@
 import { useId, useState, type MouseEvent } from 'react';
 import { X } from 'lucide-react';
-import { Popover } from '@mui/material';
+import { Popover, useMediaQuery } from '@mui/material';
 import { OperationIcon } from '../../shared/ui';
 import { versionSteps, type WorkflowInfo } from '../model';
 
@@ -20,6 +20,7 @@ function parameterValue(value: unknown): string {
 
 /** Saved-version step icons inspect immutable parameters, not the editor draft. */
 export function SavedWorkflowPanel({ workflow }: Props) {
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const titleId = useId();
   const panelId = useId();
   const [selection, setSelection] = useState<{ id: string; anchor: HTMLButtonElement } | null>(null);
@@ -55,7 +56,7 @@ export function SavedWorkflowPanel({ workflow }: Props) {
       <h2 className="launch-workflow-name">{workflow.name}</h2>
       <p className="muted launch-workflow-meta">Saved version v{workflow.version.version} · {workflow.version.graph.nodes.length} sequential blocks</p>
       {selectedNode && selection && (
-        <Popover open onClose={() => setSelection(null)}
+        <Popover open transitionDuration={reducedMotion ? 0 : 'auto'} onClose={() => setSelection(null)}
           anchorEl={selection.anchor}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
           transformOrigin={{ vertical: 'top', horizontal: 'center' }}

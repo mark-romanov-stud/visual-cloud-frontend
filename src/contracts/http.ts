@@ -16,7 +16,7 @@ export type ErrorCode =
   | 'PASSWORD_RESET_INVALID' | 'PASSWORD_RESET_RATE_LIMITED'
   | 'RESOURCE_UNAVAILABLE' | 'VERSION_CONFLICT' | 'REQUEST_KEY_CONFLICT' | 'FORECAST_STALE'
   | 'REQUEST_TOO_LARGE' | 'UPLOAD_EXPIRED' | 'UPLOAD_DELETED' | 'UPLOAD_TOO_LARGE'
-  | 'UNSUPPORTED_FILE_TYPE' | 'INPUT_INVALID' | 'INPUT_KIND_MISMATCH' | 'IMAGE_INVALID'
+  | 'UNSUPPORTED_FILE_TYPE' | 'INVALID_JSON' | 'INPUT_INVALID' | 'INPUT_KIND_MISMATCH' | 'IMAGE_INVALID'
   | 'IMAGE_ANIMATION_UNSUPPORTED' | 'IMAGE_PIXEL_LIMIT_EXCEEDED' | 'OUTPUT_INVALID' | 'NO_ELIGIBLE_RUNTIME' | 'FORECAST_UNAVAILABLE'
   | 'ATTEMPT_OUTPUT_CONFLICT' | 'GRAPH_INVALID' | 'PARAMETERS_INVALID'
   | 'SERVICE_UNAVAILABLE' | 'INTERNAL_ERROR';
@@ -52,7 +52,7 @@ export interface SessionResponse {
     registration: boolean;
     workflow_management: boolean;
     profile_editing?: boolean;
-    history: false;
+    history: boolean;
     detailed_measurements: false;
     cancellation: boolean;
     mobile_saved_run: false;
@@ -60,6 +60,7 @@ export interface SessionResponse {
     supported_input_kinds: InputKind[];
     supported_image_formats?: ImageFormat[];
     max_image_pixels?: number;
+    json_to_csv?: boolean;
     max_upload_bytes: number;
     max_graph_nodes: number;
   };

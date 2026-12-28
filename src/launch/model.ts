@@ -1,4 +1,6 @@
 import { ApiError } from '../api';
+import { retryAfterDeadline } from '../shared/recovery/retry-after';
+import { retryAfterSeconds } from '../auth/mail-validation';
 import type { InputKind } from '../contracts/capabilities';
 import type { WorkflowVersion } from '../workflows/api';
 import { forecastCost } from './api';
@@ -7,6 +9,7 @@ import type { Alternative, Forecast, Priority, RunIntent, UploadedFile, UploadIn
 export interface Problem {
   message: string;
   correlationId?: string;
+  retryAt?: number;
 }
 
 export type Recovery = 'lookup' | 'send';
@@ -20,7 +23,7 @@ export type UploadState =
   | { kind: 'uploading'; intent: UploadIntent; percent: number | null }
   | { kind: 'checking' | 'looking-up'; intent: UploadIntent }
   | { kind: 'failed'; intent: UploadIntent; problem: Problem; recovery?: Recovery }
-  | { kind: 'ready'; file: UploadedFile };
+  | { kind: 'ready'; file: UploadedFile; convertedFromJson: boolean };
 
 export type ForecastState =
   | { kind: 'empty' | 'loading' }
@@ -38,7 +41,8 @@ export function fileLimitLabel(bytes: number) {
   return Number.isInteger(mib) ? `${mib} MiB (${bytes.toLocaleString('en-US')} bytes)` : `${bytes.toLocaleString('en-US')} bytes`;
 }
 
-const imageErrors: Record<string, string> = {
+const uploadErrors: Record<string, string> = {
+  INVALID_JSON: 'Choose a nonempty JSON array of flat objects with matching unique fields and string, finite number or boolean values.',
   UPLOAD_TOO_LARGE: 'The file exceeds the maximum upload size.',
   UNSUPPORTED_FILE_TYPE: 'Choose a supported file format.',
   IMAGE_INVALID: 'The service could not decode this image. Choose a valid static PNG or JPEG.',
@@ -57,8 +61,9 @@ export function apiProblem(error: unknown, fallback: string): Problem {
   if (!(error instanceof ApiError)) return { message: fallback };
   const fieldMessage = error.status === 422 ? error.fieldErrors[0]?.message : undefined;
   return {
-    message: fieldMessage || imageErrors[error.code] || error.message || fallback,
+    message: fieldMessage || uploadErrors[error.code] || error.message || fallback,
     correlationId: error.correlationId || undefined,
+    retryAt: retryAfterDeadline(error, retryAfterSeconds),
   };
 }
 

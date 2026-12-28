@@ -976,3 +976,65 @@ test('FVA priority matrix reserves indicator and aligns all columns before and a
     }
   }
 })
+
+test('retention · skewed local clock cannot disable a valid input before service deadline, then requires a new file', {timeout:25_000},async t=>{
+  const {page,version,fileInput,run}=await openLaunch(t)
+  await page.setViewportSize({width:1440,height:900})
+  await page.emulateMedia({colorScheme:'light'})
+  await page.evaluate(()=>{const original=Date.now.bind(Date);Date.now=()=>original()+90*86400000})
+  const fixtures=JSON.parse(readFileSync(fixture('ui-scenarios.json'),'utf8'))
+  const template=fixtures.scenarios.find(s=>s.id==='forecast-limited').response
+  let uploads=0, posts=0, firstId, selected
+  await page.route('**/api/v1/uploads',route=>{
+    uploads++
+    const id=randomUUID()
+    if(uploads===1)firstId=id
+    selected={id,original_name:uploads===1?'input-valid.csv':'input-empty-result.csv',media_kind:'CSV',size_bytes:25,
+      state:'COMPLETE',validation:{state:'PASSED',safe_message:null},availability:{can_download:true,reason:null},
+      expires_at:new Date(Date.now()+(uploads===1?4500:60_000)).toISOString()}
+    return route.fulfill({status:201,json:selected,headers:{'X-Server-Time-Ms':String(Date.now())}})
+  })
+  await page.route('**/api/v1/workflow-versions/*/forecasts',route=>route.fulfill({status:200,json:{...template,
+    id:randomUUID(),workflow_version_id:version.id,input_upload_id:selected.id, generated_at:new Date().toISOString(),
+    expires_at:new Date(Date.now()+60_000).toISOString()},headers:{'X-Server-Time-Ms':String(Date.now())}}))
+  await page.route(/\/api\/v1\/uploads\/[^/]+$/,route=>{
+    if(new URL(route.request().url()).pathname.endsWith('/'+firstId))return route.fulfill({status:410,json:{error:{code:'UPLOAD_EXPIRED',message:'File expired.',field_errors:[]}},headers:{'X-Server-Time-Ms':String(Date.now())}})
+    return route.fulfill({json:selected,headers:{'X-Server-Time-Ms':String(Date.now())}})
+  })
+  page.on('request',req=>{if(req.url().endsWith('/api/v1/runs')&&req.method()==='POST')posts++})
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  assert.ok(await run.isEnabled())
+  const deadline=page.locator('.launch-expiry time')
+  assert.match(await deadline.textContent(),/ UTC$/)
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+  await page.getByText(/Choose another file to run/).waitFor()
+  assert.ok(await run.isDisabled())
+  assert.equal(posts,0)
+  await fileInput.setInputFiles(empty)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  assert.ok(await run.isEnabled())
+  assert.equal(uploads,2)
+  assert.equal(posts,0)
+})
+
+test('retention · expired request-key upload recovery requires replacement rather than replaying expired key', {timeout:20_000},async t=>{
+  const {page,fileInput,run}=await openLaunch(t)
+  let originalKey
+  let checks=0
+  await page.route('**/api/v1/uploads',route=>{
+    originalKey=uploadKey(route.request())
+    return route.abort()
+  })
+  await page.route('**/api/v1/uploads/by-request/*',route=>{
+    checks++
+    assert.ok(route.request().url().endsWith('/'+originalKey))
+    return route.fulfill({status:410,json:{error:{code:'UPLOAD_EXPIRED',message:'Expired',field_errors:[]}}})
+  })
+  await fileInput.setInputFiles(valid)
+  await page.getByText('This upload has expired. Choose another file to run.').waitFor()
+  assert.equal(checks,1)
+  assert.equal(await page.getByRole('button',{name:'Check upload'}).count(),0)
+  assert.equal(await page.getByRole('button',{name:'Retry upload'}).count(),0)
+  assert.ok(await run.isDisabled())
+})

@@ -1,10 +1,13 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { readCsv } from './csv.mjs'
+import { importedCsvName, jsonToCsv, JsonImportError } from './json-to-csv.mjs'
 import { validateGraph, saveGraph, now } from './workflows.mjs'
 import { createRun, fileRecord, streamRun } from './runs.mjs'
 import { createParityWorkflows } from './parity-workflows.mjs'
 import { createParityAuth } from './parity-auth.mjs'
+import { createHistoryMock } from './history.mjs'
+import { retainNewFile, isExpired, projectRetainedFiles } from './retention.mjs'
 import { imageOperations, maxImagePixels } from './parity-image-catalog.mjs'
 import { imageMockAvailable, imageFileRecord, ImageMockError } from './parity-image.mjs'
 
@@ -121,7 +124,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
   const accounts = structuredClone(legacyAccounts)
   const imageEnabled = connectedParity && imageMockAvailable()
   const operations = imageEnabled ? [...fixtures.operations.items,...imageOperations] : fixtures.operations.items
-  const capabilities = connectedParity ? { ...legacyCapabilities, registration: true, workflow_management: true, profile_editing: true,
+  const capabilities = connectedParity ? { ...legacyCapabilities, registration: true, workflow_management: true, profile_editing: true, json_to_csv: true, history: true,
     ...(imageEnabled ? {supported_input_kinds:['CSV','IMAGE'],supported_image_formats:['PNG','JPEG'],max_image_pixels:maxImagePixels} : {}) } : legacyCapabilities
   const sessions = new Map()
   const workflows = new Map()
@@ -137,6 +140,20 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
   const parityWorkflows = connectedParity ? createParityWorkflows({workflows, versions, saves, fixtures, operations, owned, qualifiedId, json, problem, unavailable, bodyJson, versionSummary}) : null
   const parityAuth = connectedParity ? createParityAuth({accounts, capabilities, json, problem, bodyJson, sessions, sessionToken}) : null
   parityWorkflows?.seed(accounts[0].id)
+  const historyList = connectedParity ? createHistoryMock({runs,hasWorkflow:(id,owner)=>Boolean(owned(workflows,id,owner)),json,problem,unavailable}) : null
+  // Actual samples are executed using the same in-memory CSV engine and owner
+  // store as user runs; they have genuine downloadable artifacts, not snapshots
+  // that claim unavailable fixture files. Startup remains asynchronous.
+  if(connectedParity) {
+    const owner=accounts[0].id, version=versions.get(fixtures.save_response.version.id)?.saved
+    if(version)for(const name of ['input-valid.csv','input-invalid.csv']) {
+      const input=fileRecord(owner,readFileSync(new URL('../fixtures/'+name,import.meta.url)),name)
+      files.set(input.dto.id,retainNewFile(input))
+      const run=createRun({owner,version,input,forecast:scenario('forecast-limited'),priority:'BALANCED',operations,decisionFixture:scenario('node-selection-fallback'),storeFile:file=>files.set(file.dto.id,retainNewFile(file))})
+      runs.set(run.id,run)
+    }
+  }
+
 
   function sessionToken(request) {
     return request.headers.cookie?.match(/(?:^|;\s*)vcp_mock=([a-f0-9-]+)/i)?.[1]
@@ -193,6 +210,8 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       })
     }
 
+    if (historyList?.(request, response, requestUrl, owner)) return
+
     if (method === 'GET' && target === '/operations') {
       const kind = requestUrl.searchParams.get('input_kind') ?? 'CSV'
       return json(response, 200, connectedParity ? { ...fixtures.operations,
@@ -231,6 +250,10 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
     }
     if (method === 'GET' && collection === 'workflows' && parts.length === 2) {
       const item = owned(workflows, id, owner)
+      // Metadata for the same owner-scoped legacy fixture used by draft history.
+      if (!item && !connectedParity && owner === historyFixtureOwner && id === fixtures.save_response.workflow.id) {
+        return json(response, 200, { ...fixtures.save_response.workflow, latest_version: versionSummary(fixtures.save_response) })
+      }
       if (!item) return unavailable(response)
       return json(response, 200, { ...item.workflow, latest_version: versionSummary(item.latest), capabilities })
     }
@@ -292,18 +315,27 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       }
       if (file.size > capabilities.max_upload_bytes) return problem(response, 413, 'UPLOAD_TOO_LARGE', 'Choose a file up to 10 MiB.')
       const csv = /\.csv$/i.test(file.name)
+      const jsonInput = capabilities.json_to_csv === true && /\.json$/i.test(file.name)
       const image = imageEnabled && /\.(?:png|jpe?g)$/i.test(file.name)
-      if (!csv && !image) return problem(response, 415, 'UNSUPPORTED_FILE_TYPE', imageEnabled ? 'Choose a CSV, PNG or JPEG file.' : 'Choose a CSV file.')
+      if (!csv && !image && !jsonInput) return problem(response, 415, 'UNSUPPORTED_FILE_TYPE', imageEnabled ? 'Choose a CSV, JSON, PNG or JPEG file.' : connectedParity ? 'Choose a CSV or JSON file.' : 'Choose a CSV file.')
       const bytes = Buffer.from(await file.arrayBuffer())
       const key = qualifiedId(owner, requestKey)
+      // Private source digest survives conversion; raw JSON is never retained.
+      const requestDigest = createHash('sha256').update(JSON.stringify(file.name)).update('\0').update(bytes).digest('hex')
       const previous = uploadKeys.get(key)
-      if (previous) return previous.dto.original_name === file.name && previous.bytes.equals(bytes)
-        ? json(response, 201, previous.dto) : conflict(response)
+      if (previous) return previous.requestDigest === requestDigest
+        ? (connectedParity && isExpired(previous.dto) ? problem(response,410,'UPLOAD_EXPIRED','File expired.') : json(response,201,previous.dto)) : conflict(response)
       let saved
       if (image) {
         try { saved = await imageFileRecord(owner, bytes, file.name) }
         catch (error) {
           if (error instanceof ImageMockError) return problem(response,error.status,error.code,error.message)
+          throw error
+        }
+      } else if (jsonInput) {
+        try { saved = fileRecord(owner, jsonToCsv(bytes), importedCsvName(file.name)) }
+        catch (error) {
+          if (error instanceof JsonImportError) return problem(response,error.status,error.code,error.message)
           throw error
         }
       } else {
@@ -315,19 +347,22 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       }
       // IMAGE decoding is asynchronous; a concurrent retry may have won while it ran.
       const winner = uploadKeys.get(key)
-      if (winner) return winner.dto.original_name === file.name && winner.bytes.equals(bytes)
-        ? json(response,201,winner.dto) : conflict(response)
+      if (winner) return winner.requestDigest === requestDigest
+        ? (connectedParity && isExpired(winner.dto) ? problem(response,410,'UPLOAD_EXPIRED','File expired.') : json(response,201,winner.dto)) : conflict(response)
+      saved.requestDigest = requestDigest
+      if (connectedParity) retainNewFile(saved)
       files.set(saved.dto.id, saved)
       uploadKeys.set(key, saved)
       return json(response, 201, saved.dto)
     }
     if (method === 'GET' && collection === 'uploads' && id === 'by-request' && parts.length === 3) {
       const entry = uploadKeys.get(qualifiedId(owner, parts[2]))
-      return entry ? json(response, 200, entry.dto) : unavailable(response)
+      return entry ? (connectedParity && isExpired(entry.dto) ? problem(response,410,'UPLOAD_EXPIRED','File expired.') : json(response, 200, entry.dto)) : unavailable(response)
     }
     if (method === 'GET' && collection === 'uploads' && (parts.length === 2 || parts[2] === 'download')) {
       const file = owned(files, id, owner)
       if (!file) return unavailable(response)
+      if (connectedParity && isExpired(file.dto)) return problem(response,410,'UPLOAD_EXPIRED','File expired.')
       if (parts.length === 2) return json(response, 200, file.dto)
       const contentType = file.dto.media_kind === 'IMAGE' ? (file.dto.image_format === 'PNG' ? 'image/png' : 'image/jpeg') : 'text/csv; charset=utf-8'
       response.writeHead(200, { 'Content-Type': contentType, 'Content-Length': file.bytes.length,
@@ -341,7 +376,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       const body = await bodyJson(request, response)
       if (!body) return
       const input = owned(files, body.input_upload_id, owner)
-      if (!input) return unavailable(response)
+      if (!input || connectedParity && isExpired(input.dto)) return unavailable(response)
       if (connectedParity && versionKind(version.saved)!==input.dto.media_kind) return problem(response,422,'INPUT_KIND_MISMATCH','Choose a file matching the workflow input format.')
       // Only the exact bundled teaching sample in local parity has a published
       // eligible recommendation example. Arbitrary uploads and legacy mock
@@ -375,6 +410,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       const signature = JSON.stringify(body)
       const previous = runKeys.get(key)
       if (previous) return previous.signature === signature ? json(response, 200, previous.accepted) : conflict(response)
+      if (connectedParity && isExpired(input.dto)) return unavailable(response)
       const forecast = owned(forecasts, body.forecast_id, owner)?.result
       if (!forecast || Date.parse(forecast.expires_at) <= Date.now() || forecast.workflow_version_id !== body.workflow_version_id ||
           forecast.input_upload_id !== body.input_upload_id) return problem(response, 409, 'FORECAST_STALE', 'Refresh the forecast.')
@@ -382,7 +418,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       if (!alternative?.launch_allowed) return problem(response, 422, 'NO_ELIGIBLE_RUNTIME', 'No runtime is available for this priority.')
       const run = createRun({ owner, version: version.saved, input, forecast, priority: body.priority,
         operations, decisionFixture: scenario('node-selection-fallback'),
-        storeFile: file => files.set(file.dto.id, file) })
+        storeFile: file => files.set(file.dto.id, connectedParity ? retainNewFile(file) : file) })
       runs.set(run.id, run)
       runKeys.set(key, { signature, accepted: run.accepted })
       return json(response, 201, run.accepted)
@@ -414,16 +450,17 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
         return unavailable(response)
       }
       const run = owned(runs, id, owner)
+      // Retain legacy fixture detail only outside the current real mock catalogue.
       if (!connectedParity && !run && owner === historyFixtureOwner && parts.length === 2) {
         const snapshot = historySnapshots.get(id)
         if (snapshot) return json(response, 200, snapshot)
       }
       if (!run) return unavailable(response)
-      if (parts.length === 2) return json(response, 200, run.history.at(-1))
-      if (parts[2] === 'events' && parts.length === 3) return streamRun(request, response, run, requestUrl, () => currentSession(request))
+      if (parts.length === 2) return json(response, 200, connectedParity ? projectRetainedFiles(run.history.at(-1)) : run.history.at(-1))
+      if (parts[2] === 'events' && parts.length === 3) return streamRun(request, response, run, requestUrl, () => currentSession(request), connectedParity ? projectRetainedFiles : undefined)
       if (parts[2] === 'nodes' && parts.length === 4) {
         const detail = run.nodeDetail(parts[3])
-        return detail ? json(response, 200, detail) : unavailable(response)
+        return detail ? json(response, 200, connectedParity ? projectRetainedFiles(detail) : detail) : unavailable(response)
       }
     }
 
@@ -435,6 +472,16 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
   return (request, response, next) => {
     const url = new URL(request.url ?? '/', 'http://' + (request.headers.host ?? '127.0.0.1'))
     if (!url.pathname.startsWith('/api/v1/')) return next()
+    if (connectedParity && (/^\/api\/v1\/(?:uploads|runs)(?:\/|$)/.test(url.pathname)
+      || /^\/api\/v1\/workflow-versions\/[^/]+\/(?:forecasts|runs)(?:\/|$)/.test(url.pathname))) {
+      // Sample at actual response-header publication, not before a potentially
+      // long upload/decode. Covers error replies and successful downloads.
+      const writeHead = response.writeHead
+      response.writeHead = function (...args) {
+        this.setHeader('X-Server-Time-Ms', String(Date.now()))
+        return writeHead.apply(this, args)
+      }
+    }
     void route(request, response, url).catch(error => {
       if (response.destroyed) return
       if (!response.headersSent) problem(response, 500, 'INTERNAL_ERROR', 'The local mock request failed.')

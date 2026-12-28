@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react'
 import { IconButton, ListSubheader, Menu, MenuItem, Tooltip } from '@mui/material'
-import { Archive, Copy, MoreHorizontal, Pin, PinOff, Play, RotateCcw, SquarePen } from 'lucide-react'
+import { Archive, Copy, History, MoreHorizontal, Pin, PinOff, Play, RotateCcw, SquarePen } from 'lucide-react'
 import type { WorkflowCard } from '../contracts/workflows'
 import { WorkflowCardGraph, WorkflowCardSummary, WorkflowOperationChain } from './WorkflowCardSummary'
 import { Panel } from '../shared/ui'
@@ -14,13 +14,16 @@ function displayDate(value: string) {
 const versionLabel = (workflow: WorkflowCard) => workflow.latest_version ? 'v' + workflow.latest_version.version : 'No saved version'
 const archiveDate = (workflow: WorkflowCard) => workflow.archived_at ? 'Archived ' + displayDate(workflow.archived_at) : null
 
-export type LibraryAction = 'run-file' | 'pin' | ManagementAction
+export type LibraryAction = 'run-file' | 'pin' | 'history' | ManagementAction
 export interface LibraryActions {
   edit: (workflow: WorkflowCard) => void
   open: (workflow: WorkflowCard) => void
   action: (kind: LibraryAction, workflow: WorkflowCard) => void
   canManage: boolean
+  jsonToCsv: boolean
   canCopy: boolean
+  canCopyArchived: boolean
+  canHistory: boolean
   canPin: boolean
   loading: boolean
   locked: ReadonlySet<string>
@@ -50,11 +53,11 @@ function WorkflowPrimaryAction({ workflow, actions }: { workflow: WorkflowCard; 
 function WorkflowMenu({ workflow, actions }: { workflow: WorkflowCard; actions: LibraryActions }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const archived = workflow.archived_at !== null
-  // The backend only copies active workflows. Do not expose the reference's
-  // archived Duplicate action until the API contract supports it.
+  // Published immutable versions can be copied without reopening an archive.
   const saved = Boolean(workflow.latest_version) && !archived
   const canPin = actions.canPin && !archived && workflow.is_pinned !== undefined
-  const hasMenu = saved || actions.canManage || canPin
+  const canHistory = actions.canHistory && Boolean(workflow.latest_version)
+  const hasMenu = saved || actions.canManage || canPin || canHistory
   const mutating = actions.loading || actions.locked.has(workflow.id)
   function select(kind: LibraryAction) {
     setAnchor(null)
@@ -71,13 +74,20 @@ function WorkflowMenu({ workflow, actions }: { workflow: WorkflowCard; actions: 
       slotProps={{ paper: { className: 'wf-library-menu' } }}>
       <ListSubheader disableSticky className="wf-menu-caption">{workflow.name} · {displayDate(workflow.archived_at ?? workflow.created_at)}</ListSubheader>
       {!archived && <MenuItem onClick={() => {setAnchor(null); actions.edit(workflow)}}><SquarePen size={17} aria-hidden="true" />Edit workflow</MenuItem>}
+      {actions.canManage && archived && <MenuItem disabled={mutating} onClick={() => select('restore')}><RotateCcw size={17} aria-hidden="true" />Restore</MenuItem>}
+      {canHistory && <MenuItem onClick={() => select('history')}><History size={17} aria-hidden="true" />Run history</MenuItem>}
       {canPin && <MenuItem disabled={mutating} onClick={() => select('pin')}>{workflow.is_pinned ? <PinOff size={17} aria-hidden="true" /> : <Pin size={17} aria-hidden="true" />}{workflow.is_pinned ? 'Unpin workflow' : 'Pin workflow'}</MenuItem>}
       {actions.canManage && !archived && <MenuItem disabled={mutating} onClick={() => select('rename')}><SquarePen size={17} aria-hidden="true" />Rename</MenuItem>}
-      {actions.canManage && actions.canCopy && saved && <MenuItem disabled={mutating} onClick={() => select('copy')}><Copy size={17} aria-hidden="true" />Duplicate</MenuItem>}
+      {actions.canManage && actions.canCopy && Boolean(workflow.latest_version) && (!archived || actions.canCopyArchived) && <MenuItem disabled={mutating} onClick={() => select('copy')}><Copy size={17} aria-hidden="true" />Duplicate</MenuItem>}
       {actions.canManage && !archived && <MenuItem disabled={mutating} onClick={() => select('archive')}><Archive size={17} aria-hidden="true" />Archive</MenuItem>}
-      {actions.canManage && archived && <MenuItem disabled={mutating} onClick={() => select('restore')}><RotateCcw size={17} aria-hidden="true" />Restore</MenuItem>}
       {/* B2 acceptance uses the direct native filechooser; keep it in addition to the reference Play route. */}
-      {saved && <MenuItem onClick={() => select('run-file')}><Play size={17} aria-hidden="true" />Run with new file…</MenuItem>}
+      {saved && <MenuItem aria-label="Run with new file…" onClick={() => select('run-file')}><Play size={17} aria-hidden="true" />
+        <span>Run with new file…
+          {actions.jsonToCsv && workflow.summary?.input_kind !== 'IMAGE' && <small className="muted wf-json-note">
+            For CSV workflows, the server converts JSON to CSV. Results are CSV.
+          </small>}
+        </span>
+      </MenuItem>}
     </Menu>
   </>
 }

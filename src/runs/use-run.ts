@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, isMock } from '../api';
+import { watchClockRestoration } from '../api/server-clock';
 import { EVENT_SOURCE_CLOSED, type RunEventSource } from '../api/transport';
 import { decodeRunSnapshot, isTerminal, type RunSnapshot } from './model';
 import { cancellationDecoder, runDisplayState, type CancellationReply } from './cancellation';
+import { retryAfterSeconds } from '../auth/mail-validation';
 
 type RunRead = {
   snapshot: RunSnapshot | null;
@@ -17,11 +19,12 @@ type RunRead = {
   cancelRequesting: boolean;
   cancelUnavailable: boolean;
   cancelError: string | null;
+  retryBlocked: boolean;
 };
 
 const waiting: RunRead = { snapshot: null, stale: false, error: null, correlationId: null,
   refreshError: null, refreshing: false, refreshVersion: 0, streamError: null,
-  acknowledgedRunId: null, cancelRequesting: false, cancelUnavailable: false, cancelError: null };
+  acknowledgedRunId: null, cancelRequesting: false, cancelUnavailable: false, cancelError: null, retryBlocked: false };
 
 export function useRun(runId: string, replayFromStart: boolean) {
   const [state, setState] = useState<RunRead>(waiting);
@@ -35,6 +38,9 @@ export function useRun(runId: string, replayFromStart: boolean) {
   // before the POST started. Scope synchronous ownership to this effect signal.
   const cancelFlight = useRef<AbortSignal | null>(null);
   const deferredRefresh = useRef<AbortSignal | null>(null);
+  const retryNotBefore = useRef(0);
+  const rateLimitTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(rateLimitTimer.current), []);
 
   useEffect(() => {
     const route = `/runs/${encodeURIComponent(runId)}`;
@@ -50,10 +56,21 @@ export function useRun(runId: string, replayFromStart: boolean) {
     let reconnecting = false;
     let freshnessRevision: number | null = null;
     let probing = false;
+    let pendingClockRefresh = false;
     let denied = false;
     let reloadScheduled = false;
     let paintFrame = 0;
     const pending: RunSnapshot[] = [];
+
+    function honorRateLimit(error: unknown) {
+      if (!(error instanceof ApiError) || error.status !== 429) return;
+      const seconds = retryAfterSeconds(error.retryAfter);
+      if (seconds === null || seconds === 0) return;
+      retryNotBefore.current = Date.now() + seconds * 1000;
+      window.clearTimeout(rateLimitTimer.current);
+      setState(previous => ({ ...previous, retryBlocked: true }));
+      rateLimitTimer.current = window.setTimeout(() => setState(previous => ({ ...previous, retryBlocked: false })), seconds * 1000);
+    }
 
     function clearPending() {
       window.cancelAnimationFrame(paintFrame);
@@ -136,6 +153,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
 
     function handleReadFailure(error: unknown, explicitRefresh = false) {
       if (signal.aborted) return;
+      honorRateLimit(error);
       const status = error instanceof ApiError ? error.status : null;
       const accessDenied = status === 401 || status === 403 || status === 404;
       if (accessDenied) {
@@ -147,17 +165,18 @@ export function useRun(runId: string, replayFromStart: boolean) {
         clearPending();
         closeStream();
       }
-      const message = accessDenied ? 'This run is unavailable.' : 'Could not load the run.';
+      const message = accessDenied ? status === 403 ? 'You do not have access to this run.' : 'This run is unavailable.'
+        : status === 429 ? 'Too many requests. Please wait before trying again.' : 'Could not load the run.';
       const correlationId = error instanceof ApiError ? error.correlationId || null : null;
       setState(previous => current
         ? explicitRefresh
           ? { ...previous, refreshing: false, cancelRequesting: cancelFlight.current === signal, refreshError: 'Could not refresh measurements.', correlationId }
           : { ...previous, refreshing: false, cancelRequesting: cancelFlight.current === signal, stale: true }
-        : { ...waiting, error: message, correlationId });
+        : { ...waiting, error: message, correlationId, retryBlocked: retryNotBefore.current > Date.now() });
     }
 
     async function read() {
-      return api.request('runs', route, decodeRunSnapshot, { signal }).then(snapshot => {
+      return api.request('runs', route, decodeRunSnapshot, { signal, cache: 'no-store' }).then(snapshot => {
         if (snapshot.run.id !== runId) throw new Error('Unexpected run ID.');
         return snapshot;
       });
@@ -186,7 +205,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
     }
 
     function requestRefresh() {
-      if (signal.aborted) return;
+      if (signal.aborted || retryNotBefore.current > Date.now()) return;
       if (cancelFlight.current === signal) {
         // Queue one authoritative read after POST reconciliation. Do not
         // destroy the live SSE/paint queue just because a child refreshed.
@@ -202,7 +221,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
     async function requestCancellation(): Promise<boolean> {
       // The guard reads the latest accepted snapshot, not an earlier frame
       // currently being painted. The synchronous lock prevents double POSTs.
-      if (cancelFlight.current === signal || reloadScheduled) return false;
+      if (cancelFlight.current === signal || reloadScheduled || retryNotBefore.current > Date.now()) return false;
       if (signal.aborted || denied || !current
         || unavailable.current === runId || !runDisplayState(current, acknowledged.current).showCancel) return true;
       cancelFlight.current = signal;
@@ -227,6 +246,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
         return true;
       } catch (error) {
         if (signal.aborted || denied) return true;
+        honorRateLimit(error);
         const status = error instanceof ApiError ? error.status : null;
         if (status === 401) {
           handleReadFailure(error);
@@ -292,7 +312,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
           : { ...waiting, error: 'Could not recover the run automatically.' });
         return;
       }
-      const delay = recoveryDelay;
+      const delay = Math.max(recoveryDelay, retryNotBefore.current - Date.now());
       recoveryDelay = Math.min(recoveryDelay * 2, 15_000);
       retryTimer = window.setTimeout(() => {
         retryTimer = undefined;
@@ -318,8 +338,9 @@ export function useRun(runId: string, replayFromStart: boolean) {
       }
     }
 
-    async function probeAccess() {
-      if (probing || denied) return;
+    async function probeAccess(retentionRefresh = false) {
+      if (signal.aborted || denied || retryNotBefore.current > Date.now()) return;
+      if (probing) { if (retentionRefresh) pendingClockRefresh = true; return; }
       probing = true;
       try {
         const snapshot = await read();
@@ -328,12 +349,22 @@ export function useRun(runId: string, replayFromStart: boolean) {
         if ((!stream || stream.readyState === EVENT_SOURCE_CLOSED) && isTerminal(snapshot.run.status)
           && (!current || snapshot.revision > current.revision)) {
           accept(snapshot, { resync: true });
+        } else if (retentionRefresh && current && isTerminal(current.run.status) && snapshot.revision === current.revision && !pending.length) {
+          // File availability can change without a new run revision.
+          accept(snapshot, { resync: true });
+        }
+        if (retentionRefresh && !signal.aborted && !denied) {
+          setState(previous => ({ ...previous, refreshVersion: previous.refreshVersion + 1 }));
         }
       } catch (error) {
         const status = error instanceof ApiError ? error.status : null;
         if (reconnecting || status === 401 || status === 403 || status === 404) handleReadFailure(error);
       } finally {
         probing = false;
+        if (pendingClockRefresh && !signal.aborted && !denied) {
+          pendingClockRefresh = false;
+          void probeAccess(true);
+        }
       }
     }
 
@@ -375,6 +406,9 @@ export function useRun(runId: string, replayFromStart: boolean) {
       source.addEventListener('resync', event => consume(event, true));
       source.onopen = () => {
         if (stream !== source || signal.aborted || !reconnecting) return;
+        // SSE carries no clock sample. Reconnect also needs a fresh GET;
+        // never advance or discard the replay queue based on that clock read.
+        void probeAccess();
         // Opening headers only confirms transport. Give replay a chance, then
         // verify the current data with GET if the stream has been silent.
         window.clearTimeout(catchupTimer);
@@ -404,6 +438,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
     }
 
     document.addEventListener('visibilitychange', catchUpWhileHidden);
+    const stopClockWatch = watchClockRestoration(() => { void probeAccess(true); });
     void read().then(snapshot => {
       if (signal.aborted) return;
       if (current && snapshot.revision < current.revision) throw new Error('Older run snapshot.');
@@ -436,6 +471,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
       closeStream();
       clearPending();
       document.removeEventListener('visibilitychange', catchUpWhileHidden);
+      stopClockWatch();
     };
   }, [runId, replayFromStart, reload]);
 

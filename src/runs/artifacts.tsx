@@ -1,15 +1,16 @@
 import { useCallback, useId, useRef } from 'react';
-import { Feedback, FileCard } from '../shared/ui';
+import { Feedback, FileCard, PendingIndicator } from '../shared/ui';
 import Button from '@mui/material/Button';
 import { Download, Eye, File, Table2, Image as ImageIcon } from 'lucide-react';
 import { imageDescription } from '../contracts/capabilities';
 import { type RunArtifact, type RunSnapshot, type RunUpload } from './model';
-import { dateLabel, sizeLabel } from './presentation';
+import { sizeLabel } from './presentation';
 import { FilePreviewDialog, InlineFilePreview } from './FilePreviewDialog';
+import { fileDeadlineLabel } from '../retention/deadline-label';
 import { useFileActions } from './use-file-actions';
 
 export function FileDownload({ file, onUnavailable }: { file: RunUpload; onUnavailable?: () => void }) {
-  const { unavailableReason, failure, busy, canPreview, preview, download, openPreview, closePreview } = useFileActions(file, onUnavailable);
+  const { unavailableReason, failure, busy, retryBlocked, canPreview, preview, download, openPreview, closePreview } = useFileActions(file, onUnavailable);
   const previewId = useId();
   const previewTrigger = useRef<HTMLButtonElement>(null);
   const shell = useRef<HTMLDivElement>(null);
@@ -27,7 +28,8 @@ export function FileDownload({ file, onUnavailable }: { file: RunUpload; onUnava
   }
   return <div ref={shell} className="run-file-shell" tabIndex={-1} role="group" aria-label={`File ${file.name}`}>
     <FileCard className="run-file-row" copyClassName="run-file-label" label={file.name} icon={<Icon size={24} />}
-      metadata={`${file.image ? imageDescription(file.image) : csv ? "CSV" : file.media} · ${sizeLabel(file.bytes)}${file.expiresAt ? ` · Expires ${dateLabel(file.expiresAt)}` : ''}`}
+      metadata={<>{file.image ? imageDescription(file.image) : csv ? "CSV" : file.media} · {sizeLabel(file.bytes)}
+        {file.expiresAt && <> · Expires <time dateTime={file.expiresAt}>{fileDeadlineLabel(file.expiresAt)}</time></>}</>}
       note={<>
         {unavailableReason && <div className="run-file-note" role="status">{unavailableReason}</div>}
         {failure && <Feedback kind="alert" as="div" className="run-file-note">{failure}</Feedback>}
@@ -35,14 +37,14 @@ export function FileDownload({ file, onUnavailable }: { file: RunUpload; onUnava
       actions={!unavailableReason && <div className="run-file-actions">
         {canPreview && <Button ref={previewTrigger} className="run-file-preview" type="button" size="small"
           onClick={() => { if (preview && csv) closeInline(); else if (!preview) void openPreview(); }}
-          aria-label={`Preview ${file.name}`} title="Preview file" disabled={busy}
+          aria-label={`Preview ${file.name}`} title="Preview file" disabled={busy || retryBlocked}
           aria-expanded={csv ? Boolean(preview) : undefined} aria-controls={csv && preview ? previewId : undefined}
           aria-disabled={!csv && Boolean(preview)}>
-          <Eye size={21} aria-hidden="true" />
+          {preview?.kind === 'loading' ? <PendingIndicator /> : <Eye size={21} aria-hidden="true" />}
         </Button>}
         <Button className="run-file-download" type="button" variant="contained" size="small" onClick={() => void download()}
-          aria-label={`Download ${file.name}`} title={busy ? 'Downloading…' : 'Download file'} disabled={busy || Boolean(preview)}>
-          <Download size={21} aria-hidden="true" />
+          aria-label={`Download ${file.name}`} aria-busy={busy || undefined} title={busy ? 'Downloading…' : 'Download file'} disabled={busy || retryBlocked || Boolean(preview)}>
+          {busy ? <PendingIndicator /> : <Download size={21} aria-hidden="true" />}
         </Button>
         {busy && <span className="run-a11y-label" role="status">Downloading…</span>}
       </div>} />

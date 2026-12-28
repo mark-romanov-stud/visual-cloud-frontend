@@ -8,6 +8,7 @@ export interface InputCapabilities {
   imageFormats: ImageFormat[];
   maxUploadBytes: number;
   maxImagePixels: number | null;
+  jsonToCsv: boolean;
 }
 
 const legacyUploadLimit = 10 * 1024 * 1024;
@@ -15,7 +16,7 @@ function positiveInteger(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
-/** Old sessions did not advertise image support; never infer it. */
+/** Legacy sessions did not advertise IMAGE or JSON conversion; never infer either. */
 export function decodeInputCapabilities(value: Record<string, unknown>): InputCapabilities {
   const formats = imageFormats.filter(format => Array.isArray(value.supported_image_formats)
     && value.supported_image_formats.includes(format));
@@ -26,17 +27,18 @@ export function decodeInputCapabilities(value: Record<string, unknown>): InputCa
     imageFormats: formats,
     maxUploadBytes: positiveInteger(value.max_upload_bytes) ?? legacyUploadLimit,
     maxImagePixels,
+    jsonToCsv: value.json_to_csv === true,
   };
 }
 
-export function fileAccept(kind: InputKind, formats: readonly ImageFormat[]): string {
-  if (kind === 'CSV') return '.csv,text/csv';
+export function fileAccept(kind: InputKind, formats: readonly ImageFormat[], jsonToCsv = false): string {
+  if (kind === 'CSV') return jsonToCsv ? '.csv,text/csv,.json,application/json' : '.csv,text/csv';
   return [formats.includes('PNG') && '.png,image/png', formats.includes('JPEG') && '.jpg,.jpeg,image/jpeg']
     .filter(Boolean).join(',');
 }
 
-export function validFileExtension(name: string, kind: InputKind, formats: readonly ImageFormat[]): boolean {
-  return kind === 'CSV' ? /\.csv$/i.test(name) :
+export function validFileExtension(name: string, kind: InputKind, formats: readonly ImageFormat[], jsonToCsv = false): boolean {
+  return kind === 'CSV' ? /\.csv$/i.test(name) || (jsonToCsv && /\.json$/i.test(name)) :
     (formats.includes('PNG') && /\.png$/i.test(name)) || (formats.includes('JPEG') && /\.jpe?g$/i.test(name));
 }
 

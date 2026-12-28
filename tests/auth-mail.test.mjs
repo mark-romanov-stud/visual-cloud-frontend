@@ -74,7 +74,7 @@ test('login 403 ORIGIN_FORBIDDEN never enters email verification', async t => {
   const { page, calls } = await open(t, { '/api/v1/auth/login': () => error('ORIGIN_FORBIDDEN', 403) })
   await page.goto(origin + '/login')
   await signIn(page)
-  await page.getByRole('alert').getByText('Backend response').waitFor()
+  await page.getByRole('alert').getByText('Sign-in is not available from this address. Open the official application and try again.', { exact: true }).waitFor()
   assert.equal(await page.getByRole('heading', { name: 'Welcome back' }).count(), 1)
   assert.equal(posts(calls, '/resend').length, 0)
 })

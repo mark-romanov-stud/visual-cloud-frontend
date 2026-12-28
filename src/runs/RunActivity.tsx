@@ -1,15 +1,25 @@
 import Button from '@mui/material/Button';
 import type { ReactNode } from 'react';
-import { Feedback, OperationIcon, Panel } from '../shared/ui';
+import { Feedback, OperationIcon, Panel, PendingIndicator } from '../shared/ui';
 import { operationIcons } from '../shared/ui';
 import { ChevronDown, Info } from 'lucide-react';
+import { fileDeadlineLabel } from '../retention/deadline-label';
+import { useFileRetention } from '../retention/use-file-retention';
 import { RunArtifacts } from './artifacts';
 import { isTerminal, type RunSnapshot } from './model';
 import { costLabel, dateLabel, durationLabel, readablePriority, RunStatus, sizeLabel, orderedRunNodeIds, statusName } from './presentation';
 
-export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayStatus, cancelAction, detailsOpen, onDetailsToggle, refresh, refreshing }: {
-  snapshot: RunSnapshot; inspect: (nodeId: string, trigger: HTMLElement) => void; onArtifactUnavailable?: () => void; displayStatus: string; cancelAction?: ReactNode; refresh?: () => void; refreshing?: boolean; detailsOpen:boolean; onDetailsToggle:(open:boolean)=>void;
+export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayStatus, cancelAction, detailsOpen, onDetailsToggle, refresh, refreshing, retryBlocked }: {
+  snapshot: RunSnapshot; inspect: (nodeId: string, trigger: HTMLElement) => void; onArtifactUnavailable?: () => void; displayStatus: string; cancelAction?: ReactNode; refresh?: () => void; refreshing?: boolean; retryBlocked?: boolean; detailsOpen:boolean; onDetailsToggle:(open:boolean)=>void;
 }) {
+  const inputRetention = useFileRetention(snapshot.input.id,
+    snapshot.input.expiresAt === null ? null : Date.parse(snapshot.input.expiresAt), snapshot.input.canDownload);
+  const inputExpired = snapshot.input.previewMetadata.state === 'EXPIRED' ||
+    snapshot.input.unavailableReason === 'UPLOAD_EXPIRED' || inputRetention.expired;
+  const inputUnavailable = !snapshot.input.canDownload || inputRetention.unavailable;
+  const inputStatus = inputExpired ? 'Input expired' : inputUnavailable ? 'Input unavailable' : 'Input file expires';
+  const inputDeadline = snapshot.input.expiresAt;
+  const inputDeadlineText = inputDeadline ? <time dateTime={inputDeadline}>{fileDeadlineLabel(inputDeadline)}</time> : null;
   const attention = snapshot.states.find(node => node.status === 'FAILED')
     ?? snapshot.states.find(node => node.status === 'CANCELLED')
     ?? snapshot.states.find(node => node.status === 'RUNNING')
@@ -32,6 +42,7 @@ export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayS
       </span>
       <h2>{attentionHeading}</h2>
       <p className="muted">{snapshot.input.name} · {readablePriority(snapshot.run.priority)}</p>
+      {(inputExpired || inputUnavailable || inputDeadlineText) && <p className="muted">{inputStatus}{inputDeadlineText && <> · {inputDeadlineText}</>}</p>}
       {displayStatus === 'CANCELLING' && <p className="muted">Waiting for server confirmation.</p>}
       <div className="run-progress-actions">
         {cancelAction}
@@ -64,6 +75,7 @@ export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayS
         <div><dt>Started</dt><dd>{dateLabel(snapshot.run.startedAt)}</dd></div>
         <div><dt>Workflow version</dt><dd>v{snapshot.workflow.version.version} · {snapshot.workflow.nodes.length} steps</dd></div>
         <div><dt>Input file</dt><dd>{snapshot.input.name} · {sizeLabel(snapshot.input.bytes)}</dd></div>
+        {(inputExpired || inputUnavailable || inputDeadlineText) && <div><dt>{inputStatus}</dt><dd>{inputDeadlineText ?? 'No deadline recorded'}</dd></div>}
         <div><dt>Mode</dt><dd>{readablePriority(snapshot.run.priority)}</dd></div>
         <div><dt>Duration</dt><dd>{durationLabel(metrics?.observedMs ?? null)}</dd></div>
         <div><dt>Modeled cost</dt><dd>{costLabel(metrics?.modeledCost ?? null, metrics?.costModel?.currency)}</dd></div>
@@ -75,7 +87,7 @@ export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayS
           <div><dt>Finished</dt><dd>{dateLabel(snapshot.run.finishedAt)}</dd></div>
           {metrics && metrics.allocatedIdleCost !== null && <div><dt>Included worker idle cost</dt><dd>{costLabel(metrics.allocatedIdleCost, metrics.costModel?.currency)}</dd></div>}
         </dl>
-        {refresh && <Button size="small" aria-disabled={refreshing} onClick={() => { if (!refreshing) refresh(); }}>Refresh measurements</Button>}
+        {refresh && <Button size="small" aria-disabled={refreshing || retryBlocked} aria-busy={refreshing || undefined} onClick={() => { if (!refreshing && !retryBlocked) refresh(); }}>{refreshing && <PendingIndicator />}Refresh measurements</Button>}
         {ordered && <section className="run-step-legend" aria-label="Step names and statuses">
           <h2>Step names and statuses</h2>
           <ol aria-label="Step names and statuses">

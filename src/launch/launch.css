@@ -314,7 +314,10 @@ button.launch-breadcrumb:not(.MuiButtonBase-root) { display: flex; gap: 6px; ali
   overflow-wrap: anywhere;
 }
 .launch-recommendation-summary > strong { color: var(--success); }
-.launch-settings .launch-estimate { display: grid; gap: 4px; margin-top: 8px; font-size: 12px; text-align: left; }
+.launch-settings .launch-estimate { display: grid; gap: 4px; margin-top: 8px; min-height: 40px; font-size: 12px; text-align: left; }
+.launch-pending { display: inline-flex; align-items: center; }
+.launch-loading > .shared-skeleton .shared-skeleton-row { min-height: 130px; }
+.launch-loading-input .shared-skeleton-row { min-height: 181px; }
 .launch-estimate .launch-button { justify-self: start; }
 .launch-caution { color: var(--warning); }
 .launch-error { display: grid; gap: 4px; margin: 7px 0; color: var(--danger); font-size: 13px; }

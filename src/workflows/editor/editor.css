@@ -16,13 +16,16 @@ button.wf-editor-crumb:not(.MuiButtonBase-root):hover { background: transparent;
 .wf-editor-toolbar-actions .wf-version { display: inline-flex; align-items: center; gap: 5px; background: transparent; padding: 5px 0; font-size: 12px; }
 .wf-version--saved svg { color: var(--success); }
 .wf-format-control { position: relative; gap: 9px; min-height: 42px; padding: 0 12px; border-radius: 12px; background: var(--panel); font-size: 12px; }
-.wf-editor-save.MuiButton-root { border-radius: 10px; min-height: 42px; padding-inline: 22px; }
+.wf-editor-save.MuiButton-root { border-radius: 10px; min-height: 42px; width: 128px; flex-shrink: 0; padding-inline: 22px; }
+/* A busy action remains disabled, but its visible pending label and spinner
+   must remain readable (especially when the full status is screen-reader-only). */
+.wf-editor-save.MuiButton-root.Mui-disabled[aria-busy="true"] { color: var(--muted); background: var(--raised); opacity: 1; transition: none; }
 .wf-editor-feedback:empty { display: none; }
 .wf-editor-feedback:not(:empty) { position: relative; z-index: 4; flex: 0 0 auto; padding: 10px 16px 0; }
 @media (min-width: 690px) {
-  .wf-editor-full:has(.wf-desktop-editor) .wf-editor-toolbar { position: absolute; top: 17px; left: 18px; right: 18px; z-index: 5; pointer-events: none; }
+  .wf-editor-full:has(.wf-desktop-editor, .wf-editor-loading) .wf-editor-toolbar { position: absolute; top: 17px; left: 18px; right: 18px; z-index: 5; pointer-events: none; }
   .wf-editor-toolbar > * { pointer-events: auto; }
-  .wf-editor-full:has(.wf-desktop-editor) .wf-editor-feedback:not(:empty) { padding: 82px 18px 0; }
+  .wf-editor-full:has(.wf-desktop-editor, .wf-editor-loading) .wf-editor-feedback:not(:empty) { padding: 82px 18px 0; }
   .wf-desktop-editor { min-height: 480px; width: 100%; }
   .wf-desktop-editor .wf-canvas-full { min-height: 100%; border: 0; border-radius: 0; background: var(--canvas); }
   .wf-canvas-add { top: 82px; left: 18px; }
@@ -99,7 +102,7 @@ button.wf-editor-crumb:not(.MuiButtonBase-root):hover { background: transparent;
   .wf-editor-full button.wf-editor-crumb:not(.MuiButtonBase-root) { font-size: 14px; min-height: 44px; }
   .wf-editor-toolbar-actions { width: 100%; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 6px; align-items: center; }
   .wf-editor-toolbar-actions .wf-version { grid-column: 2; grid-row: 1; justify-self: center; font-size: 11px; overflow-wrap: anywhere; }
-  .wf-editor-toolbar-actions .wf-version--saved { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+  .wf-editor-toolbar-actions .wf-version--saved, .wf-editor-toolbar-actions .wf-version[data-pending="true"] { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
   .wf-editor-full .wf-format-control { grid-column: 1; grid-row: 1; gap: 7px; border-radius: 14px; min-height: 44px; padding: 0 9px 0 12px; font-size: 13px; }
   .wf-editor-full .wf-editor-save.MuiButton-root { grid-column: 3; grid-row: 1; min-height: 44px; min-width: 70px; padding-inline: 20px; border-radius: 999px; font-size: 14px; font-weight: 600; }
 }

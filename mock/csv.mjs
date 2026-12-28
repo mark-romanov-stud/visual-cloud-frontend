@@ -19,7 +19,9 @@ export function readCsv(bytes) {
     } else if (value === ',') pushField()
     else if (value === '\r' || value === '\n') {
       if (value === '\r' && input[index + 1] === '\n') index++
-      pushRecord()
+      // Match the executor's skip_empty_lines: physical blank lines are not
+      // records, but a quoted empty cell (closedQuote) is a real one.
+      if (record.length || field || closedQuote) pushRecord()
     } else if (closedQuote) throw new Error('Unexpected content after a quoted field.')
     else if (value === '"') {
       if (field) throw new Error('Unexpected quote in an unquoted field.')
@@ -29,7 +31,8 @@ export function readCsv(bytes) {
   if (quoted) throw new Error('An input field has an unclosed quote.')
   if (record.length || field || closedQuote) pushRecord()
   const [columns, ...rows] = records
-  if (!columns?.length || columns.some(column => !column.trim()) || new Set(columns).size !== columns.length) {
+  // Empty names are invalid; whitespace alone remains a real field name in the backend contract.
+  if (!columns?.length || columns.some(column => !column.length) || new Set(columns).size !== columns.length) {
     throw new Error('The file must have a valid CSV header.')
   }
   if (rows.some(row => row.length !== columns.length)) {
@@ -39,7 +42,7 @@ export function readCsv(bytes) {
 }
 
 export function writeCsv({ columns, rows, delimiter }) {
-  const escape = field => field.includes(delimiter) || /["\r\n]/.test(field)
+  const escape = field => field.length === 0 || field.includes(delimiter) || /["\r\n]/.test(field)
     ? '"' + field.replaceAll('"', '""') + '"' : field
   return Buffer.from([columns, ...rows].map(row => row.map(escape).join(delimiter)).join('\n') + '\n')
 }

@@ -103,23 +103,7 @@
   outline-offset: 2px;
 }
 
-.run-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  background: var(--raised);
-  border-radius: 4px;
-  padding: 2px 6px;
-  font-size: 12px;
-  line-height: 1.35;
-  white-space: nowrap;
-}
 
-.run-status--running { color: var(--info); background: var(--info-bg); }
-.run-status--succeeded { color: var(--success); background: var(--success-bg); }
-.run-status--failed { color: var(--danger); background: var(--danger-bg); }
-.run-status--cancelling { color: var(--warning); background: var(--warning-bg); }
 .run-tile--running { border-left-color: var(--info); }
 .run-tile--succeeded { border-left-color: var(--success); }
 .run-tile--failed { border-left-color: var(--danger); }
@@ -164,6 +148,15 @@
   background: var(--warning-bg);
   border-radius: 6px;
 }
+.run-freshness-slot { min-height: 76px; min-width: 0; }
+.run-story > .run-freshness-slot { margin-block: -16px; }
+.run-freshness-slot > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.run-freshness-slot > .run-offline { min-height: 76px; box-sizing: border-box; }
+.run-freshness-copy { flex: 1 1 210px; }
+.run-freshness-reference { display: block; overflow-wrap: anywhere; }
+.run-loading-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+.run-file-actions .shared-pending-indicator { margin: 0; width: 21px; height: 21px; }
+@media (max-width: 900px) { .run-loading-layout { grid-template-columns: 1fr; } }
 
 .run-reasons {
   margin: 6px 0 0;

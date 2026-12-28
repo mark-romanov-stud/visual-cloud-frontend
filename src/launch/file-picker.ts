@@ -1,4 +1,4 @@
-import { fileAccept, type InputCapabilities } from '../contracts/capabilities';
+import { fileAccept, type InputCapabilities, type InputKind } from '../contracts/capabilities';
 
 interface ChosenFile {
   workflowId: string;
@@ -8,10 +8,11 @@ interface ChosenFile {
 
 let chosen: ChosenFile | null = null;
 
-export function pickFileAndOpenLaunch(workflowId: string, versionId: string, navigate: (path: string) => void, capabilities: InputCapabilities) {
+export function pickFileAndOpenLaunch(workflowId: string, versionId: string, navigate: (path: string) => void, capabilities: InputCapabilities, inputKind?: InputKind | null) {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = capabilities.kinds.map(kind => fileAccept(kind, capabilities.imageFormats)).filter(Boolean).join(',');
+  const kinds = inputKind && capabilities.jsonToCsv ? [inputKind] : capabilities.kinds;
+  input.accept = kinds.map(kind => fileAccept(kind, capabilities.imageFormats, capabilities.jsonToCsv)).filter(Boolean).join(',');
   input.hidden = true;
   input.addEventListener('cancel', () => input.remove(), { once: true });
   input.addEventListener('change', () => {

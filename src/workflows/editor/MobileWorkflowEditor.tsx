@@ -87,8 +87,8 @@ export function MobileWorkflowEditor({ editor }: { editor: ReturnType<typeof use
               <IconButton aria-label="Move down" disabled={saving || position < 0 || position >= ordered.length - 1}
                 onClick={() => editor.moveBlock(current.id, 1)}><ArrowDown size={20} /></IconButton>
             </div>
-            <Field label="Display name" error={titleError}>
-              <input aria-invalid={Boolean(titleError)} disabled={saving} value={current.data.title}
+            <Field id={`${titleId}-name`} label="Display name" error={titleError}>
+              <input id={`${titleId}-name`} aria-invalid={Boolean(titleError)} aria-describedby={titleError ? `${titleId}-name-error` : undefined} disabled={saving} value={current.data.title}
                 onChange={event => editor.changeBlockTitle(current.id, event.target.value)} />
             </Field>
             <BlockParameters node={current} errors={selectedErrors} disabled={saving}

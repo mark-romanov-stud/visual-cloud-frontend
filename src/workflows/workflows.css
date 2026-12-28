@@ -371,3 +371,5 @@ button.wf-editor-crumb:not(.MuiButtonBase-root) { background: transparent; paddi
 
 .wf-section-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .wf-pin-indicator { color: var(--primary); vertical-align: middle; margin-inline-start: 5px; }
+
+.wf-json-note { display: block; white-space: normal; max-width: 230px; line-height: 1.4; }

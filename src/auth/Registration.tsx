@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { ApiError, isLocalMock } from '../api'
 import { mailPauseSeconds, retryAfterSeconds } from './mail-model'
 import { useCooldown } from './useCooldown'
-import { Feedback, LabelledInput } from '../shared/ui'
+import { Feedback, LabelledInput, PendingIndicator } from '../shared/ui'
 import { AuthDemoNotice, AuthLayout } from './AuthLayout'
 import { PasswordField } from './PasswordField'
 import { registerAccount } from './registration-api'
@@ -91,7 +91,7 @@ export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSucce
   }
 
   return <AuthLayout inlineDemoNotice>
-    <form className="login-form" onSubmit={submit} noValidate aria-busy={submitting}>
+    <form className="login-form" onSubmit={submit} noValidate>
       <h1 ref={heading} tabIndex={-1}>Create your account</h1>
       <div className="auth-labelled-action">
       <LabelledInput label="Username" {...field('username')} autoComplete="username" placeholder="Your username" />
@@ -106,7 +106,8 @@ export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSucce
       <PasswordField label="Confirm password" {...field('confirmPassword')} autoComplete="new-password" maxLength={1024} placeholder="Re-enter your password" />
       {fieldError('confirmPassword')}
       {failure && <Feedback className="error" kind="alert">{failure}</Feedback>}
-      <button className="primary" type="submit" disabled={submitting || remaining > 0}>{submitting ? 'Creating account…' : remaining > 0 ? `Try again in ${remaining}s` : 'Create account'}</button>
+      <button className="primary" type="submit" disabled={submitting || remaining > 0} aria-busy={submitting}>{submitting && <PendingIndicator />}{submitting ? 'Creating account…' : remaining > 0 ? `Try again in ${remaining}s` : 'Create account'}</button>
+      <Feedback className="auth-submission-status" kind="status">{submitting ? 'Creating account…' : ''}</Feedback>
       <AuthDemoNotice />
       <div className="auth-account-prompt"><span>Already have an account?</span>{signIn}</div>
     </form>

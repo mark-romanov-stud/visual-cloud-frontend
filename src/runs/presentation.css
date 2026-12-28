@@ -1,0 +1,18 @@
+/* Shared run/history status presentation. */
+.run-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  background: var(--raised);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.run-status--running { color: var(--info); background: var(--info-bg); }
+.run-status--succeeded { color: var(--success); background: var(--success-bg); }
+.run-status--failed { color: var(--danger); background: var(--danger-bg); }
+.run-status--cancelling { color: var(--warning); background: var(--warning-bg); }

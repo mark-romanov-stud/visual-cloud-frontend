@@ -63,3 +63,10 @@
   .profile-actions .profile-logout.MuiButton-root { display: inline-flex; min-width: 44px; padding: 0 2px; margin-inline-end: auto; color: var(--danger); }
 }
 @media (max-width: 349px) { .profile-appearance-option { font-size: 12px; gap: 3px; } .profile-appearance-option svg { width: 13px; } }
+
+.profile-submission-status {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; margin: 0;
+}
+.profile-actions .MuiButton-root[aria-busy="true"] { position: relative; }
+.profile-save-indicator { position: absolute; inset-inline-start: 8px; display: inline-flex; }

@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Feedback, LabelledInput } from '../shared/ui'
+import { Feedback, LabelledInput, PendingIndicator } from '../shared/ui'
 import { isLocalMock, isMock } from '../api'
 import { LocalDemoMailButton } from './LocalDemoMailButton'
 import { AuthDemoNotice, AuthLayout, AuthStatusIcon } from './AuthLayout'
@@ -36,10 +36,12 @@ export function MailRequestForm({ kind, initialEmail = '', initiated = false, ba
     if (remaining || busy) return
     const normalizedEmail = email.trim().toLowerCase()
     setFailure(undefined)
-    setAccepted(false)
     const valid = isValidEmail(normalizedEmail)
     setInvalidEmail(!valid)
-    if (!valid) return
+    if (!valid) {
+      event.currentTarget.querySelector<HTMLInputElement>('#mail-request-email')?.focus()
+      return
+    }
     void submit(signal => (verification ? resendVerification : requestPasswordReset)(normalizedEmail, signal), () => {
       setAccepted(true)
       start(mailPauseSeconds)
@@ -51,7 +53,7 @@ export function MailRequestForm({ kind, initialEmail = '', initiated = false, ba
     })
   }
   return <AuthLayout inlineDemoNotice brand={verification && (accepted || initialEmail) ? <AuthStatusIcon kind="mail" /> : undefined}>
-    <form className="login-form" onSubmit={send} noValidate aria-busy={busy}>
+    <form className="login-form" onSubmit={send} noValidate>
       <h1 ref={heading} tabIndex={-1}>{accepted || verification && initialEmail ? 'Check your email' : verification ? 'Verify your email' : 'Reset your password'}</h1>
       {accepted
         ? <Feedback kind="status" className="auth-description">{localMailbox ? 'If a local synthetic message exists, you can open it in this browser.' : verification ? verificationMessage : resetMessage}</Feedback>
@@ -65,9 +67,11 @@ export function MailRequestForm({ kind, initialEmail = '', initiated = false, ba
       {invalidEmail && <Feedback id="mail-request-invalid" kind="alert" className="error">Enter a valid email address.</Feedback>}
       {failure && <Feedback kind="alert" className="error">{failure}</Feedback>}
       {localMailbox && <LocalDemoMailButton key={email + kind} kind={kind} email={email}/>}
-      <button className={localMailbox ? "auth-secondary-mail" : "primary"} type="submit" disabled={busy || remaining > 0}>
+      <button className={localMailbox ? "auth-secondary-mail" : "primary"} type="submit" disabled={busy || remaining > 0} aria-busy={busy}>
+        {busy && <PendingIndicator />}
         {busy ? 'Sending…' : remaining > 0 ? `Send again in ${remaining}s` : accepted ? 'Send again' : verification ? 'Send email' : 'Send reset link'}
       </button>
+      <Feedback className="auth-submission-status" kind="status">{busy ? 'Sending…' : ''}</Feedback>
       <AuthDemoNotice />
       {back}
       {alternate}

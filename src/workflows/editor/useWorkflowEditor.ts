@@ -12,6 +12,8 @@ import { useDirtyNavigation } from './useDirtyNavigation'
 import { useWorkflowSave } from './useWorkflowSave'
 import type { WorkflowEditorProps } from './types'
 import { appendBlock, loadDraft, moveDraftBlock, newDraft, orderedBlocks, removeDraftBlocks, replaceDraftFormat, selectDraftBlock, MAX_BLOCKS } from './draft-model'
+import { retryAfterMessage, useRetryAfter } from '../../shared/recovery/retry-after'
+import { retryAfterSeconds } from '../../auth/mail-validation'
 
 export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities, initialDraft }: WorkflowEditorProps) {
   const imageEnabled = capabilities.kinds.includes('IMAGE')
@@ -30,6 +32,8 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [loadCount, setLoadCount] = useState(0)
+  const loadRetry = useRetryAfter(retryAfterSeconds)
+  const pauseLoadRetry = loadRetry.pause
   const [message, setMessage] = useState('')
   const [errors, setErrors] = useState<Diagnostic[]>([])
   const [hasConflict, setHasConflict] = useState(false)
@@ -96,14 +100,14 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
           }
         }
       } catch (error) {
-        if (!controller.signal.aborted) setLoadError(errorText(error, 'The editor could not be loaded.'))
+        if (!controller.signal.aborted) setLoadError(errorText(error, 'The editor could not be loaded.') + retryAfterMessage(pauseLoadRetry(error)))
       } finally {
         if (!controller.signal.aborted) setLoading(false)
       }
     }
     void load()
     return () => controller.abort()
-  }, [loadCount, workflowId, imageEnabled, recovered, initialReceipt])
+  }, [loadCount, workflowId, imageEnabled, recovered, initialReceipt, pauseLoadRetry])
 
   function markDirty() {
     navigation.markDirty()
@@ -212,6 +216,7 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
   }
 
   function refreshLatest() {
+    if (loadRetry.isBlocked()) return
     keepRecovered.current = false
     hydrateReceipt.current = false
     clearEditorDraft(ownerId, workflowId)
@@ -230,7 +235,7 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
     setSavedName(undefined)
   }
 
-  const { saving, needsRecovery, receiptKey, sendSave } = useWorkflowSave({
+  const { saving, checkingSave, saveRetryBlocked, needsRecovery, receiptKey, sendSave } = useWorkflowSave({
     ownerId, initialReceipt, recoveredDraft: Boolean(recovered), recoveredKey: recovered?.pendingKey,
     onReceipt: key => rememberEditorDraft(ownerId, workflowId, { draft, savedName, notice: recoveryNotice, pendingKey: key }),
     workflowId, latest, name, nodes, edges, loading: loading || Boolean(loadError),
@@ -316,7 +321,7 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
   }
 
   return {
-    kind, imageEnabled, visibleOperations, nodes, name, latest, saving, loading, loadError,
+    kind, imageEnabled, visibleOperations, nodes, name, latest, saving, checkingSave, saveRetryBlocked, loading, loadError, loadRetryBlocked: loadRetry.blocked,
     dirty: navigation.dirty, needsRecovery, message, recoveryNotice, savedName, acceptSavedName, refreshLatest, errors, hasConflict, correlationId, copied, diagnostics,
     displayNodes, displayEdges, current, selectedEdge, selectedErrors, ordered, pendingKind,
     addBlock, connect, changeNodes, changeEdges, changeName, changeKind, selectBlock,
@@ -324,7 +329,7 @@ export function useWorkflowEditor({ ownerId, workflowId, navigate, capabilities,
     confirmKind, cancelKind: () => setPendingKind(null),
     changeBlockTitle: (id: string, title: string) => updateBlock(id, (node) => ({ ...node, data: { ...node.data, title } })),
     changeParameter, removeBlock, moveBlock, sendSave, copyDiagnostics,
-    retryLoad: () => setLoadCount((count) => count + 1),
+    retryLoad: () => { if (!loadRetry.isBlocked()) setLoadCount((count) => count + 1) },
     leaveRequested: navigation.leaveTo !== null,
     stay: navigation.stay,
     discardDraft: navigation.discardDraft,

@@ -28,6 +28,7 @@ export function NewWorkflowDialog({ capabilities, close, create }: {
           <span>Input format</span>
           <FieldSelect id="new-workflow-kind" label="Input format" value={kind}
             options={capabilities.kinds.map(value => ({ value, label:value }))} onChange={value => setKind(value as InputKind)} />
+          {kind === 'CSV' && capabilities.jsonToCsv && <small className="muted">You can also upload JSON. The server converts it to CSV for this workflow.</small>}
           {error && <Feedback id="new-workflow-error" kind="alert" className="error">Enter a name and choose an available input format.</Feedback>}
         </div>
       </DialogContent>
