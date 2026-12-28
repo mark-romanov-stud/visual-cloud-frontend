@@ -547,7 +547,7 @@ for (const rejection of [
   })
 }
 
-test('REV-03 · competing tabs cannot claim distinct keys for one unresolved run', { timeout: 35_000 }, async t => {
+for (const staleMirror of [false, true]) test(`REV-03 · competing tabs cannot claim distinct keys for one unresolved run${staleMirror ? ' with stale renderer storage' : ''}`, { timeout: 35_000 }, async t => {
   const { page, version, fileInput, run } = await openLaunch(t)
   const other = await page.context().newPage()
   other.setDefaultTimeout(8000)
@@ -559,6 +559,23 @@ test('REV-03 · competing tabs cannot claim distinct keys for one unresolved run
   await Promise.all([page, other].map(tab => tab.getByText('Approximate whole-workflow estimate').waitFor()))
   const { user } = await (await page.request.get(apiPath('/auth/session'))).json()
   const key = ['vcp', 'mutation-recovery', 'v1', user.id, 'run-start', version.id].map(encodeURIComponent).join(':')
+
+  if (staleMirror) {
+    // Simulate renderer-local snapshots that stay stale through lock handoff.
+    // Both tabs see an empty mirror until their own mirror write succeeds.
+    await Promise.all([page, other].map(tab => tab.evaluate(key => {
+      const get = Storage.prototype.getItem
+      const set = Storage.prototype.setItem
+      let stale = true
+      Storage.prototype.getItem = function(name) {
+        return stale && name === key ? null : get.call(this, name)
+      }
+      Storage.prototype.setItem = function(name, value) {
+        set.call(this, name, value)
+        if (name === key) stale = false
+      }
+    }, key)))
+  }
 
   // Queue both UI confirmations behind a real same-origin Web Lock, so both
   // have read the empty receipt before either lock-protected write can occur.
