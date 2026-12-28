@@ -16,7 +16,13 @@
     "test:staging:csv": "node --test tests/staging/csv.test.mjs",
     "test:staging:image": "node --test tests/staging/image.test.mjs",
     "lint": "eslint src --max-warnings 0",
-    "test:acceptance:offline": "node --test --test-name-pattern=\"^(B2 report format|NFR03 evaluator)\" tests/staging/b2.test.mjs tests/staging/nfr03.test.mjs"
+    "test:acceptance:offline": "node --test --test-name-pattern=\"^(B2 report format|NFR03 evaluator)\" tests/staging/b2.test.mjs tests/staging/nfr03.test.mjs",
+    "visual:inventory": "node tests/visual/runner.mjs inventory",
+    "visual:capture": "node tests/visual/runner.mjs capture",
+    "visual:check": "node tests/visual/runner.mjs check",
+    "visual:approve": "node tests/visual/runner.mjs approve",
+    "visual:design": "node tests/visual/runner.mjs design",
+    "visual:self-test": "node --test tests/visual/*.test.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",

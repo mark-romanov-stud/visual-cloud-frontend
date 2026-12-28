@@ -82,3 +82,7 @@ For component and full frontend regression commands, see [testing and acceptance
 - [Test data and research provenance](fixtures/README.md)
 
 The [acceptance specification](docs/ACCEPTANCE.md#requirements-traceability) maps frontend and adaptive UI requirements to implementation and verification evidence.
+
+### Visual regression
+
+Use `npm run visual:capture` to collect review candidates and `npm run visual:check` to compare with explicitly approved screenshot goldens. The suite uses local deterministic HTTP fixtures and real pixel assertions, not a live backend. See [visual test instructions](tests/visual/README.md) for viewport/theme/state selection, approval, HTML diff reports, and independent Figma-reference comparison.
