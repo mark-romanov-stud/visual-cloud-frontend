@@ -79,7 +79,7 @@ The primary user journeys and failure branches are documented in [Usage](USAGE.m
 
 ## Mutation integrity and recovery
 
-Create/version-save and run-start operations record their immutable original request and idempotency key before sending a POST. The journal is partitioned by authenticated owner, operation and resource; browser storage contains the original mutation intent, not credentials or file bytes. A per-slot Web Lock serializes durable receipt claims and retirement across tabs on the same origin. The lock covers only storage changes, never the network request. A new request cannot replace an unresolved receipt.
+Create/version-save, workflow-copy and run-start operations record their immutable original request and idempotency key before sending a POST. The journal is partitioned by authenticated owner, operation and resource; browser storage contains the original mutation intent, not credentials or file bytes. A per-slot Web Lock serializes durable receipt claims and retirement across tabs on the same origin. The lock covers only storage changes, never the network request. A new request cannot replace an unresolved receipt.
 
 An unconfirmed mutation is reconciled through the existing request-key lookup. A retry sends the original intent and key, not a new operation. A failed retry is not necessarily proof that an earlier request failed. The UI distinguishes definitive rejection, accepted/reconciled results and unresolved outcomes; it blocks a fresh mutation until a safe resolution. Unsaved editor changes are separately maintained in an owner-scoped in-memory draft across re-authentication; a different account must not inherit that draft.
 
@@ -88,3 +88,14 @@ Explicit login/logout notifies other same-origin tabs to abort stale requests an
 Recovery requires a secure browser context (HTTPS or localhost) with usable local storage and Web Locks. Receipts survive navigation and reload within the same browser origin but do not synchronize across browsers/devices or survive deliberately cleared site data. Unavailable or unreadable storage fails closed for mutations rather than risking duplicate execution. Do not clear site data to bypass a pending operation. The backend remains the authority for request-key idempotency, authorization, saved versions and run state.
 
 Ordinary API reads/auth requests use a bounded response deadline, including body consumption. Explicit cancellation and session invalidation abort in-flight work. Transport timeouts do not establish mutation failure and must not trigger automatic new-key retries. Registration and logout require their documented HTTP 204 response; JSON requests reject malformed successful bodies. Route import/render failures display a reload fallback. SSE transport connectivity and snapshot freshness are separate states; invalid frames use bounded authoritative snapshot reconciliation rather than an infinite same-cursor reconnect.
+
+
+## FE2 v2 feature boundaries
+
+Session capability decoding explicitly distinguishes absent/false fields from advertised true flags. Workflow list, pinned sidebar and archive queries use their own cursors, while owner-keyed provider state coordinates optimistic pin mutations and invalidation. The selected workflow version, original copy name and immutable request key are journaled before copying. The profile form holds a local partial draft; an authoritative response replaces the whole session and an ambiguous write is reconciled before resubmission.
+
+The public verification/reset entry point extracts the fragment token before routing and keeps it in memory. Confirmations occur only after a deliberate user action; no token or password is persisted or placed in analytics. Successful password reset revalidates the shared session without assuming another tab or account belongs to the reset account.
+
+Forecast advice belongs to the validated input/version/expiry tuple; the user retains priority selection. Artifact previews use the existing protected download, bounded content and strict decoding, never HTML interpretation. Binary and object-URL resources are released on cancellation, close, expiry, and route/session change.
+
+The cancellation controller separates an acknowledgement from a terminal run result. The revised snapshot arbiter admits HTTP replies and SSE revisions monotonically, and reconciles ambiguous responses via authoritative GET. Completed intermediate files are retained for confirmed cancellation; they are not fabricated from a client-side state.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { InputCapabilities } from '../../contracts/capabilities';
+import { canOpenWorkflow } from '../../workflows/library-model';
 import { getWorkflow, getWorkflowVersion, workflowInputKind } from '../../workflows/api';
 import { apiProblem, type WorkflowInfo } from '../model';
 
@@ -9,12 +10,17 @@ export function useSavedWorkflow(workflowId: string, versionId: string, capabili
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      getWorkflow(workflowId, controller.signal),
-      getWorkflowVersion(versionId, controller.signal),
-    ]).then(([process, version]) => {
+    setWorkflow({ kind: 'loading' });
+    getWorkflow(workflowId, controller.signal).then(async process => {
       if (controller.signal.aborted) return;
-      if (process.id !== workflowId || version.id !== versionId || version.workflow_id !== workflowId) {
+      if (!canOpenWorkflow(process, workflowId)) {
+        setWorkflow({ kind: 'failed', problem: { message: process.id === workflowId
+          ? 'Restore this archived workflow before launching.' : 'This saved workflow is unavailable.' } });
+        return;
+      }
+      const version = await getWorkflowVersion(versionId, controller.signal);
+      if (controller.signal.aborted) return;
+      if (version.id !== versionId || version.workflow_id !== workflowId) {
         setWorkflow({ kind: 'failed', problem: { message: 'This saved workflow is unavailable.' } });
         return;
       }

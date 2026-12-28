@@ -1,12 +1,13 @@
 import { api, isMock, items as array, record as object } from '../api'
 
-import { decodeCardSummary, workflowListSearch } from './library-model'
+import { decodeCardSummary, decodePin, workflowListSearch } from './library-model'
 import type { InputKind } from '../contracts/capabilities'
 import type { CursorPage } from '../contracts/http'
 import type { MockWorkflowCommand, MockWorkflowPayload } from '../contracts/proposed'
 import type {
   GraphRequest, GraphResponse, OperationResponse, SaveWorkflowResponse, WorkflowListItem,
   WorkflowResponse, WorkflowVersionResponse, WorkflowCard, WorkflowListQuery,
+  WorkflowPinResult, WorkflowMetadata, CopyWorkflowRequest,
 } from '../contracts/workflows'
 
 type Dictionary = Record<string, unknown>
@@ -74,11 +75,13 @@ function decodeVersionSummary(value: unknown) {
 
 function decodeWorkflowBase(value: unknown): WorkflowResponse {
   const data = object(value)
+  const pin = decodePin(data)
   return {
     id: text(data.id),
     name: text(data.name),
     created_at: text(data.created_at),
     archived_at: nullable(data.archived_at, text),
+    ...(pin !== undefined ? { is_pinned: pin } : {}),
   }
 }
 
@@ -226,4 +229,33 @@ export function workflowInputKind(version: WorkflowVersion): InputKind | null {
   if (roots.length !== 1) return null;
   const kind = version.operations.find(operation => operation.id === roots[0].operation_version_id)?.input_kind;
   return kind === 'CSV' || kind === 'IMAGE' ? kind : null;
+}
+
+export function setWorkflowPin(id: string, pinned: boolean, signal: AbortSignal) {
+  if (isMock) throw new Error('Connected workflow pins are unavailable in demo mode.')
+  return api.request('workflows', '/workflows/' + encodeURIComponent(id) + '/pin', (value): WorkflowPinResult => {
+    const data = object(value)
+    const actual = decodePin(data)
+    if (text(data.id) !== id || actual === undefined) throw new Error('Invalid workflow pin response.')
+    return { id, is_pinned: actual }
+  }, { ...api.json({ is_pinned: pinned }), signal })
+}
+
+export function manageWorkflow(id: string, action: 'rename' | 'archive' | 'restore',
+  name: string, signal: AbortSignal) {
+  if (isMock) throw new Error('Connected workflow management is unavailable in demo mode.')
+  return api.request('workflows', '/workflows/' + encodeURIComponent(id) + '/' + action, (value): WorkflowMetadata => {
+    const metadata = decodeWorkflowBase(value)
+    if (metadata.id !== id || metadata.is_pinned === undefined ||
+        (action === 'archive' && (metadata.archived_at === null || metadata.is_pinned)) ||
+        (action === 'restore' && (metadata.archived_at !== null || metadata.is_pinned))) {
+      throw new Error('Invalid workflow metadata response.')
+    }
+    return { ...metadata, is_pinned: metadata.is_pinned }
+  }, { ...api.json(action === 'rename' ? { name: name.trim() } : {}), signal })
+}
+
+export function copyWorkflow(body: CopyWorkflowRequest, signal: AbortSignal) {
+  if (isMock) throw new Error('Connected workflow copies are unavailable in demo mode.')
+  return saveWorkflow('/workflows', body, signal)
 }

@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { ApiError, isMock } from '../api'
 import type { Session } from '../auth/session'
+import type { ProfileUpdater } from '../profile/api'
 import { Feedback, ModeBadge } from '../shared/ui'
 import { WorkspaceNavigation } from './WorkspaceNavigation'
+import { WorkflowLibraryProvider } from '../workflows/WorkflowLibraryProvider'
 import { ThemeToggle } from '../shared/ui/ThemeToggle'
 import { move, requestNavigation } from './location'
 import { resolveWorkspaceRoute, WorkspaceRouteView } from './routes'
 
-export function Workspace({ session, path, signOut }: {
-  session: Session; path: string; signOut: () => Promise<void>
+export function Workspace({ session, path, signOut, updateProfile }: {
+  session: Session; path: string; signOut: () => Promise<void>; updateProfile: ProfileUpdater
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -45,10 +47,11 @@ export function Workspace({ session, path, signOut }: {
     }
   }
 
-  return <div className={focused ? 'workspace workspace--focused' : collapsed ? 'workspace workspace--collapsed' : 'workspace'}>
+  return <WorkflowLibraryProvider key={session.user.id} ownerId={session.user.id} managementEnabled={session.capabilities.workflowManagement}>
+    <div className={focused ? 'workspace workspace--focused' : collapsed ? 'workspace workspace--collapsed' : 'workspace'}>
     <a className="skip" href="#main-content">Skip to content</a>
     <WorkspaceNavigation session={session} focused={focused} collapsed={!focused && collapsed} toggle={() => setCollapsed(value => !value)}
-      research={research} history={historyView} signingOut={signingOut} logout={logout} />
+      research={research} history={historyView} signingOut={signingOut} logout={logout} updateProfile={updateProfile} />
     <div className="workspace-main">
       {!focused && <header className="topbar"><span>Workspace</span>
         <div className="topbar-actions">{isMock && <ModeBadge />}<ThemeToggle /></div></header>}
@@ -58,4 +61,5 @@ export function Workspace({ session, path, signOut }: {
       </main>
     </div>
   </div>
+  </WorkflowLibraryProvider>
 }

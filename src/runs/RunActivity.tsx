@@ -8,6 +8,7 @@ export function RunActivity({ snapshot, inspect, onArtifactUnavailable }: {
   snapshot: RunSnapshot; inspect: (nodeId: string, trigger: HTMLElement) => void; onArtifactUnavailable?: () => void;
 }) {
   const attention = snapshot.states.find(node => node.status === 'FAILED')
+    ?? snapshot.states.find(node => node.status === 'CANCELLED')
     ?? snapshot.states.find(node => node.status === 'RUNNING')
     ?? snapshot.states.findLast(node => node.status === 'SUCCEEDED');
   const attentionTitle = snapshot.workflow.nodes.find(node => node.id === attention?.nodeId)?.title;

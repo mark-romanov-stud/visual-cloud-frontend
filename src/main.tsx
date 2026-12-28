@@ -1,3 +1,4 @@
+import './auth/mail-link'
 import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
 import { AppErrorBoundary } from './app/AppErrorBoundary'

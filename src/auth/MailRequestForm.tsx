@@ -1,0 +1,68 @@
+import { useRef, useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Feedback, LabelledInput } from '../shared/ui'
+import { AuthLayout } from './AuthLayout'
+import { requestPasswordReset, resendVerification } from './mail-api'
+import { describeMailFailure, isValidEmail, mailPauseSeconds } from './mail-model'
+import { useCooldown } from './useCooldown'
+import { useMailAction } from './useMailAction'
+
+const verificationMessage = 'If this address is awaiting verification, an email will be sent.'
+const resetMessage = 'If recovery is available for this address, an email will be sent.'
+
+export function MailRequestForm({ kind, initialEmail = '', initiated = false, back, alternate, initialFailure }: {
+  kind: 'verification' | 'reset'
+  initialEmail?: string
+  initiated?: boolean
+  back: ReactNode
+  alternate?: ReactNode
+  initialFailure?: string
+}) {
+  const [email, setEmail] = useState(initialEmail)
+  const [accepted, setAccepted] = useState(initiated)
+  const [failure, setFailure] = useState(initialFailure)
+  const [invalidEmail, setInvalidEmail] = useState(false)
+  const { remaining, start } = useCooldown(initiated ? mailPauseSeconds : 0)
+  const { busy, submit } = useMailAction()
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { heading.current?.focus() }, [])
+  const verification = kind === 'verification'
+
+  function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (remaining || busy) return
+    const normalizedEmail = email.trim().toLowerCase()
+    setFailure(undefined)
+    setAccepted(false)
+    const valid = isValidEmail(normalizedEmail)
+    setInvalidEmail(!valid)
+    if (!valid) return
+    void submit(signal => (verification ? resendVerification : requestPasswordReset)(normalizedEmail, signal), () => {
+      setAccepted(true)
+      start(mailPauseSeconds)
+    }, error => {
+      const problem = describeMailFailure(error, 'request')
+      if (problem.kind === 'invalid-input') setInvalidEmail(true)
+      else setFailure(problem.message)
+      if (problem.kind === 'rate-limited') start(problem.seconds)
+    })
+  }
+  return <AuthLayout>
+    <form className="login-form" onSubmit={send} noValidate aria-busy={busy}>
+      <h1 ref={heading} tabIndex={-1}>{accepted || verification && initialEmail ? 'Check your inbox' : verification ? 'Verify your email' : 'Forgot your password?'}</h1>
+      {accepted
+        ? <Feedback kind="status">{verification ? verificationMessage : resetMessage}</Feedback>
+        : <p className="muted">{verification ? 'An email address must be verified before signing in.' : 'Enter your email address to request a password reset link.'}</p>}
+      <LabelledInput label="Email" id="mail-request-email" type="email" autoComplete="email" required disabled={busy}
+        value={email} onChange={event => { setEmail(event.currentTarget.value); setInvalidEmail(false); setAccepted(false); setFailure(undefined) }}
+        aria-invalid={invalidEmail} aria-describedby={invalidEmail ? 'mail-request-invalid' : undefined} />
+      {invalidEmail && <Feedback id="mail-request-invalid" kind="alert" className="error">Enter a valid email address.</Feedback>}
+      {failure && <Feedback kind="alert" className="error">{failure}</Feedback>}
+      <button className="primary" type="submit" disabled={busy || remaining > 0}>
+        {busy ? 'Sending…' : remaining > 0 ? `Send again in ${remaining}s` : accepted ? 'Send again' : 'Send email'}
+      </button>
+      {back}
+      {alternate}
+    </form>
+  </AuthLayout>
+}

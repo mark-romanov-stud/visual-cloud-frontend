@@ -1,5 +1,7 @@
+import { lazy, Suspense } from 'react'
+import { isMock } from '../api'
+import { isPublicMailPath } from '../auth/mail-link'
 import { AuthLayout } from '../auth/AuthLayout'
-import { GuestAuth } from './GuestAuth'
 import type { Session } from '../auth/session'
 import { useSession } from '../auth/useSession'
 import { Feedback } from '../shared/ui'
@@ -7,13 +9,25 @@ import { getPath, move, useLocationPath } from './location'
 import { validReturnPath } from './routes'
 import { Workspace } from './Workspace'
 
+const PublicMailRoute = lazy(() => import('./PublicMailRoute').then(module => ({ default: module.PublicMailRoute })))
+const GuestAuth = lazy(() => import('./GuestAuth').then(module => ({ default: module.GuestAuth })))
+
+function AuthLoading() {
+  return <AuthLayout><Feedback className="login-form muted" kind="status">Loading…</Feedback></AuthLayout>
+}
+
 function restoreLocation() {
   if (getPath() === '/login' || getPath() === '/register' || getPath() === '/') move('/workflows', true)
 }
 
 export function App() {
   const path = useLocationPath()
-  const { state, signOut, signedIn, retry } = useSession(restoreLocation)
+  if (!isMock && isPublicMailPath(path)) return <Suspense fallback={<AuthLoading />}><PublicMailRoute key={path} path={path} /></Suspense>
+  return <SessionApp path={path} />
+}
+
+function SessionApp({ path }: { path: string }) {
+  const { state, signOut, signedIn, retry, updateProfile } = useSession(restoreLocation)
 
   async function finishSignOut() {
     await signOut()
@@ -26,10 +40,10 @@ export function App() {
   }
 
   if (state.status === 'authenticated') {
-    return <Workspace session={state.session} path={path} signOut={finishSignOut} />
+    return <Workspace session={state.session} path={path} signOut={finishSignOut} updateProfile={updateProfile} />
   }
   if (state.status === 'guest') {
-    return <GuestAuth path={path} notice={state.notice} onSignIn={finishSignIn} />
+    return <Suspense fallback={<AuthLoading />}><GuestAuth path={path} notice={state.notice} onSignIn={finishSignIn} /></Suspense>
   }
   if (state.status === 'unavailable') return <AuthLayout>
     <section className="login-form">

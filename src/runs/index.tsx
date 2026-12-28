@@ -3,9 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { imageDescription } from '../contracts/capabilities';
-import { api, isMock } from '../api';
 import { RunNodeDetails } from './details';
 import { isTerminal } from './model';
+import { runDisplayState } from './cancellation';
 import { dateLabel, readablePriority, RunStatus, sizeLabel } from './presentation';
 import { SavedGraph } from './SavedGraph';
 import { RunActivity } from './RunActivity';
@@ -26,8 +26,6 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-  const [cancelError, setCancelError] = useState(false);
   const trigger = useRef<{ nodeId: string; attribute: string } | null>(null);
   const runPanel = useRef<HTMLDivElement>(null);
   const runHeading = useRef<HTMLHeadingElement>(null);
@@ -85,21 +83,6 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
     setSelectedId(null);
   }
 
-  async function cancelDemoRun() {
-    if (!isMock || !snapshot?.canCancel || cancelling) return;
-    setCancelling(true);
-    setCancelError(false);
-    try {
-      await api.request('runs', `/mock/runs/${encodeURIComponent(runId)}/cancel`, () => undefined,
-        { method: 'POST' });
-      setConfirmCancel(false);
-    } catch {
-      setCancelError(true);
-    } finally {
-      setCancelling(false);
-    }
-  }
-
   if (!snapshot) return <div className="page run-page">
     <PageHeader className="run-heading">
       <h1 ref={runHeading} tabIndex={-1}>Run status</h1>
@@ -124,8 +107,8 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
       refresh={refreshMeasurements} freshness={runRead} refreshVersion={refreshVersion} onArtifactUnavailable={refresh} />;
   }
   const runAgainUrl = `/workflows/${encodeURIComponent(snapshot.workflow.id)}/versions/${encodeURIComponent(version.id)}/launch`;
-  const displayStatus = snapshot.run.cancelRequestedAt && ['ACCEPTED', 'RUNNING'].includes(snapshot.run.status)
-    ? 'CANCELLING' : snapshot.run.status;
+  const { status: displayStatus, showCancel } = runDisplayState(snapshot, runRead.acknowledgedRunId);
+  const canCancel = showCancel && !runRead.cancelUnavailable;
   return <div className="page run-page" ref={runPanel} data-revision={snapshot.revision}>
     <PageHeader className="run-heading">
       <div>
@@ -134,10 +117,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
         <p className="muted">Run {runId.slice(0, 8)} · Exact saved version v{version.version} · {dateLabel(snapshot.run.acceptedAt)}</p>
       </div>
       <div className="run-facts">
-        {isMock && snapshot.canCancel && <Button size="small" variant="outlined" onClick={() => {
-          setCancelError(false);
-          setConfirmCancel(true);
-        }}>Cancel run</Button>}
+        {canCancel && <Button size="small" variant="outlined" disabled={runRead.cancelRequesting || refreshing} onClick={() => setConfirmCancel(true)}>Cancel run</Button>}
         {refreshMeasurements && <Button size="small" variant="outlined" aria-disabled={refreshing} onClick={() => { if (!refreshing) refreshMeasurements(); }}>Refresh measurements</Button>}
         {snapshot.canRunAgain && <Button size="small" variant="outlined" onClick={() => navigate(runAgainUrl)}>New run</Button>}
       </div>
@@ -147,23 +127,24 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
       <span>{readablePriority(snapshot.run.priority)} priority</span>
       <span title={snapshot.input.name}>{snapshot.input.name} · {sizeLabel(snapshot.input.bytes)}{snapshot.input.image && ` · ${imageDescription(snapshot.input.image)}`}</span>
     </div>
+    {runRead.cancelError && !canCancel && !isTerminal(snapshot.run.status) && <Feedback kind="alert">{runRead.cancelError}</Feedback>}
     <RunFreshness state={runRead} observedAt={snapshot.observedAt} />
     <SavedGraph snapshot={snapshot} open={openDetails} />
     <RunActivity snapshot={snapshot} inspect={openDetails} onArtifactUnavailable={refresh} />
-    {isMock && <Dialog open={confirmCancel} onClose={() => {
-      if (!cancelling) setConfirmCancel(false);
+    <Dialog open={confirmCancel && canCancel} onClose={() => {
+      if (!runRead.cancelRequesting) setConfirmCancel(false);
     }} aria-labelledby="cancel-run-title" aria-describedby="cancel-run-description">
       <DialogTitle id="cancel-run-title">Cancel this run?</DialogTitle>
       <DialogContent>
-        <p id="cancel-run-description">Cancel the demo run and keep work that has already completed.</p>
-        {cancelError && <Feedback kind="alert">Could not request cancellation. Try again.</Feedback>}
+        <p id="cancel-run-description">Request cancellation and keep work that has already completed.</p>
+        {runRead.cancelError && <Feedback kind="alert">{runRead.cancelError}</Feedback>}
       </DialogContent>
       <DialogActions className="run-cancel-actions">
-        <Button autoFocus disabled={cancelling} onClick={() => setConfirmCancel(false)}>Keep running</Button>
-        <Button color="error" disabled={cancelling || !snapshot.canCancel}
-          onClick={() => void cancelDemoRun()}>Confirm cancellation</Button>
+        <Button autoFocus disabled={runRead.cancelRequesting} onClick={() => setConfirmCancel(false)}>{runRead.cancelError ? 'Close' : 'Keep running'}</Button>
+        <Button color="error" disabled={runRead.cancelRequesting || refreshing || !canCancel}
+          onClick={() => void runRead.cancel().then(close => { if (close) setConfirmCancel(false); })}>Confirm cancellation</Button>
       </DialogActions>
-    </Dialog>}
+    </Dialog>
   </div>;
 }
 

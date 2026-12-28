@@ -3,9 +3,9 @@ import type { JsonObject } from './http';
 import type { GraphResponse } from './workflows';
 
 export const runPriorities = ['BALANCED', 'FASTEST', 'CHEAPEST'] as const;
-export const runStatuses = ['ACCEPTED', 'RUNNING', 'SUCCEEDED', 'FAILED'] as const;
-export const nodeStatuses = ['PENDING', 'RUNNING', 'SUCCEEDED', 'FAILED', 'SKIPPED'] as const;
-export const attemptStatuses = ['QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED'] as const;
+export const runStatuses = ['ACCEPTED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED'] as const;
+export const nodeStatuses = ['PENDING', 'RUNNING', 'SUCCEEDED', 'FAILED', 'SKIPPED', 'CANCELLED'] as const;
+export const attemptStatuses = ['QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED'] as const;
 export const runtimeEnvironments = ['WORKER', 'LAMBDA', 'FARGATE'] as const;
 
 export type RunPriority = (typeof runPriorities)[number];
@@ -137,7 +137,7 @@ export interface RunSnapshotResponse {
     finished_at: string | null;
     error_code: string | null;
     safe_error_message: string | null;
-    cancel_requested_at: null;
+    cancel_requested_at: string | null;
   };
   workflow: { id: string; name: string; version: { id: string; version: number }; graph: GraphResponse };
   input: RunUploadResponse;
@@ -152,7 +152,7 @@ export interface RunSnapshotResponse {
   results: RunOutput[];
   intermediate_files: RunOutput[];
   measurements: RunMeasurements | null;
-  capabilities: { can_cancel: false; can_run_again: true };
+  capabilities: { can_cancel: boolean; can_run_again: true };
 }
 
 /** A named SSE frame with its data field parsed from JSON. */

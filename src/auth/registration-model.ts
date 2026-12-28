@@ -1,4 +1,5 @@
 import { ApiError } from '../api'
+import { isValidEmail, passwordValidation, retryAfterSeconds } from './mail-model'
 import type { RegistrationRequest } from '../contracts/http'
 
 export type RegistrationFields = RegistrationRequest & { confirmPassword: string }
@@ -12,28 +13,22 @@ export function validateRegistration(fields: RegistrationFields) {
     password: fields.password,
   }
   const errors: RegistrationErrors = {}
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) errors.email = 'Enter a valid email address.'
+  if (!isValidEmail(payload.email)) errors.email = 'Enter a valid email address.'
   if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(payload.username)) {
     errors.username = 'Use 3–32 characters: letters, numbers, dots, hyphens or underscores; start with a letter or number.'
   }
-  if (payload.password.length < 15) errors.password = 'Use at least 15 characters.'
+  const invalidPassword = passwordValidation(payload.password)
+  if (invalidPassword) errors.password = invalidPassword
   if (!fields.confirmPassword || fields.confirmPassword !== payload.password) errors.confirmPassword = 'Passwords do not match.'
   return { payload, errors }
-}
-
-function retryDelay(value?: string) {
-  if (!value) return null
-  const seconds = /^\d+$/.test(value) ? Number(value) : Math.ceil((Date.parse(value) - Date.now()) / 1000)
-  if (!Number.isFinite(seconds)) return null
-  return Math.max(0, seconds)
 }
 
 export function registrationFailure(error: unknown) {
   if (error instanceof ApiError) {
     if (error.status === 400) return 'Check the information you entered and try again.'
-    if (error.status === 409) return 'Account creation is unavailable. Check your details or sign in if you already have an account.'
+    if (error.status === 409) return 'Account creation is unavailable. Change your email or username, or sign in if you already have an account.'
     if (error.status === 429) {
-      const seconds = retryDelay(error.retryAfter)
+      const seconds = retryAfterSeconds(error.retryAfter)
       return seconds === null ? 'Too many registration attempts. Please try again later.'
         : `Too many registration attempts. Please try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
     }

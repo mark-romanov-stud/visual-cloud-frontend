@@ -1,3 +1,5 @@
 # Preserve supplied fixture bytes (including CRLF) for checksum-based acceptance.
 fixtures/*.json -text whitespace=cr-at-eol
 fixtures/*.csv -text whitespace=cr-at-eol
+# SSE events require a terminating blank line.
+fixtures/*.sse -text whitespace=cr-at-eol,-blank-at-eof

@@ -1,11 +1,7 @@
 import { attemptStatuses, nodeStatuses, runPriorities, runStatuses, runtimeEnvironments } from '../contracts/runs.ts';
 import { readImageMetadata, type ImageMetadata } from '../contracts/capabilities.ts';
-import { mockCancelledStatus } from '../contracts/proposed.ts';
 import type { PreviewMetadata } from './preview-model.ts';
 
-const runStates = [...runStatuses, mockCancelledStatus];
-const nodeStates = [...nodeStatuses, mockCancelledStatus];
-const attemptStates = [...attemptStatuses, mockCancelledStatus];
 
 function invalid(): never {
   throw new Error('The server returned an invalid run record.');
@@ -140,7 +136,7 @@ function nodeState(value: unknown) {
   return {
     nodeId: str(item.node_id),
     executionId: str(item.execution_id),
-    status: member(item.status, nodeStates),
+    status: member(item.status, nodeStatuses),
     reason: optional(item.status_reason, str),
     currentAttempt: optional(item.current_attempt, integer),
     retryAt: retry?.scheduled === true ? timestamp(retry.next_at) : null,
@@ -188,7 +184,7 @@ export function decodeRunSnapshot(value: unknown) {
     revision: integer(item.revision),
     observedAt: timestamp(item.observed_at),
     run: {
-      id: str(run.id), status: member(run.status, runStates),
+      id: str(run.id), status: member(run.status, runStatuses),
       priority: member(run.priority, runPriorities),
       acceptedAt: timestamp(run.accepted_at),
       startedAt: optional(run.started_at, timestamp),
@@ -267,7 +263,7 @@ function attempt(value: unknown) {
   return {
     id: str(item.id), number: integer(item.attempt_number),
     decisionId: optional(item.selection_decision_id, str),
-    status: member(item.status, attemptStates),
+    status: member(item.status, attemptStatuses),
     queuedAt: timestamp(item.queued_at), startedAt: optional(item.started_at, timestamp),
     finishedAt: optional(item.finished_at, timestamp),
     errorCode: optional(item.error_code, str),
@@ -293,14 +289,14 @@ export function decodeNodeDetails(value: unknown) {
   if (decisions.some(choice => choice.executionId !== executionId)) invalid();
   return {
     runId: str(item.run_id), nodeId: str(item.node_id), executionId,
-    status: member(item.status, nodeStates), reason: optional(item.status_reason, str),
+    status: member(item.status, nodeStatuses), reason: optional(item.status_reason, str),
     operation: { code: str(operation.code), version: integer(operation.version), rules: record(operation.parameters) },
     decisions, attempts: list(item.attempts, attempt),
   };
 }
 
 export function isTerminal(status: string) {
-  return status === 'SUCCEEDED' || status === 'FAILED' || status === mockCancelledStatus;
+  return status === 'SUCCEEDED' || status === 'FAILED' || status === 'CANCELLED';
 }
 
 export type RunSnapshot = ReturnType<typeof decodeRunSnapshot>;

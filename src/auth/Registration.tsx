@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { ApiError } from '../api'
+import { mailPauseSeconds, retryAfterSeconds } from './mail-model'
+import { useCooldown } from './useCooldown'
 import { Feedback, LabelledInput } from '../shared/ui'
 import { AuthLayout } from './AuthLayout'
 import { registerAccount } from './registration-api'
 import { registrationFailure, validateRegistration, type RegistrationErrors, type RegistrationField } from './registration-model'
 
-export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSuccess: () => void }) {
+export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSuccess: (email: string) => void }) {
   const [errors, setErrors] = useState<RegistrationErrors>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const { remaining, start } = useCooldown()
   const request = useRef<AbortController | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -38,7 +42,7 @@ export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSucce
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (request.current) return
+    if (request.current || remaining > 0) return
     const form = event.currentTarget
     const data = new FormData(form)
     const { payload, errors: nextErrors } = validateRegistration({
@@ -60,10 +64,13 @@ export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSucce
       await registerAccount(payload, controller.signal)
       if (!controller.signal.aborted) {
         form.reset()
-        onSuccess()
+        onSuccess(payload.email)
       }
     } catch (error) {
-      if (!controller.signal.aborted) setFailure(registrationFailure(error))
+      if (!controller.signal.aborted) {
+        setFailure(registrationFailure(error))
+        if (error instanceof ApiError && error.status === 429) start(retryAfterSeconds(error.retryAfter) ?? mailPauseSeconds)
+      }
     } finally {
       request.current = null
       if (!controller.signal.aborted) setSubmitting(false)
@@ -77,13 +84,13 @@ export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSucce
       {fieldError('email')}
       <LabelledInput label="Username" {...field('username')} autoComplete="username" />
       {fieldError('username')}
-      <LabelledInput label="Password" {...field('password')} type="password" autoComplete="new-password" minLength={15} />
+      <LabelledInput label="Password" {...field('password')} type="password" autoComplete="new-password" maxLength={1024} />
       {fieldError('password')}
       <p className="muted">Use at least 15 characters.</p>
-      <LabelledInput label="Confirm password" {...field('confirmPassword')} type="password" autoComplete="new-password" />
+      <LabelledInput label="Confirm password" {...field('confirmPassword')} type="password" autoComplete="new-password" maxLength={1024} />
       {fieldError('confirmPassword')}
       {failure && <Feedback className="error" kind="alert">{failure}</Feedback>}
-      <button className="primary" type="submit" disabled={submitting}>{submitting ? 'Creating account…' : 'Create account'}</button>
+      <button className="primary" type="submit" disabled={submitting || remaining > 0}>{submitting ? 'Creating account…' : remaining > 0 ? `Try again in ${remaining}s` : 'Create account'}</button>
       {signIn}
     </form>
   </AuthLayout>

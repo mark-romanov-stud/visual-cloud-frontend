@@ -21,16 +21,8 @@ export type RegistrationLayoutField = 'email' | 'username' | 'password' | 'confi
 export type MockWorkflowCommand = 'rename' | 'archive';
 export type MockWorkflowPayload = { name: string } | { name?: never };
 
-/** Mock-only extension for the existing cancellation demo. */
-export const mockCancelledStatus = 'CANCELLED';
-
-export type MockRunSnapshot = Omit<RunSnapshotResponse, 'run' | 'nodes' | 'capabilities'> & {
-  run: Omit<RunSnapshotResponse['run'], 'status' | 'cancel_requested_at'> & {
-    status: RunSnapshotResponse['run']['status'] | typeof mockCancelledStatus;
-    cancel_requested_at: string | null;
-  };
-  nodes: (Omit<RunSnapshotResponse['nodes'][number], 'status'> & {
-    status: RunSnapshotResponse['nodes'][number]['status'] | typeof mockCancelledStatus;
-  })[];
+// The demo may allow disabling the run-again command independently of the
+// connected API. Cancellation statuses themselves use the public contract.
+export type MockRunSnapshot = Omit<RunSnapshotResponse, 'capabilities'> & {
   capabilities: { can_cancel: boolean; can_run_again: boolean };
 };

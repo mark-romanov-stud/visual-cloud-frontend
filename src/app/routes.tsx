@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { isMock } from '../api'
 import type { Session } from '../auth/session'
 import { WorkflowList } from '../workflows/WorkflowList'
+import type { WorkflowSection } from '../contracts/workflows'
 import { readDraftSeed } from '../workflows/draft-seed'
 import { Brand, Feedback } from '../shared/ui'
 import { Link } from './Link'
@@ -21,7 +22,7 @@ export const routeAvailability = {
   registration: Registration !== null,
 }
 
-export type WorkspaceRoute = { kind: 'workflows' }
+export type WorkspaceRoute = { kind: 'workflows'; section: WorkflowSection }
   | { kind: 'editor'; workflowId?: string }
   | { kind: 'launch'; workflowId: string; versionId: string }
   | { kind: 'run'; runId: string }
@@ -30,7 +31,9 @@ export type WorkspaceRoute = { kind: 'workflows' }
   | { kind: 'unavailable' }
 
 export function resolveWorkspaceRoute(path: string): WorkspaceRoute {
-  if (path === '/' || path === '/workflows') return { kind: 'workflows' }
+  if (path === '/' || path === '/workflows') return { kind: 'workflows', section: 'active' }
+  if (path === '/workflows/pinned') return { kind: 'workflows', section: 'pinned' }
+  if (path === '/workflows/archive') return { kind: 'workflows', section: 'archive' }
   const edit = path.match(/^\/workflows\/([a-zA-Z0-9-]+)\/edit$/)
   if (path === '/workflows/new' || edit) return { kind: 'editor', workflowId: edit?.[1] }
   const launch = path.match(/^\/workflows\/([a-zA-Z0-9-]+)\/versions\/([a-zA-Z0-9-]+)\/launch$/)
@@ -56,7 +59,7 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
 }) {
   switch (route.kind) {
     case 'workflows':
-      return <WorkflowList navigate={move} userId={session.user.id} capabilities={session.capabilities} createDraft={seed => move('/workflows/new', false, { workflowDraft: { ...seed, ownerId: session.user.id } })} />
+      return <WorkflowList section={route.section} navigate={move} userId={session.user.id} capabilities={session.capabilities} createDraft={seed => move('/workflows/new', false, { workflowDraft: { ...seed, ownerId: session.user.id } })} />
     case 'editor':
       return <Suspense fallback={<Feedback kind="status">Loading editor…</Feedback>}>
         <WorkflowEditor key={session.user.id} ownerId={session.user.id} workflowId={route.workflowId} initialDraft={route.workflowId ? undefined : readDraftSeed(history.state?.workflowDraft, session.user.id)} navigate={move} capabilities={session.capabilities} />

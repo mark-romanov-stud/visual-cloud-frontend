@@ -19,6 +19,8 @@ export interface WorkflowResponse {
   name: string;
   created_at: string;
   archived_at: string | null;
+  /** Optional only when speaking to a pre-BE-14.3 server. */
+  is_pinned?: boolean;
 }
 
 export interface VersionSummary {
@@ -49,10 +51,13 @@ export interface WorkflowCard extends WorkflowListItem {
 
 export type WorkflowListSort = 'created_desc' | 'created_asc' | 'name_asc' | 'name_desc' | 'steps_asc' | 'steps_desc';
 
+export type WorkflowSection = 'active' | 'pinned' | 'archive';
+
 export interface WorkflowListQuery {
   q?: string;
   sort?: WorkflowListSort;
   cursor?: string;
+  section?: WorkflowSection;
 }
 
 interface GraphNodeFields {
@@ -99,4 +104,13 @@ export interface SaveWorkflowResponse {
 export interface SaveLookupResponse {
   state: 'SUCCEEDED';
   result: SaveWorkflowResponse;
+}
+
+/** Management endpoints publish current metadata, not a graph or version. */
+export type WorkflowMetadata = WorkflowResponse & { is_pinned: boolean };
+export interface WorkflowPinResult { id: string; is_pinned: boolean }
+export interface CopyWorkflowRequest {
+  name: string;
+  source_version_id: string;
+  request_key: string;
 }

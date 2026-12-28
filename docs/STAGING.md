@@ -70,11 +70,11 @@ The editor saved the Resize → Export JPEG graph on the actual API; both execut
 
 The current staging API is scheduled to stop on 1 January 2027 at 11:27 UTC according to the handoff. This is a dev proxy, not a production hosting solution. To prepare the connected application for a single public HTTPS origin, run `npm run build:connected`. It emits `dist/` with relative `/api/v1` URLs (no local service ports or staging hostname embedded in the API URL configuration). Serve that build and the API under the same HTTPS origin with the backend owner; preserve cookies and unbuffered SSE, route API paths before SPA fallback, and confirm the deployment origin matches the backend's `APP_ORIGIN` configuration. Keep the public backend-free demo on its existing branch. The connected build is verified locally; no public connected frontend deployment is claimed.
 
-## Connected self-registration verification (26 December 2026)
+## Historical self-registration verification (26 December 2026)
 
 The deployed API advertised registration enabled. Using the local same-origin Vite proxy and Chromium, a single synthetic account was created through `/register` (HTTP 204). Client-side password mismatch did not submit; confirmation was excluded from the payload; successful registration redirected to login without establishing a session (401). The new account logged in and showed an empty workflow list, the duplicate registration returned 409, and an existing authorized test account signed in and out normally. No workflow or run was created. The 429 Retry-After, invalid field, disabled/missing flag, 403 and mock isolation cases are tested locally without triggering actual rate-limit blocks.
 
-Repeat live verification only when authorized; it creates one unique synthetic account that remains on staging. Supply a private JSON file containing `email` and `password` for an existing test account outside the repository. Never commit it, or enable this opt-in test in CI.
+The 27 December v2 backend requires email verification. The earlier account-creation result is historical and does not establish verification/reset acceptance. The current opt-in staging auth smoke uses a confirmed existing test account, checks the public flags and local routes, and forbids registration, verification and reset mutations. Supply a private JSON file containing `email` and `password` outside the repository. Do not commit credentials or enable the live smoke in CI. The full email flow requires an approved SES sandbox mailbox and the new UI served at the public Caddy routes; see [FE2 v2 acceptance](FE2-V2-ACCEPTANCE.md).
 
 ```sh
 VCP_STAGING_REGISTRATION=1 VCP_REGISTRATION_EXISTING_ACCOUNT_FILE=/absolute/private/account.json node --test tests/staging/registration.test.mjs
