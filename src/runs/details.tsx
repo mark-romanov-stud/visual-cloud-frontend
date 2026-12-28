@@ -103,7 +103,7 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
   </Panel>;
 }
 
-function ExecutionAttempt({ attempt, decision }: { attempt: Attempt; decision?: Decision }) {
+function ExecutionAttempt({ attempt, decision, onArtifactUnavailable }: { attempt: Attempt; decision?: Decision; onArtifactUnavailable: () => void }) {
   const metrics = attempt.measurements;
   return <section className="run-attempt" data-attempt-id={attempt.id} aria-label={`Execution attempt ${attempt.number}`}>
     <div className="run-section-title"><h3>Attempt {attempt.number}</h3><RunStatus value={attempt.status} /></div>
@@ -124,13 +124,13 @@ function ExecutionAttempt({ attempt, decision }: { attempt: Attempt; decision?: 
       <div><dt>Modeled attempt cost</dt><dd>{costLabel(metrics?.modeledCost ?? null, metrics?.costModel?.currency)}</dd></div>
     </dl>}
     {metrics?.unavailableReason && <p className="muted">{metrics.unavailableReason}</p>}
-    {attempt.output && <FileDownload key={attempt.output.id} file={attempt.output} />}
+    {attempt.output && <FileDownload key={attempt.output.id} file={attempt.output} onUnavailable={onArtifactUnavailable} />}
   </section>;
 }
 
-export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, refreshVersion }: {
+export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, refreshVersion, onArtifactUnavailable }: {
   snapshot: RunSnapshot; nodeId: string; close: () => void; refresh?: () => void;
-  freshness: RunFreshnessState; refreshVersion: number;
+  freshness: RunFreshnessState; refreshVersion: number; onArtifactUnavailable: () => void;
 }) {
   const runId = snapshot.run.id;
   const node = snapshot.workflow.nodes.find(item => item.id === nodeId);
@@ -219,6 +219,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
         </dl>
         {details && details.attempts.length > 0 &&
           details.attempts.map(attempt => <ExecutionAttempt key={attempt.id} attempt={attempt}
+            onArtifactUnavailable={() => { setRetry(value => value + 1); onArtifactUnavailable(); }}
             decision={details.decisions.find(decision => decision.id === attempt.decisionId && decision.planNumber === attempt.number)} />)}
       </Panel>
       <div className="run-detail-decisions">

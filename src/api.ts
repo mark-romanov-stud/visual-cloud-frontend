@@ -1,5 +1,6 @@
 import type { RunEventSource, Service, Transport } from './api/transport'
 import { createHttpTransport } from './api/http-transport'
+import { readBoundedBody, readBoundedErrorBody } from './api/bounded-body'
 export type { Service } from './api/transport'
 type Decoder<T> = (value: unknown) => T
 
@@ -234,11 +235,25 @@ export const api = {
   eventSource(path: string): RunEventSource {
     return httpTransport.eventSource(path)
   },
-  async download(path: string, caller?: AbortSignal) {
+  async download(path: string, caller?: AbortSignal, maximumBytes?: number) {
+    const owner = session.signal
     return bounded(caller, uploadTimeoutMs, async signal => {
       const transport = await getTransport()
       signal.throwIfAborted()
       const response = await transport.request('uploads', path, { signal })
+      if (maximumBytes !== undefined) {
+        const tooLarge = () => new ApiError(502, 'DOWNLOAD_SIZE_LIMIT', 'The file exceeds the preview limit.')
+        if (!response.ok) {
+          // Keep the real HTTP status, including 401/404/410, even when an
+          // erroneous response has a missing, malformed, or oversized body.
+          const raw = await readBoundedErrorBody(response, signal, owner, caller, 65_536, tooLarge)
+          owner.throwIfAborted()
+          caller?.throwIfAborted()
+          const body = raw === undefined ? undefined : parseErrorResponse(raw)
+          throw apiError(response.status, body, response.headers.get('Retry-After') ?? undefined)
+        }
+        return readBoundedBody(response, signal, maximumBytes, tooLarge)
+      }
       await checkResponse(response, signal)
       const bytes = await response.blob()
       signal.throwIfAborted()

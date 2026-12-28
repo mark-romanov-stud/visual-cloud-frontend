@@ -63,7 +63,8 @@ export function durationLabel(milliseconds: number | null) {
   return milliseconds === null ? 'No data' : `${(milliseconds / 1000).toLocaleString('en', { maximumFractionDigits: 3 })} s`;
 }
 
-export function sizeLabel(bytes: number) {
+export function sizeLabel(bytes: number | null) {
+  if (bytes === null) return 'Size unavailable';
   if (bytes >= 2 ** 20) return `${(bytes / 2 ** 20).toFixed(1)} MiB`;
   if (bytes >= 2 ** 10) return `${(bytes / 2 ** 10).toFixed(1)} KiB`;
   return `${bytes} B`;

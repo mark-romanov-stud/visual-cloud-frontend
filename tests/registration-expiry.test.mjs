@@ -82,6 +82,6 @@ test('A10 expired artifact · terminal run stays visible and download is unavail
   const results = page.getByRole('region', { name: 'Results' })
   const download = results.getByRole('button', { name: 'Download result.csv' })
   await results.getByText('File expired.', { exact: true }).waitFor()
-  assert.equal(await download.isDisabled(), true)
+  assert.equal(await download.count(), 0)
   assert.deepEqual(downloadRequests, [])
 })

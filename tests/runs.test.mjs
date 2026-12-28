@@ -188,7 +188,7 @@ describe('Run browser · mock API', () => {
         }))
         await downloadButton.click()
         await results.getByText('File expired.', { exact: true }).waitFor()
-        assert.equal(await downloadButton.isDisabled(), true)
+        assert.equal(await downloadButton.count(), 0)
         await runStatus(page, 'Succeeded').waitFor()
         await page.unroute('**/api/v1/uploads/*/download')
       } else {

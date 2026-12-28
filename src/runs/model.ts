@@ -1,6 +1,7 @@
 import { attemptStatuses, nodeStatuses, runPriorities, runStatuses, runtimeEnvironments } from '../contracts/runs.ts';
 import { readImageMetadata, type ImageMetadata } from '../contracts/capabilities.ts';
 import { mockCancelledStatus } from '../contracts/proposed.ts';
+import type { PreviewMetadata } from './preview-model.ts';
 
 const runStates = [...runStatuses, mockCancelledStatus];
 const nodeStates = [...nodeStatuses, mockCancelledStatus];
@@ -89,7 +90,8 @@ export interface RunUpload {
   id: string;
   name: string;
   media: string;
-  bytes: number;
+  bytes: number | null;
+  previewMetadata: PreviewMetadata;
   expiresAt: string | null;
   canDownload: boolean;
   unavailableReason: string | null;
@@ -104,14 +106,25 @@ function upload(value: unknown): RunUpload {
   if (item.media_kind === 'IMAGE') {
     try { image = readImageMetadata(item); } catch { /* Missing/unrecognized metadata remains unavailable. */ }
   }
+  const bytes = optional(item.size_bytes, integer);
+  const expiresAt = optional(item.expires_at, timestamp);
+  const canDownload = bool(availability.can_download);
+  const media = str(item.media_kind);
   return {
     id: str(item.id),
     name: str(item.original_name),
-    media: str(item.media_kind),
-    image,
-    bytes: integer(item.size_bytes),
-    expiresAt: optional(item.expires_at, timestamp),
-    canDownload: bool(availability.can_download),
+    media, image, bytes, expiresAt, canDownload,
+    previewMetadata: {
+      state: optional(item.state, str),
+      availability: { can_download: canDownload },
+      expires_at: item.expires_at === undefined ? undefined : expiresAt,
+      size_bytes: bytes,
+      media_kind: media,
+      image_format: image?.format ?? null,
+      width: image?.width ?? null,
+      height: image?.height ?? null,
+      decoded_pixels: image?.pixels ?? null,
+    },
     unavailableReason: optional(availability.reason, str),
   };
 }
