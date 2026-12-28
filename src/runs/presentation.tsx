@@ -1,3 +1,4 @@
+import './presentation.css';
 import type { RunSnapshot } from './model';
 
 const statusNames: Record<string, string> = {

@@ -20,9 +20,10 @@ type RunViewProps = {
   runId: string;
   navigate: (path: string) => void;
   replayFromStart?: boolean;
+  historyBack?: () => void;
 };
 
-function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
+function RunForId({ runId, navigate, replayFromStart = false, historyBack }: RunViewProps) {
   const runRead = useRun(runId, replayFromStart);
   const { snapshot, error, correlationId, refresh, refreshing, refreshVersion } = runRead;
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -89,7 +90,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
   if (!snapshot) return <div className="page run-page">
     <PageHeader className="run-heading">
       <h1 ref={runHeading} tabIndex={-1}>Run status</h1>
-      <Button size="small" onClick={() => navigate('/workflows')}>Workflows</Button>
+      <Button size="small" onClick={() => historyBack ? historyBack() : navigate('/workflows')}>{historyBack ? 'Back to run history' : 'Workflows'}</Button>
       <FocusedWorkspaceSlot />
     </PageHeader>
     {!error && <div className="run-loading-layout"><StructuralSkeleton label="Loading run…" variant="graph" rows={4} /><StructuralSkeleton label="Loading run details…" rows={2} /></div>}
@@ -113,7 +114,7 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
   const metrics = snapshot.measurements;
   return <div className="page run-page" ref={runPanel} data-revision={snapshot.revision}>
     <PageHeader className="run-route-nav">
-      <Button size="small" className="run-back" onClick={() => navigate('/workflows')} startIcon={<ArrowLeft size={17} />}>Workflows</Button>
+      <Button size="small" className="run-back" onClick={() => historyBack ? historyBack() : navigate('/workflows')} startIcon={<ArrowLeft size={17} />}>{historyBack ? 'Back to run history' : 'Workflows'}</Button>
       <div className="run-route-actions">
         {snapshot.canRunAgain && <Button size="small" variant="outlined" startIcon={<Plus size={17} />} onClick={() => navigate(runAgainUrl)}>New run</Button>}
       </div>

@@ -2,6 +2,7 @@ import { Feedback, PageHeader, Panel, StructuralSkeleton, PendingIndicator } fro
 import { Button, IconButton, Tooltip, useMediaQuery } from '@mui/material'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Archive, LayoutGrid, List, Plus, Search } from 'lucide-react'
+import { workflowHistoryPath } from '../history/model'
 import { ApiError, isMock } from '../api'
 import type { SessionCapabilities } from '../auth/session'
 import { pickFileAndOpenLaunch } from '../launch/file-picker'
@@ -134,7 +135,9 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
           action: (kind, workflow) => {
             setNotice('')
             setActionError('')
-            if (kind === 'run-file') {
+            if (kind === 'history') {
+              navigate(workflowHistoryPath(workflow.id))
+            } else if (kind === 'run-file') {
               if (workflow.latest_version) pickFileAndOpenLaunch(workflow.id, workflow.latest_version.id, navigate, capabilities)
             } else if (kind === 'pin') {
               void togglePin(workflow).catch(failure => setActionError(failure instanceof ApiError && failure.status === 404

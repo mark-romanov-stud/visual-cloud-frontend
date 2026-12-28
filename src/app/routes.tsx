@@ -1,5 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { isMock } from '../api'
+import { historyPreviewAvailable } from '../history/availability'
+import { readHistoryReturn } from '../history/model'
 import type { Session } from '../auth/session'
 import type { WorkflowSection } from '../contracts/workflows'
 import { readDraftSeed } from '../workflows/draft-seed'
@@ -12,7 +14,7 @@ const Launch = lazy(() => import('../launch').then(module => ({ default: module.
 const WorkflowEditor = lazy(() => import('../workflows/WorkflowEditor').then(module => ({ default: module.WorkflowEditor })))
 const RunView = lazy(() => import('../runs').then(module => ({ default: module.RunView })))
 const Research = isMock ? (import.meta.env.DEV ? lazy(() => import('../research')) : null) : lazy(() => import('../research/observed'))
-const History = import.meta.env.DEV && isMock ? lazy(() => import('../history')) : null
+const History = historyPreviewAvailable ? lazy(() => import('../history')) : null
 const Registration = import.meta.env.DEV && isMock ? lazy(() => import('../registration')) : null
 
 /** Route availability is explicit; synthetic previews stay limited to development mock mode. */
@@ -26,7 +28,7 @@ export type WorkspaceRoute = { kind: 'workflows'; section: WorkflowSection }
   | { kind: 'editor'; workflowId?: string }
   | { kind: 'launch'; workflowId: string; versionId: string }
   | { kind: 'run'; runId: string }
-  | { kind: 'history' }
+  | { kind: 'history'; workflowId: string }
   | { kind: 'research' }
   | { kind: 'unavailable' }
 
@@ -40,7 +42,8 @@ export function resolveWorkspaceRoute(path: string): WorkspaceRoute {
   if (launch) return { kind: 'launch', workflowId: launch[1], versionId: launch[2] }
   const run = path.match(/^\/runs\/([a-zA-Z0-9-]+)$/)
   if (run) return { kind: 'run', runId: run[1] }
-  if (routeAvailability.history && path === '/history') return { kind: 'history' }
+  const workflowHistory = path.match(/^\/workflows\/([a-zA-Z0-9-]+)\/history$/)
+  if (routeAvailability.history && workflowHistory) return { kind: 'history', workflowId: workflowHistory[1] }
   if (routeAvailability.research && path === '/research') return { kind: 'research' }
   return { kind: 'unavailable' }
 }
@@ -48,7 +51,6 @@ export function resolveWorkspaceRoute(path: string): WorkspaceRoute {
 export function validReturnPath(path: string) {
   return /^\/workflows(?:\/|$)|^\/runs\//.test(path)
     || (routeAvailability.research && path === '/research')
-    || (routeAvailability.history && path === '/history')
 }
 
 export function WorkspaceRouteView({ route, session, acceptedRunId, openAcceptedRun }: {
@@ -70,13 +72,19 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
       return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading launch…" rows={3} /></div>}>
         <Launch ownerId={session.user.id} workflowId={route.workflowId} versionId={route.versionId} navigate={move} openAcceptedRun={openAcceptedRun} capabilities={session.capabilities} />
       </Suspense>
-    case 'run':
+    case 'run': {
+      const historyReturn = routeAvailability.history ? readHistoryReturn(history.state?.workflowHistory, session.user.id, route.runId) : null
       return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading run…" variant="graph" rows={4} /></div>}>
-        <RunView runId={route.runId} navigate={move} replayFromStart={route.runId === acceptedRunId} />
+        <RunView runId={route.runId} navigate={move} replayFromStart={route.runId === acceptedRunId}
+          historyBack={historyReturn ? () => {
+            if (history.state?.vcpNavigationIndex === historyReturn.index + 1) history.back()
+            else move(historyReturn.returnTo)
+          } : undefined} />
       </Suspense>
+    }
     case 'history':
       if (History) return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading run history…" variant="list" /></div>}>
-        <History userId={session.user.id} navigate={move} />
+        <History key={session.user.id + ':' + route.workflowId} userId={session.user.id} workflowId={route.workflowId} navigate={move} />
       </Suspense>
       break
     case 'research':

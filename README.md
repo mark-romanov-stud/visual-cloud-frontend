@@ -35,7 +35,7 @@ For frontend development independently of backend services, start the connected-
 npm run dev:mock -- --port 5174 --strictPort
 ```
 
-Open the URL printed by Vite. The local mock accepts the synthetic test account described in [local API setup](docs/LOCAL-STACK.md); no actual credentials or cloud services are required. Registration, account management and workflow actions use local simulated data only. Published Research uses the same verified aggregate export as the connected application. For legacy synthetic Research/history and older regression scenarios, use `npm run dev:mock:legacy`.
+Open the URL printed by Vite. The local mock accepts the synthetic test account described in [local API setup](docs/LOCAL-STACK.md); no actual credentials or cloud services are required. Registration, account management and workflow actions use local simulated data only. Published Research uses the same verified aggregate export as the connected application. For workflow-scoped history, open a saved workflow’s actions menu and choose **Run history**; see [history preview and integration gates](docs/WORKFLOW-HISTORY.md). For legacy synthetic Research and older regression scenarios, use `npm run dev:mock:legacy`.
 
 The separately published **demo** branch provides the self-contained Interactive Demo, including the static browser sandbox and Netlify deployment configuration. It builds on the same frontend and contracts.
 

@@ -65,10 +65,12 @@ test('Lost Save response preserves draft, announces receipt reconciliation and n
     await gate.promise
     return route.fulfill({ status: 503, json: failure })
   })
+  const createBounds = await button(page, 'Create').boundingBox()
   await button(page, 'Create').click()
   await page.getByRole('status').getByText('Checking whether the save completed…', { exact: true }).waitFor()
   assert.equal(await page.getByLabel('Workflow name', { exact: true }).inputValue(), title)
   assert.equal(await button(page, 'Saving…').locator('.shared-pending-indicator').count(), 1)
+  assert.deepEqual(await button(page, 'Saving…').boundingBox(), createBounds, 'Pending Save preserves the action geometry')
   await capture(page, 'save-checking-receipt-desktop-dark')
   gate.resolve()
   await page.getByRole('alert').getByText('The save could not be confirmed. Your edits are here. Save again to check its status.', { exact: true }).waitFor()

@@ -1,148 +1,158 @@
-import { Feedback, PageHeader, Panel, StructuralSkeleton, EmptyState } from '../shared/ui';
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent, type FormEvent } from 'react'
 import Button from '@mui/material/Button'
-import scenarios from '../../fixtures/ui-scenarios.json'
+import { ArrowLeft } from 'lucide-react'
+import { ApiError } from '../api'
+import { Feedback, PageHeader, Panel, StructuralSkeleton } from '../shared/ui'
+import { FieldSelect } from '../shared/ui/FieldSelect'
 import type { DraftHistoryPage, DraftResultAvailability } from '../contracts/proposed'
-import { runPriorities, type RunStatus as RunStatusValue } from '../contracts/runs'
-import { dateLabel, readablePriority, RunStatus, statusName } from '../runs/presentation'
+import { runStatuses } from '../contracts/runs'
+import { dateLabel, readableEnvironment, readablePriority, RunStatus, statusName } from '../runs/presentation'
+import { getWorkflow, type Workflow } from '../workflows/api'
+import { listWorkflowRuns } from './api'
+import { historyQueryError, historySearch, readHistoryQuery, workflowHistoryPath, type HistoryQuery } from './model'
 import './history.css'
 
-type HistoryFixtureItem = Omit<DraftHistoryPage['items'][number],
-  'status' | 'priority' | 'selected_environments' | 'result_availability'> & {
-  // JSON imports widen literal strings. Keep the fixture distinct from a decoded API response.
-  status: string
-  priority: string
-  selected_environments: string[]
-  result_availability: string
+const resultLabels: Record<DraftResultAvailability, string> = {
+  AVAILABLE: 'Available', PARTIAL: 'Partially available', UNAVAILABLE: 'Unavailable', NOT_READY: 'Not ready',
+}
+const filterKey = (query: HistoryQuery) => historySearch({ ...query, cursor: '' })
+const shortId = (id: string) => id.length > 12 ? id.slice(0, 8) + '…' + id.slice(-4) : id
+const initialQuery = () => readHistoryQuery(location.search)
+type HistoryItem = DraftHistoryPage['items'][number]
+
+function Time({ value }: { value: string | null }) {
+  return value ? <time dateTime={value}>{dateLabel(value)}</time> : <>No data</>
+}
+function Environments({ item }: { item: HistoryItem }) {
+  return <>{item.selected_environments.length ? item.selected_environments.map(readableEnvironment).join(', ') : 'No data'}</>
 }
 
-const fixture = scenarios.scenarios.find(scenario => scenario.id === 'history-list')?.response
-const fixtureOwner = scenarios.scenarios.find(scenario => scenario.id === 'session-active')?.response?.user?.id
-const historyStatuses = ['SUCCEEDED', 'FAILED'] satisfies RunStatusValue[]
-const resultLabels: Partial<Record<DraftResultAvailability, string>> = {
-  AVAILABLE: 'Available',
-  UNAVAILABLE: 'Unavailable',
-}
-
-
-function historyRow(item: HistoryFixtureItem) {
-  return {
-    id: item.run_id,
-    path: '/runs/' + encodeURIComponent(item.run_id),
-    shortId: item.run_id.length > 12 ? item.run_id.slice(0, 8) + '…' + item.run_id.slice(-4) : item.run_id,
-    status: item.status,
-    version: 'v' + item.workflow_version.version,
-    versionId: item.workflow_version.id,
-    accepted: dateLabel(item.accepted_at),
-    finished: dateLabel(item.finished_at),
-    priority: readablePriority(item.priority),
-    result: item.result_availability === 'AVAILABLE' || item.result_availability === 'UNAVAILABLE'
-      ? resultLabels[item.result_availability] : item.result_availability,
-  }
-}
-
-export default function History({ userId, navigate }: {
-  userId: string
-  navigate: (path: string) => void
+export default function History({ userId, workflowId, navigate }: {
+  userId: string; workflowId: string
+  navigate: (path: string, replace?: boolean, state?: unknown) => void
 }) {
-  const [scenario] = useState(() => new URLSearchParams(location.search).get('historyScenario'))
+  const [query, setQuery] = useState(initialQuery)
+  const [fields, setFields] = useState(initialQuery)
+  const [trail, setTrail] = useState<string[]>(() => {
+    const saved = history.state?.historyPaging
+    return saved?.ownerId === userId && saved?.workflowId === workflowId && saved?.filterKey === filterKey(initialQuery()) &&
+      Array.isArray(saved.trail) && saved.trail.every((item: unknown) => typeof item === 'string') ? saved.trail : []
+  })
   const [attempt, setAttempt] = useState(0)
-  const [phase, setPhase] = useState<'loading' | 'error' | 'ready'>('loading')
-  const [status, setStatus] = useState('')
-  const [priority, setPriority] = useState('')
-  const [page, setPage] = useState(0)
+  const [read, setRead] = useState<{ phase: 'loading' | 'error' | 'ready' | 'unavailable'; workflow?: Workflow; page?: DraftHistoryPage }>({ phase: 'loading' })
+  const [message, setMessage] = useState('')
+  const invalidQuery = historyQueryError(query)
+  const invalidFields = historyQueryError(fields)
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setPhase(scenario === 'error' && attempt === 0 ? 'error' : 'ready')
-    }, 350)
-    return () => window.clearTimeout(timer)
-  }, [attempt, scenario])
+    const controller = new AbortController()
+    setRead({ phase: 'loading' })
+    if (invalidQuery) return () => controller.abort()
+    void Promise.all([getWorkflow(workflowId, controller.signal), listWorkflowRuns(workflowId, query, controller.signal)])
+      .then(([workflow, page]) => {
+        if (controller.signal.aborted) return
+        if (workflow.id !== workflowId || (page.next_cursor !== null &&
+          (page.items.length === 0 || page.next_cursor === query.cursor || trail.includes(page.next_cursor)))) {
+          throw Error('Invalid history page.')
+        }
+        setRead({ phase: 'ready', workflow, page })
+      }).catch(failure => {
+        if (controller.signal.aborted) return
+        setRead({ phase: failure instanceof ApiError && (failure.status === 404 || failure.status === 403) ? 'unavailable' : 'error' })
+      })
+    return () => controller.abort()
+  }, [workflowId, userId, query, attempt, invalidQuery, trail])
 
-  const items: HistoryFixtureItem[] = userId === fixtureOwner && scenario !== 'empty' ? fixture?.items ?? [] : []
-  const filtered = items.filter(item => (!status || item.status === status) && (!priority || item.priority === priority))
-  // The supplied response is a single page. Split the same demo rows only for the pagination scenario.
-  const pageSize = scenario === 'paged' ? 1 : Math.max(1, items.length)
-  const visible = filtered.slice(page * pageSize, (page + 1) * pageSize).map(historyRow)
-  const canAdvance = (page + 1) * pageSize < filtered.length
+  useEffect(() => {
+    const saved = history.state?.historyPaging
+    if (read.phase !== 'ready' || saved?.ownerId !== userId || saved?.workflowId !== workflowId || typeof saved.focusRunId !== 'string') return
+    const id = saved.focusRunId
+    const timer = window.requestAnimationFrame(() => {
+      const links = document.querySelectorAll<HTMLAnchorElement>('.history-results a')
+      const target = Array.from(links).find(link => link.getAttribute('href') === '/runs/' + encodeURIComponent(id) && link.getClientRects().length > 0)
+      target?.focus({ preventScroll: true })
+      history.replaceState({ ...history.state, historyPaging: { ...saved, focusRunId: undefined } }, '')
+    })
+    return () => window.cancelAnimationFrame(timer)
+  }, [read.phase, userId, workflowId])
 
-  function openRun(event: MouseEvent<HTMLAnchorElement>, path: string) {
+  function updateQuery(next: HistoryQuery, nextTrail: string[]) {
+    history.replaceState({ ...history.state, historyPaging: { ownerId: userId, workflowId, filterKey: filterKey(next), trail: nextTrail } }, '', workflowHistoryPath(workflowId) + historySearch(next))
+    setTrail(nextTrail)
+    setQuery(next)
+    setFields(next)
+    setMessage('')
+  }
+  function apply(event: FormEvent) {
+    event.preventDefault()
+    if (invalidFields) { setMessage(invalidFields); return }
+    updateQuery({ ...fields, cursor: '' }, [])
+  }
+  function openRun(event: MouseEvent<HTMLAnchorElement>, item: HistoryItem) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    navigate(path)
+    history.replaceState({ ...history.state, historyPaging: { ownerId: userId, workflowId, filterKey: filterKey(query), trail, focusRunId: item.run_id } }, '')
+    navigate('/runs/' + encodeURIComponent(item.run_id), false, { workflowHistory: {
+      ownerId: userId, workflowId, runId: item.run_id, returnTo: location.pathname + location.search,
+      index: history.state?.vcpNavigationIndex ?? 0,
+    } })
   }
+  function RunLink({ item }: { item: HistoryItem }) {
+    return <a href={'/runs/' + encodeURIComponent(item.run_id)} aria-label={'Open run ' + item.run_id} title={item.run_id}
+      onClick={event => openRun(event, item)}>{shortId(item.run_id)}</a>
+  }
+  const rows = read.phase === 'ready' ? read.page?.items ?? [] : []
+  const filtered = Boolean(query.status || query.from || query.to)
 
   return <section className="page history-page">
-    <PageHeader>
-      <h1>Run history</h1>
-      <span className="muted">Demo runs</span>
-    </PageHeader>
+    <div><Button size="small" className="history-back" startIcon={<ArrowLeft size={17} aria-hidden="true" />} onClick={() => navigate('/workflows')}>Workflows</Button></div>
+    <PageHeader className="history-heading"><div><h1>Run history</h1>
+      {read.workflow && <p className="history-workflow">{read.workflow.name}{read.workflow.archived_at !== null && <span className="muted"> · Archived</span>}</p>}
+    </div></PageHeader>
+    <p className="muted history-preview">Local preview · History API pending</p>
 
-    {phase === 'loading' && <StructuralSkeleton label="Loading run history…" variant="list" rows={4} />}
-    {phase === 'error' && <Panel className="history-controls">
-      <Feedback kind="alert" className="error">Could not load run history.</Feedback>
-      <Button variant="outlined" size="small" onClick={() => {
-        setPhase('loading')
-        setAttempt(attempt + 1)
-      }}>Retry</Button>
+    {read.phase !== 'unavailable' && <form className="history-controls" aria-label="Run filters" onSubmit={apply}>
+      <div className="history-status-field"><span id="history-status-label">Status</span><FieldSelect label="Status" value={fields.status}
+        options={[{ value: '', label: 'All statuses' }, ...runStatuses.map(value => ({ value, label: statusName(value) }))]}
+        onChange={status => setFields(current => ({ ...current, status }))} /></div>
+      <label>From (UTC)<input type="date" value={fields.from} aria-invalid={Boolean(invalidFields)} onChange={event => setFields(current => ({ ...current, from: event.target.value }))} /></label>
+      <label>To (UTC)<input type="date" value={fields.to} aria-invalid={Boolean(invalidFields)} onChange={event => setFields(current => ({ ...current, to: event.target.value }))} /></label>
+      <Button type="submit" size="small" variant="outlined">Apply filters</Button>
+      {(filtered || invalidQuery || fields.status || fields.from || fields.to) && <Button size="small" onClick={() => updateQuery({ status: '', from: '', to: '', cursor: '' }, [])}>Clear filters</Button>}
+    </form>}
+    {(message || invalidQuery) && <Feedback kind="alert" className="error">{message || invalidQuery}</Feedback>}
+    {!invalidQuery && read.phase === 'loading' && <StructuralSkeleton label="Loading run history…" variant="list" rows={4} />}
+    {read.phase === 'unavailable' && <Panel className="history-state"><h2>Workflow unavailable</h2><p className="muted">This workflow could not be opened.</p></Panel>}
+    {read.phase === 'error' && <Panel className="history-state"><Feedback kind="alert">Could not load run history.</Feedback>
+      <Button variant="outlined" size="small" onClick={() => setAttempt(value => value + 1)}>Retry</Button>
+      {query.cursor && <Button size="small" onClick={() => updateQuery({ ...query, cursor: '' }, [])}>Back to first page</Button>}
     </Panel>}
-    {phase === 'ready' && <>
-      <Panel className="toolbar history-controls" role="group" aria-label="Run filters">
-        <label>Status
-          <select value={status} onChange={event => {
-            setStatus(event.currentTarget.value)
-            setPage(0)
-          }}>
-            <option value="">All statuses</option>
-            {historyStatuses.map(value => <option key={value} value={value}>{statusName(value)}</option>)}
-          </select>
-        </label>
-        <label>Priority
-          <select value={priority} onChange={event => {
-            setPriority(event.currentTarget.value)
-            setPage(0)
-          }}>
-            <option value="">All priorities</option>
-            {runPriorities.map(value =>
-              <option key={value} value={value}>{readablePriority(value)}</option>)}
-          </select>
-        </label>
-      </Panel>
-      {visible.length ? <Panel className="run-table-wrap">
-        <ul className="history-cards" aria-label="Run history">
-          {visible.map(row => <li className="history-card" key={row.id}>
-            <div className="history-card-top">
-              <a href={row.path} aria-label={'Open run ' + row.id} title={row.id} onClick={event => openRun(event, row.path)}>{row.shortId}</a>
-              <RunStatus value={row.status} />
-            </div>
-            <dl className="history-card-fields">
-              <div><dt>Version</dt><dd>{row.version}</dd></div>
-              <div><dt>Priority</dt><dd>{row.priority}</dd></div>
-              <div><dt>Accepted</dt><dd>{row.accepted}</dd></div>
-              <div><dt>Finished</dt><dd>{row.finished}</dd></div>
-              <div><dt>Result</dt><dd>{row.result}</dd></div>
-            </dl>
-          </li>)}
-        </ul>
-        <table className="run-table" aria-label="Run history">
-          <thead><tr>
-            <th scope="col">Run</th><th scope="col">Status</th><th scope="col">Version</th>
-            <th scope="col">Accepted</th><th scope="col">Finished</th>
-            <th scope="col">Priority</th><th scope="col">Result</th>
-          </tr></thead>
-          <tbody>{visible.map(row => <tr key={row.id}>
-            <th scope="row"><a href={row.path} onClick={event => openRun(event, row.path)}>{row.id}</a></th>
-            <td><RunStatus value={row.status} /></td>
-            <td title={row.versionId}>{row.version}</td>
-            <td>{row.accepted}</td><td>{row.finished}</td>
-            <td>{row.priority}</td><td>{row.result}</td>
-          </tr>)}</tbody>
-        </table>
-      </Panel> : <EmptyState title={items.length ? 'No runs match these filters.' : 'No runs yet.'} />}
-      {(page > 0 || canAdvance) && <nav className="toolbar" aria-label="History pages">
-        <Button size="small" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous page</Button>
-        <Feedback kind="status" as="span">Page {page + 1}</Feedback>
-        <Button size="small" disabled={!canAdvance} onClick={() => setPage(page + 1)}>Next page</Button>
+    {read.phase === 'ready' && <>
+      {rows.length ? <Panel className="history-results">
+        <ul className="history-cards" aria-label="Run history">{rows.map(item => <li className="history-card" key={item.run_id}>
+          <div className="history-card-top"><RunLink item={item} /><RunStatus value={item.status} /></div>
+          <dl className="history-card-fields">
+            <div><dt>Version</dt><dd title={item.workflow_version.id}>v{item.workflow_version.version}</dd></div>
+            <div><dt>Priority</dt><dd>{readablePriority(item.priority)}</dd></div>
+            <div><dt>Accepted</dt><dd><Time value={item.accepted_at} /></dd></div>
+            <div><dt>Finished</dt><dd><Time value={item.finished_at} /></dd></div>
+            <div><dt>Environments</dt><dd><Environments item={item} /></dd></div>
+            <div><dt>Result</dt><dd>{resultLabels[item.result_availability]}</dd></div>
+          </dl>
+        </li>)}</ul>
+        <table className="history-table" aria-label="Run history"><thead><tr>
+          <th scope="col">Run</th><th scope="col">Status</th><th scope="col">Version</th><th scope="col">Accepted / finished</th><th scope="col">Execution</th><th scope="col">Result</th>
+        </tr></thead><tbody>{rows.map(item => <tr key={item.run_id}>
+          <th scope="row"><RunLink item={item} /></th><td><RunStatus value={item.status} /></td><td title={item.workflow_version.id}>v{item.workflow_version.version}</td>
+          <td><Time value={item.accepted_at} /><span className="history-secondary"><Time value={item.finished_at} /></span></td>
+          <td>{readablePriority(item.priority)}<span className="history-secondary"><Environments item={item} /></span></td><td>{resultLabels[item.result_availability]}</td>
+        </tr>)}</tbody></table>
+      </Panel> : <Panel className="history-state"><Feedback kind="status">{query.cursor ? 'No runs on this page.' : filtered ? 'No runs match these filters.' : 'No runs yet.'}</Feedback></Panel>}
+      {(query.cursor || read.page?.next_cursor) && <nav className="history-pagination" aria-label="History pages">
+        {trail.length > 0 ? <Button size="small" variant="outlined" onClick={() => updateQuery({ ...query, cursor: trail.at(-1) ?? '' }, trail.slice(0, -1))}>Previous page</Button>
+          : query.cursor && <Button size="small" onClick={() => updateQuery({ ...query, cursor: '' }, [])}>Back to first page</Button>}
+        <Feedback kind="status" as="span">{rows.length} {rows.length === 1 ? 'run' : 'runs'} on this page</Feedback>
+        <Button size="small" variant="outlined" disabled={!read.page?.next_cursor} onClick={() => read.page?.next_cursor && updateQuery({ ...query, cursor: read.page.next_cursor }, [...trail, query.cursor])}>Next page</Button>
       </nav>}
     </>}
   </section>

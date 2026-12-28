@@ -45,7 +45,7 @@ export function EditorToolbar({ name, workflowId, navigate, loading, loadError, 
       </>}
     </div>
     <div className="wf-editor-toolbar-actions">
-      {!loading && !loadError && <Feedback as="span" className={`wf-version${!dirty && latest && !saving ? " wf-version--saved" : ""}`} kind="status">
+      {!loading && !loadError && <Feedback as="span" data-pending={saving || undefined} className={`wf-version${!dirty && latest && !saving ? " wf-version--saved" : ""}`} kind="status">
         {!dirty && latest && !saving && <Check size={14} aria-hidden="true" />}
         {saving ? checkingSave ? 'Checking whether the save completed…' : 'Saving…' : dirty ? 'Unsaved changes' : latest ? `Saved · v${latest.version}` : 'New workflow'}
       </Feedback>}

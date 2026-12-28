@@ -1,41 +1,48 @@
-.history-controls {
-  padding: 10px 12px;
-}
-
-.history-controls label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.history-page .run-table {
-  min-width: 760px;
-}
-
-.history-page .run-table a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
+/* New workflow-scoped history uses the catalogue spacing and Compact tokens. */
+.history-page.page { width: 100%; max-width: 1032px; margin-inline: auto; padding: 28px 18px 48px; gap: 18px; align-content: start; }
+.history-back.MuiButton-root { color: var(--muted); padding-left: 0; }
+.history-heading h1 { font-weight: 600; letter-spacing: -.04em; }
+.history-workflow { margin-top: 8px; overflow-wrap: anywhere; font-size: 15px; }
+.history-preview { font-size: 12px; }
+.history-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; border-block: 1px solid var(--line); padding-block: 18px; }
+.history-controls label, .history-status-field { display: grid; gap: 7px; color: var(--muted); font-size: 12px; min-width: 0; }
+.history-status-field { min-width: 156px; }
+.history-controls input { height: 36px; box-sizing: border-box; max-width: 100%; background: var(--panel); color: var(--text); }
+.history-controls .MuiButton-root { min-height: 36px; border-radius: 999px; }
+.history-state { padding: 24px; border-radius: 16px; display: grid; justify-items: start; gap: 12px; }
+.history-results { border-radius: 16px; overflow: hidden; }
+.history-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }
+.history-table th, .history-table td { padding: 16px 12px; vertical-align: top; }
+.history-table thead th { color: var(--muted); background: var(--raised); font-weight: 500; }
+.history-table tbody tr + tr { border-top: 1px solid var(--line); }
+.history-table th[scope="row"] { font-weight: 600; }
+.history-secondary { display: block; color: var(--muted); margin-top: 7px; }
+.history-results a { text-decoration: underline; text-underline-offset: 3px; }
 .history-cards { display: none; list-style: none; margin: 0; padding: 0; }
-.history-card { padding: 14px; border-bottom: 1px solid var(--border, #333); }
+.history-card { padding: 20px; border-bottom: 1px solid var(--line); }
 .history-card:last-child { border-bottom: 0; }
 .history-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.history-card-top a { font-weight: 650; overflow-wrap: anywhere; }
-.history-card-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin: 14px 0 0; }
-.history-card-fields dt { color: var(--muted, #aaa); font-size: .8rem; }
-.history-card-fields dd { margin: 2px 0 0; overflow-wrap: anywhere; }
-
-@media (max-width: 600px) {
-  .history-page .run-table-wrap { padding: 0; }
-  .history-page .run-table { display: none; }
+.history-card-top a { font-weight: 600; overflow-wrap: anywhere; }
+.history-card-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; margin: 18px 0 0; }
+.history-card-fields dt { color: var(--muted); font-size: 12px; }
+.history-card-fields dd { margin: 5px 0 0; overflow-wrap: anywhere; }
+.history-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.history-pagination > [role="status"] { color: var(--muted); margin-right: auto; }
+.history-pagination .MuiButton-root { border-radius: 999px; }
+@media (max-width: 1100px) {
+  .history-table { display: none; }
   .history-cards { display: block; }
-  .history-controls { display: grid; gap: 10px; }
-  .history-controls label { justify-content: space-between; }
 }
-
-@media (pointer: coarse), (any-pointer: coarse) {
-  .history-controls select { min-height: var(--touch-target, 44px); }
-  .history-card-top a { display: inline-flex; min-height: var(--touch-target, 44px); align-items: center; }
-  .history-page .run-table a { display: inline-flex; min-width: var(--touch-target, 44px); min-height: var(--touch-target, 44px); align-items: center; }
+@media (max-width: 689px) {
+  .history-page.page { padding: 16px 18px 24px; gap: 16px; }
+  .history-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+  .history-status-field { grid-column: 1 / -1; }
+  .history-controls input { width: 100%; font-size: 16px; }
+  .history-card { padding: 18px 14px; }
+  .history-pagination { gap: 8px; }
+  .history-pagination > [role="status"] { font-size: 12px; }
+}
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 689px) {
+  .history-page .MuiButton-root, .history-controls input { min-height: var(--touch-target); }
+  .history-results a { display: inline-flex; min-width: var(--touch-target); min-height: var(--touch-target); align-items: center; }
 }

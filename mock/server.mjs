@@ -5,6 +5,7 @@ import { validateGraph, saveGraph, now } from './workflows.mjs'
 import { createRun, fileRecord, streamRun } from './runs.mjs'
 import { createParityWorkflows } from './parity-workflows.mjs'
 import { createParityAuth } from './parity-auth.mjs'
+import { createHistoryMock } from './history.mjs'
 import { imageOperations, maxImagePixels } from './parity-image-catalog.mjs'
 import { imageMockAvailable, imageFileRecord, ImageMockError } from './parity-image.mjs'
 
@@ -137,6 +138,11 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
   const parityWorkflows = connectedParity ? createParityWorkflows({workflows, versions, saves, fixtures, operations, owned, qualifiedId, json, problem, unavailable, bodyJson, versionSummary}) : null
   const parityAuth = connectedParity ? createParityAuth({accounts, capabilities, json, problem, bodyJson, sessions, sessionToken}) : null
   parityWorkflows?.seed(accounts[0].id)
+  const historyList = createHistoryMock({ items: scenario('history-list').items, fixtureOwner: historyFixtureOwner,
+    fixtureWorkflowId: fixtures.save_response.workflow.id,
+    hasWorkflow: (id, owner) => Boolean(owned(workflows, id, owner)) ||
+      (!connectedParity && owner === historyFixtureOwner && id === fixtures.save_response.workflow.id),
+    json, problem, unavailable })
 
   function sessionToken(request) {
     return request.headers.cookie?.match(/(?:^|;\s*)vcp_mock=([a-f0-9-]+)/i)?.[1]
@@ -193,6 +199,8 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       })
     }
 
+    if (historyList(request, response, requestUrl, owner)) return
+
     if (method === 'GET' && target === '/operations') {
       const kind = requestUrl.searchParams.get('input_kind') ?? 'CSV'
       return json(response, 200, connectedParity ? { ...fixtures.operations,
@@ -231,6 +239,10 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
     }
     if (method === 'GET' && collection === 'workflows' && parts.length === 2) {
       const item = owned(workflows, id, owner)
+      // Metadata for the same owner-scoped legacy fixture used by draft history.
+      if (!item && !connectedParity && owner === historyFixtureOwner && id === fixtures.save_response.workflow.id) {
+        return json(response, 200, { ...fixtures.save_response.workflow, latest_version: versionSummary(fixtures.save_response) })
+      }
       if (!item) return unavailable(response)
       return json(response, 200, { ...item.workflow, latest_version: versionSummary(item.latest), capabilities })
     }
@@ -414,7 +426,8 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
         return unavailable(response)
       }
       const run = owned(runs, id, owner)
-      if (!connectedParity && !run && owner === historyFixtureOwner && parts.length === 2) {
+      // These owner-scoped snapshots back the local draft history transport in both mock modes.
+      if (!run && owner === historyFixtureOwner && parts.length === 2) {
         const snapshot = historySnapshots.get(id)
         if (snapshot) return json(response, 200, snapshot)
       }
