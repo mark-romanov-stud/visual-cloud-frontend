@@ -22,7 +22,7 @@ async function publish(page, kind, evidence) {
   const draft = page.getByRole('dialog',{name:'New workflow'})
   await draft.getByLabel('Workflow name').fill(name)
   await draft.getByLabel('Input format').selectOption(kind)
-  await draft.getByRole('button',{name:'Create draft'}).click()
+  await draft.getByRole('button',{name:'Continue'}).click()
   await page.getByLabel('Workflow name').waitFor()
   const titles = kind === 'CSV' ? ['Validate','Filter','Transform','Export'] : ['Resize','Export image']
   for(let i=0;i<titles.length;i++){

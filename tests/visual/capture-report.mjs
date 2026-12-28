@@ -34,12 +34,13 @@ export async function readCaptureReport(directory, root) {
     fixtureHash:report.environment.fixtureHash,manifestSha256:sha(bytes),environment:report.environment}}
 }
 
-export async function readCapturedScreenshot(capture,key,viewport,theme) {
+export async function readCapturedScreenshot(capture,key,viewport,theme,mapping) {
   const candidates=capture.report.results.filter(entry=>entry.key===key)
   if(candidates.length!==1)throw Error('Missing or ambiguous captured state '+key)
   const entry=candidates[0]
   if(entry.status!=='captured'||!entry.actual||!hex64.test(entry.actualSha256??''))throw Error('No successful hashed capture for '+key)
   if(entry.theme!==theme||entry.viewport?.width!==viewport.width||entry.viewport?.height!==viewport.height)throw Error('Captured viewport or theme differs for '+key)
+  if(mapping&&(entry.state!==mapping.name||entry.mappingIdentity!==mapping.mappingIdentity))throw Error('Captured semantic state mapping does not match the current verified frame mapping for '+key+'; recapture this state')
   const file=await realpath(path.resolve(capture.directory,entry.actual))
   if(!file.startsWith(capture.directory+path.sep))throw Error('Captured screenshot escapes its artifact directory')
   const bytes=await readFile(file)

@@ -78,13 +78,13 @@ test('A01 · protected return, safe credentials error, reload and confirmed logo
   } }
   await logoutButton.click()
   const confirmation = page.getByRole('dialog', { name: 'Discard unsaved changes?' })
-  await confirmation.getByRole('button', { name: 'Stay' }).click()
+  await confirmation.getByRole('button', { name: 'Keep editing' }).click()
   assert.equal(await page.getByLabel('Workflow name').inputValue(), 'Unsaved A01 draft')
   assert.equal(page.url(), protectedUrl)
 
   await logoutButton.click()
   const logout = expectResponse(page, endpoints.logout, 'POST')
-  await confirmation.getByRole('button', { name: 'Discard draft' }).click()
+  await confirmation.getByRole('button', { name: 'Discard changes' }).click()
   await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
   assert.equal((await logout).status(), 204)
   assert.equal(page.url(), origin + '/login')
@@ -175,7 +175,7 @@ test('FE-2.2 navigation collapses on library, focused editor preserves draft and
   }
   await page.getByRole('button',{name:'New workflow'}).click()
   await page.getByRole('dialog',{name:'New workflow'}).getByLabel('Workflow name').fill('Responsive draft')
-  await page.getByRole('button',{name:'Create draft'}).click()
+  await page.getByRole('button',{name:'Continue'}).click()
   await page.waitForURL(/\/workflows\/new$/)
   const draft=page.getByLabel('Workflow name')
   for(const width of [690,689,390,1440]){

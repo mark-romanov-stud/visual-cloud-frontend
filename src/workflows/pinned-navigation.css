@@ -23,3 +23,15 @@
 }
 
 @media (pointer: coarse) { .sidebar .pinned-workflow-names a, .sidebar .pinned-navigation-popover > a { min-height: 44px; } }
+/* Expanded rail: a separate navigation link and disclosure, never a fake pin. */
+.sidebar .pinned-navigation-heading { display: flex; gap: 2px; align-items: center; min-width: 0; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.sidebar .pinned-navigation-heading > .workspace-link { flex: 1 1 auto; min-width: 0; }
+.sidebar .pinned-navigation-disclosure { flex: 0 0 34px; display: grid; place-items: center; min-height: 36px; border: 0; background: transparent; color: var(--muted); border-radius: 9px; padding: 0; }
+.sidebar .pinned-navigation-disclosure svg { transition: transform 160ms ease; }
+.sidebar .pinned-navigation-disclosure[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.sidebar .pinned-workflow-names { padding-left: 8px; }
+.sidebar .pinned-workflow-names a { font-size: 13px; }
+.sidebar .pinned-navigation--compact { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.workspace--focused .sidebar .pinned-navigation--compact { padding-top: 0; margin-top: 0; border: 0; }
+@media (pointer: coarse), (any-pointer: coarse) { .sidebar .pinned-navigation-disclosure { flex-basis: 44px; min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .sidebar .pinned-navigation-disclosure svg { transition: none; } }

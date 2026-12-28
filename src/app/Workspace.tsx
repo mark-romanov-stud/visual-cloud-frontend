@@ -5,7 +5,6 @@ import type { ProfileUpdater } from '../profile/api'
 import { Feedback, ModeBadge } from '../shared/ui'
 import { WorkspaceNavigation } from './WorkspaceNavigation'
 import { WorkflowLibraryProvider } from '../workflows/WorkflowLibraryProvider'
-import { ThemeToggle } from '../shared/ui/ThemeToggle'
 import { move, requestNavigation } from './location'
 import { resolveWorkspaceRoute, WorkspaceRouteView } from './routes'
 
@@ -53,8 +52,7 @@ export function Workspace({ session, path, signOut, updateProfile }: {
     <WorkspaceNavigation session={session} focused={focused} collapsed={!focused && collapsed} toggle={() => setCollapsed(value => !value)}
       research={research} history={historyView} signingOut={signingOut} logout={logout} updateProfile={updateProfile} />
     <div className="workspace-main">
-      {!focused && <header className="topbar"><span>Workspace</span>
-        <div className="topbar-actions">{isMock && <ModeBadge />}<ThemeToggle /></div></header>}
+      {isMock && <div className="workspace-demo-indicator"><ModeBadge /></div>}
       {error && <Feedback className="session-error error" kind="alert">{error}</Feedback>}
       <main id="main-content" tabIndex={-1} key={path}>
         <WorkspaceRouteView route={route} session={session} acceptedRunId={acceptedRunId} openAcceptedRun={openAcceptedRun} />

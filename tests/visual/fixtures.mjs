@@ -16,6 +16,8 @@ const cards = [
   makeCard(3, 'Monthly revenue', ['filter','transform','export']),
   makeCard(4, 'Customer cleanup', ['transform','validate','export']),
   makeCard(5, 'Archived workflow', ['validate','export'], 'CSV', false, true),
+  makeCard(6, 'Archived image resize', ['resize','export'], 'IMAGE', false, true),
+  makeCard(7, 'Archived customer cleanup', ['transform','validate','export'], 'CSV', false, true),
 ]
 const session = fixture('session-active')
 session.user = {...session.user, display_name: 'Alex Morgan', username: 'visual_fixture', email:'visual@example.invalid'}

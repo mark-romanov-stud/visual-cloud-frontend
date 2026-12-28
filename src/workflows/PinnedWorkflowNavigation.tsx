@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useMediaQuery } from '@mui/material'
-import { Pin } from 'lucide-react'
+import { ChevronDown, Pin } from 'lucide-react'
 import { Link } from '../app/Link'
 import { getPath } from '../app/location'
 import { useLibraryScope } from './WorkflowLibraryProvider'
@@ -15,6 +15,8 @@ export function PinnedWorkflowNavigation({ collapsed, focused }: { collapsed: bo
   const compact = !phone && (collapsed || focused)
   const trigger = useRef<HTMLButtonElement>(null)
   const [disclosed, setDisclosed] = useState(false)
+  const [expanded, setExpanded] = useState(true)
+  const listId = useId()
   const current = getPath() === '/workflows/pinned'
   if (!pinSupport) return <button type="button" className="workspace-link workspace-disabled" aria-disabled="true" title="Pinned — not available yet">
     <Pin size={20} aria-hidden="true" /><span className="nav-label">Pinned</span>
@@ -47,9 +49,15 @@ export function PinnedWorkflowNavigation({ collapsed, focused }: { collapsed: bo
     </div>}
   </div>
   return <div className="pinned-navigation">
-    <Link to="/workflows/pinned" current={current} className="workspace-link" label="Pinned">
+    {phone ? <Link to="/workflows/pinned" current={current} className="workspace-link" label="Pinned">
       <Pin size={20} aria-hidden="true" /><span className="nav-label">Pinned</span>
-    </Link>
-    {!phone && list}
+    </Link> : <>
+      <div className="pinned-navigation-heading">
+        <Link to="/workflows/pinned" current={current} className="workspace-link" label="Pinned"><span className="nav-label">Pinned</span></Link>
+        <button type="button" className="pinned-navigation-disclosure" aria-label={expanded ? 'Collapse pinned workflows' : 'Expand pinned workflows'}
+          aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(value => !value)}><ChevronDown size={16} aria-hidden="true" /></button>
+      </div>
+      <div id={listId} hidden={!expanded}>{expanded && list}</div>
+    </>}
   </div>
 }

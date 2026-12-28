@@ -1,11 +1,12 @@
-import { Button, DialogActions, DialogContent, DialogTitle } from '@mui/material'
-import { Download } from 'lucide-react'
-import { useState } from 'react'
-import { Panel, AdaptivePanel } from '../shared/ui'
+import { Button, IconButton } from '@mui/material'
+import { CheckCircle2, ChevronDown, ChevronRight, FileSpreadsheet, Image as ImageIcon } from 'lucide-react'
+import { Fragment, useState } from 'react'
 import b1 from '../../fixtures/research-b1-full-cost.json'
 import { displayWorkload, exportResearch, workload } from './observed-model'
 
 type B1Row = typeof b1.rows[number]
+type Format = 'ALL' | 'CSV' | 'IMAGE'
+const formats: readonly [Format,string][] = [['ALL','All'],['CSV','CSV'],['IMAGE','Image']]
 const statuses: Record<string, { label: string; tone: string }> = {
   CONFIRMED: { label: 'Confirmed', tone: 'success' },
   COST_UNCONFIRMED: { label: 'Cost unconfirmed', tone: 'warning' },
@@ -17,6 +18,8 @@ const sources: Record<string, string> = {
   GROUPED_IMAGE_LIVE_SPACE: 'Grouped IMAGE live series',
   LOCAL_ARCHIVE_AUDIT: 'Local archive audit',
 }
+const rowKey = (row: B1Row) => `${row.scenario}-${row.volume}-${row.arrival}`
+const rowTitle = (row: B1Row) => `${row.scenario} · ${displayWorkload(workload(row))}`
 
 function Ratio({ value }: { value: number | null }) {
   return value == null
@@ -24,77 +27,76 @@ function Ratio({ value }: { value: number | null }) {
     : <span className="observed-number" title={`Unrounded ratio: ${value}`}>{value.toFixed(4)}×</span>
 }
 
-function B1Review({ row, anchor, onClose }: { row: B1Row; anchor: HTMLElement; onClose: () => void }) {
+function B1Review({ row }: { row: B1Row }) {
   const status = statuses[row.status] ?? { label: row.status, tone: '' }
-  return <AdaptivePanel open anchor={anchor} onClose={onClose} maxWidth="sm" labelledBy="b1-review-title">
-    <DialogTitle id="b1-review-title">{row.scenario} · {displayWorkload(workload(row))}</DialogTitle>
-    <DialogContent>
-      <dl className="observed-review-facts">
-        <dt>Result</dt><dd className={status.tone}>{status.label}</dd>
-        <dt>Time ratio (unrounded)</dt><dd>{row.timeRatio ?? 'Not confirmed'}</dd>
-        <dt>Cost ratio, upper estimate (unrounded)</dt><dd>{row.costRatioUpper ?? 'Not confirmed'}</dd>
-        <dt>Threshold</dt><dd>≤ {b1.threshold}× for both ratios</dd>
-        <dt>Evidence source</dt><dd>{sources[row.source] ?? row.source}</dd>
-      </dl>
-      <p className="muted">Published workload-level evidence. Individual runs are not available in this export.</p>
-    </DialogContent>
-    <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
-  </AdaptivePanel>
+  const note = row.status === 'CONFIRMED' ? 'Both measured ratios are at or below the required threshold.'
+    : row.status === 'TIME_FAILED' ? 'Time ratio exceeds the required threshold; a full-cost upper ratio is not confirmed.'
+      : 'The time ratio meets the threshold, but the full-cost upper ratio is not confirmed.'
+  return <section className="observed-inline-detail" id={`b1-detail-${rowKey(row)}`} aria-label={rowTitle(row)}>
+    <h3>{rowTitle(row)}</h3>
+    <dl className="observed-review-facts">
+      <div><dt>Time ratio (unrounded)</dt><dd>{row.timeRatio ?? 'Not confirmed'}</dd></div>
+      <div><dt>Cost ratio, upper estimate (unrounded)</dt><dd>{row.costRatioUpper ?? 'Not confirmed'}</dd></div>
+      <div><dt>Threshold</dt><dd>≤ {b1.threshold}× for both ratios</dd></div>
+      <div><dt>Result</dt><dd className={status.tone}>{status.label}</dd></div>
+      <div className="observed-evidence"><dt>Evidence source</dt><dd title={row.source}>{sources[row.source] ?? row.source}</dd></div>
+    </dl>
+    <p>{note}</p>
+    <p className="muted">Published workload-level evidence. Individual runs are not available in this export.</p>
+  </section>
 }
 
-export function B1Results() {
-  const [format, setFormat] = useState('ALL')
-  const [review, setReview] = useState<{ row: B1Row; anchor: HTMLElement } | null>(null)
-  const rows = b1.rows.filter(row => format === 'ALL' || row.scenario === format)
+export function useB1Selection() {
+  const [format, setFormat] = useState<Format>('ALL')
+  const [reviewOnly, setReviewOnly] = useState(false)
+  const [expandedKey, setExpandedKey] = useState<string | null>(null)
+  const rows = b1.rows.filter(row => (format === 'ALL' || row.scenario === format) && (!reviewOnly || row.status !== 'CONFIRMED'))
   function download() {
     exportResearch('b1-results-' + format.toLowerCase() + '.json', {
-      ...b1, selection: { inputKind: format, confirmed: rows.filter(row => row.status === 'CONFIRMED').length, workloads: rows.length }, rows,
+      ...b1, selection: { inputKind: format, ...(reviewOnly ? { reviewOnly: true } : {}), confirmed: rows.filter(row => row.status === 'CONFIRMED').length, workloads: rows.length }, rows,
     })
   }
-  return <Panel as="section" className="observed-section" aria-labelledby="b1-heading">
-    <div className="observed-section-header">
-      <div>
-        <p className="observed-eyebrow">Full-cost evaluation</p>
-        <h2 id="b1-heading">Final B1 result</h2>
-      </div>
-      <span className={`observed-badge ${b1.passed ? 'success' : 'warning'}`}>{b1.passed ? 'Target met' : 'Target not met'}</span>
-    </div>
+  return { format, setFormat, reviewOnly, setReviewOnly, expandedKey, setExpandedKey, rows, download }
+}
+
+export function B1Results({ format, setFormat, reviewOnly, setReviewOnly, expandedKey, setExpandedKey, rows }: ReturnType<typeof useB1Selection>) {
+  const reviewCount = b1.workloads - b1.confirmed
+  return <section className="observed-section observed-b1" aria-labelledby="b1-heading">
+    <h2 id="b1-heading" className="observed-sr">Final B1 result</h2>
     <div className="observed-summary">
-      <div><strong>{b1.confirmed} / {b1.workloads}</strong><span>Confirmed workloads (all formats)</span></div>
-      <div><strong>{b1.required} / {b1.workloads}</strong><span>Required to pass</span></div>
-      <div><strong>≤ {b1.threshold.toFixed(2)}×</strong><span>Both time and cost ratios</span></div>
+      <div className="observed-ring" role="img" aria-label={`${b1.confirmed} of ${b1.workloads} workloads confirmed`}>
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          {[...b1.rows].sort((a,b) => Number(b.status === 'CONFIRMED')-Number(a.status === 'CONFIRMED')).map((row, i) => <circle key={rowKey(row)} cx="40" cy="40" r="34" fill="none" stroke={row.status === 'CONFIRMED' ? 'var(--success)' : row.status === 'COST_UNCONFIRMED' ? 'var(--warning)' : 'var(--danger)'} strokeWidth="6" pathLength="360" strokeDasharray={`${360 / b1.workloads - 9} ${360 - (360 / b1.workloads - 9)}`} strokeLinecap="round" transform={`rotate(${i * 360 / b1.workloads - 85.5} 40 40)`} />)}
+        </svg><span aria-hidden="true"><b>{b1.confirmed}</b>/{b1.workloads}</span>
+      </div>
+      <div className="observed-summary-copy">
+        <strong>Workloads confirmed (all formats)</strong>
+        <span className={`observed-badge ${b1.passed ? 'success' : 'warning'}`}>{b1.passed && <CheckCircle2 size={15} aria-hidden="true" />}{b1.passed ? 'Target met' : 'Target not met'}</span>
+        <p className="muted">Required: {b1.required}/{b1.workloads} · Both time and cost ratios ≤ {b1.threshold.toFixed(2)}×</p>
+      </div>
+      <Button className="observed-review-toggle" variant="outlined" aria-pressed={reviewOnly} endIcon={<ChevronRight size={17} aria-hidden="true" />} onClick={() => {setReviewOnly(current => !current); setFormat('ALL'); setExpandedKey(null)}}>{reviewOnly ? 'Show all' : `Review ${reviewCount}`}</Button>
     </div>
-    <div className="observed-section-tools">
-      <label>Filter B1 by format <select value={format} onChange={event => setFormat(event.target.value)}>
-        <option value="ALL">All formats</option><option value="CSV">CSV</option><option value="IMAGE">IMAGE</option>
-      </select></label>
-      <Button variant="outlined" onClick={download} startIcon={<Download size={17} aria-hidden="true" />}>Export B1 results</Button>
+    <div className="observed-section-tools"><h2>Auto balanced vs. fixed modes</h2>
+      <div className="observed-segment" role="group" aria-label="Filter B1 by format">{formats.map(([value,label]) => <Button key={value} aria-pressed={format === value} onClick={() => {setFormat(value); setReviewOnly(false); setExpandedKey(null)}}>{label}</Button>)}</div>
     </div>
-    <details className="observed-methodology"><summary>Methodology</summary>
-      <p>Compares Auto balanced with the best fixed-mode runtime and with the lowest fixed-mode lower cost estimate. The cost ratio is the upper estimate under the full BA accounting rules.</p>
-      <p className="muted">Full accounting includes compute, paid Worker idle, network, monitoring and storage. Three final control windows used Lambda without a persistent Worker replica.</p>
-    </details>
-    <div className="observed-table-scroll" tabIndex={0} role="region" aria-label="Scrollable final B1 workload table">
-      <table className="observed-table observed-adaptive-table" role="table" aria-label="Final full-cost B1 by workload">
-        <thead role="rowgroup"><tr role="row">
-          <th scope="col">Input kind</th><th scope="col">Workload</th><th scope="col">Time ratio</th>
-          <th scope="col">Cost ratio (upper)</th><th scope="col">Result</th><th scope="col">Evidence source</th><th scope="col">Review</th>
-        </tr></thead>
-        <tbody role="rowgroup">{rows.map(row => {
-          const status = statuses[row.status] ?? { label: row.status, tone: '' }
-          return <tr role="row" key={`${row.scenario}-${workload(row)}`}>
-            <th scope="row" role="rowheader">{row.scenario}</th>
-            <td role="cell" data-label="Workload">{displayWorkload(workload(row))}</td>
-            <td role="cell" data-label="Time ratio"><Ratio value={row.timeRatio} /></td>
-            <td role="cell" data-label="Cost ratio (upper)"><Ratio value={row.costRatioUpper} /></td>
-            <td role="cell" data-label="Result"><span className={`observed-badge ${status.tone}`}>{status.label}</span></td>
-            <td role="cell" data-label="Evidence source" title={row.source}>{sources[row.source] ?? row.source}</td>
-            <td role="cell" data-label="Review"><Button size="small" onClick={event => setReview({row, anchor: event.currentTarget})} aria-label={`Review ${row.scenario} ${displayWorkload(workload(row))}`}>Review</Button></td>
+    <table className="observed-table observed-b1-table" role="table" aria-label="Final full-cost B1 by workload">
+      <thead><tr><th scope="col">Workload</th><th scope="col">Time ratio</th><th scope="col">Cost ratio (upper)</th><th scope="col">Result</th><th scope="col"><span className="observed-sr">Review</span></th></tr></thead>
+      <tbody>{rows.map(row => {
+        const key = rowKey(row), expanded = expandedKey === key
+        const status = statuses[row.status] ?? { label: row.status, tone: '' }
+        const FormatIcon = row.scenario === 'CSV' ? FileSpreadsheet : ImageIcon
+        return <Fragment key={key}>
+          <tr className={`observed-workload-row${expanded ? ' expanded' : ''}`} role="row">
+            <th scope="row" role="rowheader"><span className="observed-workload-name"><span className={`observed-format ${row.scenario.toLowerCase()}`}><FormatIcon size={16} aria-hidden="true" />{row.scenario}</span><strong>{displayWorkload(workload(row))}</strong></span></th>
+            <td role="cell" data-label="T"><Ratio value={row.timeRatio} /></td>
+            <td role="cell" data-label="Cost upper"><Ratio value={row.costRatioUpper} /></td>
+            <td role="cell" className="observed-row-status"><span className={`observed-badge ${status.tone}`}>{status.label}</span></td>
+            <td role="cell" className="observed-row-action"><IconButton aria-label={`Review ${row.scenario} ${displayWorkload(workload(row))}`} aria-expanded={expanded} aria-controls={expanded ? `b1-detail-${key}` : undefined} onClick={() => setExpandedKey(expanded ? null : key)}>{expanded ? <ChevronDown size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}</IconButton></td>
           </tr>
-        })}</tbody>
-      </table>
-    </div>
+          {expanded && <tr className="observed-detail-row"><td colSpan={5}><B1Review row={row} /></td></tr>}
+        </Fragment>
+      })}</tbody>
+    </table>
     <p className="muted observed-note">Published B1 full-cost result · status taken from the verified export and unrounded values, not the historical cost model.</p>
-    {review && <B1Review row={review.row} anchor={review.anchor} onClose={() => setReview(null)} />}
-  </Panel>
+  </section>
 }

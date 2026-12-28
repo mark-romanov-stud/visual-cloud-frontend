@@ -88,7 +88,7 @@ if(command==='approve'){
   }
   for(const {key,source,entry} of pending){
     await copyFile(source,path.join(goldens,key+'.png'))
-    await writeJson(path.join(goldens,key+'.json'),{key,sha256:entry.actualSha256,sourceRevision:report.revision,environment:report.environment})
+    await writeJson(path.join(goldens,key+'.json'),{key,sha256:entry.actualSha256,sourceRevision:report.revision,state:entry.state,mappingIdentity:entry.mappingIdentity,environment:report.environment})
     console.log('Approved reviewed golden:',key)
   }
   process.exit(0)
@@ -124,13 +124,13 @@ try{
  for(const name of deviceNames)for(const theme of modes)for(const state of states.filter(item=>selected.includes(item.id))){
   const key=name+'-'+theme+'-'+state.id
   const files={actual:key+'-actual.png',expected:key+'-expected.png',diff:key+'-diff.png'}
-  const entry={key,state:state.name,frame:({phone:'M',tablet:'T',desktop:'D'}[name])+state.id,theme,viewport:devices[name],mappingNote:state.mappingNote}
+  const entry={key,state:state.name,mappingIdentity:state.mappingIdentity,frame:({phone:'M',tablet:'T',desktop:'D'}[name])+state.id,theme,viewport:devices[name],mappingNote:state.mappingNote}
   report.results.push(entry)
   let page=null
   try{
    let bytes
    if(captured){
-    const original=await readCapturedScreenshot(captured,key,devices[name],theme)
+    const original=await readCapturedScreenshot(captured,key,devices[name],theme,state)
     bytes=original.bytes
     entry.capturedState=original.entry.state
     entry.mappingNote=original.entry.mappingNote
@@ -171,6 +171,7 @@ try{
     if(!baseline||!manifest)throw Error('Missing reviewed golden; capture and explicitly approve this key')
     const expected=JSON.parse(manifest)
     if(expected.key!==key||sha(baseline)!==expected.sha256)throw Error('Golden manifest/hash mismatch')
+    if(expected.state!==state.name||expected.mappingIdentity!==state.mappingIdentity)throw Error('Golden semantic mapping changed; recapture and review the exact state')
     if(JSON.stringify(expected.environment)!==JSON.stringify(report.environment))throw Error('Golden browser/OS/fixture environment mismatch; recapture in approved environment')
    }else{
     const frame=lookupReference(reference,entry.frame,theme)

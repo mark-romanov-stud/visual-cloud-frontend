@@ -43,7 +43,7 @@ export function useWorkflowSave({ ownerId, initialReceipt, recoveredDraft, recov
   }
   function staleReceipt() {
     setNeedsRecovery(true)
-    setMessage('This save was reconciled or replaced in another tab, or belongs to a different draft. Your edits are unchanged. Return to Workflows to review the saved graph, or reload this editor to reconcile the pending save explicitly.')
+    setMessage('This save was reconciled or replaced in another tab, or belongs to a different set of edits. Your edits are unchanged. Return to Workflows to review the saved graph, or reload this editor to reconcile the pending save explicitly.')
   }
 
   useEffect(() => () => request.current?.abort(), [])

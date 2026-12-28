@@ -16,7 +16,7 @@ let browser
 before(async () => { browser = await chromium.launch({ executablePath: process.env.VCP_CHROMIUM_EXECUTABLE }) })
 after(async () => { await browser?.close() })
 
-async function open(t, responder) {
+async function open(t, responder, list = true) {
   const page = await browser.newPage(); t.after(() => page.close())
   const requests = []
   const unexpected = []
@@ -34,6 +34,7 @@ async function open(t, responder) {
     return route.fulfill({ status: 404, headers: cors })
   })
   await page.goto(origin + '/workflows')
+  if (list) await page.getByRole('button', {name:'List view'}).click()
   return { page, requests, unexpected }
 }
 const row = (page, name) => page.getByRole('rowheader').filter({ hasText: name })
@@ -53,7 +54,16 @@ test('BE-14 reads summary without graph requests; search traverses whole server 
   await row(page, 'Orders').waitFor()
   assert.equal(await row(page, 'Photos').count(), 0)
   await row(page, 'Orders').getByRole('img', { name: 'Operations: validate, filter, filter, export' }).waitFor()
-  await page.getByLabel('Sort workflows').selectOption('steps_desc')
+  const sort = page.getByRole('button',{name:'Sort workflows',exact:true})
+  await sort.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('menuitemradio',{name:'Newest first',exact:true}).waitFor()
+  assert.equal(await page.getByRole('menuitemradio',{name:'Newest first',exact:true}).getAttribute('aria-checked'),'true')
+  await page.keyboard.press('Escape')
+  await page.getByRole('menu').waitFor({state:'hidden'})
+  assert.equal(await sort.evaluate(el=>el === document.activeElement),true)
+  await sort.click()
+  await page.getByRole('menuitemradio',{name:'Most steps',exact:true}).click()
   await row(page, 'Orders').waitFor()
   await page.getByRole('button', { name: 'Load more' }).click()
   await row(page, 'Photos').waitFor()
@@ -102,8 +112,9 @@ test('BE-14 older server keeps usable list without pretending to search across i
 })
 
 test('FE-2.4a grid and list preferences are independent and actions stay contract-gated', async t => {
-  const { page, requests } = await open(t, () => response([orders, photos, empty]))
-  await row(page, 'Orders').waitFor()
+  const { page, requests } = await open(t, () => response([orders, photos, empty]), false)
+  await page.getByRole('article',{name:'Orders',exact:true}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Grid view'}).getAttribute('aria-pressed'),'true')
   await page.setViewportSize({width:1440,height:900})
   await page.getByRole('button',{name:'Grid view'}).click()
   const card = page.getByRole('article',{name:'Orders',exact:true})
@@ -121,9 +132,37 @@ test('FE-2.4a grid and list preferences are independent and actions stay contrac
   await card.waitFor()
   assert.equal(await page.getByRole('button',{name:'Grid view'}).getAttribute('aria-pressed'),'true')
   assert.deepEqual(requests,[{}])
+  await page.getByRole('button',{name:'List view'}).click()
   // A different session in the same browser must not inherit another user's layout.
   await page.route('**/api/v1/auth/session', route => route.fulfill({ json: { ...session, user: { ...session.user, id: 'second-user' } }, headers: cors }))
   await page.reload()
-  await row(page,'Orders').waitFor()
-  assert.equal(await page.getByRole('button',{name:'List view'}).getAttribute('aria-pressed'),'true')
+  await card.waitFor()
+  assert.equal(await page.getByRole('button',{name:'Grid view'}).getAttribute('aria-pressed'),'true')
+})
+
+test('FVA catalogue geometry, shared graph semantics, and phone view focus stay usable', async t=>{
+  const long=card('long','A long descriptive workflow title that must wrap without hiding its actions')
+  const {page,requests,unexpected}=await open(t,()=>response([orders,photos,long,empty]),false)
+  for(const [width,height] of [[1440,900],[834,1194],[690,900],[390,844],[320,640]]){
+    await page.setViewportSize({width,height})
+    const grid=page.getByRole('button',{name:'Grid view',exact:true})
+    if(await grid.getAttribute('aria-pressed')!=='true') await grid.click()
+    const article=page.getByRole('article',{name:'Orders',exact:true})
+    await article.getByRole('img',{name:'Operations: validate, filter, filter, export'}).waitFor()
+    assert.equal(await article.locator('header').getByRole('button',{name:'Actions for Orders'}).count(),1)
+    assert.equal(await article.locator('footer').getByRole('button',{name:'Open Orders'}).count(),1)
+    assert.equal(await article.locator('footer').getByText('4 steps').count(),1)
+    const dimensions=await page.evaluate(()=>({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,
+      controls:Array.from(document.querySelectorAll('.wf-list-controls > .wf-field,.wf-sort-button,.wf-view-controls')).map(el=>{const {x,y,width,height}=el.getBoundingClientRect();return {x,y,width,height}})}))
+    assert.ok(dimensions.scrollWidth<=dimensions.viewport+1,JSON.stringify(dimensions))
+    const [search,sort,view]=dimensions.controls
+    assert.ok(search.x+search.width<=sort.x+1 && sort.x+sort.width<=view.x+1,JSON.stringify(dimensions))
+    const list=page.getByRole('button',{name:'List view',exact:true})
+    if(width<690){await list.focus();await page.keyboard.press('Enter')}
+    else await list.click()
+    await row(page,'Orders').waitFor()
+    if(width<690) assert.equal(await grid.evaluate(el=>el===document.activeElement),true)
+  }
+  assert.deepEqual(requests,[{}])
+  assert.deepEqual(unexpected,[])
 })

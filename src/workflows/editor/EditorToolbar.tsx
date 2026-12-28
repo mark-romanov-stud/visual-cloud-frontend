@@ -41,7 +41,7 @@ export function EditorToolbar({ name, workflowId, navigate, loading, loadError, 
     </div>
     <div className="wf-editor-toolbar-actions">
       {!loading && !loadError && <Feedback as="span" className="wf-version" kind="status">
-        {saving ? 'Saving…' : dirty ? 'Unsaved changes' : latest ? `Changes saved · v${latest.version}` : 'Local draft'}
+        {saving ? 'Saving…' : dirty ? 'Unsaved changes' : latest ? `Changes saved · v${latest.version}` : 'New workflow'}
       </Feedback>}
       <label className="wf-format-control">
         <span>Input format</span>

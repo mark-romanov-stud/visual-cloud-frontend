@@ -33,13 +33,13 @@ export function WorkflowEditor(props: WorkflowEditorProps) {
       {!editor.loading && !editor.loadError && (mobile ? <MobileWorkflowEditor editor={editor} /> : <DesktopWorkflowEditor editor={editor} />)}
       <Dialog open={editor.pendingKind !== null} onClose={editor.cancelKind} aria-labelledby="format-confirm-title">
         <DialogTitle id="format-confirm-title">Change input format?</DialogTitle>
-        <DialogContent>Changing to {editor.pendingKind} removes the incompatible operations from this draft. The last saved version is not changed.</DialogContent>
+        <DialogContent>Changing to {editor.pendingKind} removes incompatible operations from the current graph. The last saved version is not changed.</DialogContent>
         <DialogActions><Button onClick={editor.cancelKind}>Keep current format</Button><Button onClick={editor.confirmKind} color="error">Change format</Button></DialogActions>
       </Dialog>
       <Dialog open={refresh} onClose={() => setRefresh(false)} aria-labelledby="refresh-version-title">
         <DialogTitle id="refresh-version-title">Reload latest version?</DialogTitle>
         <DialogContent>Reloading the latest saved graph will discard your unsaved changes.</DialogContent>
-        <DialogActions><Button autoFocus onClick={() => setRefresh(false)}>Keep draft</Button>
+        <DialogActions><Button autoFocus onClick={() => setRefresh(false)}>Keep editing</Button>
           <Button onClick={() => { setRefresh(false); editor.refreshLatest() }} color="error">Discard and reload</Button></DialogActions>
       </Dialog>
       <DiscardDialog open={editor.leaveRequested} stay={editor.stay} discardDraft={editor.discardDraft} />

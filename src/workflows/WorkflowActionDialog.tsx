@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material'
-import { Feedback } from '../shared/ui'
+import { Button, DialogActions, DialogContent, DialogTitle, IconButton } from '@mui/material'
+import { X } from 'lucide-react'
+import { AdaptivePanel, Feedback } from '../shared/ui'
 import { ApiError, isMock } from '../api'
 import type { WorkflowCard } from '../contracts/workflows'
 import { manageWorkflow, updateMockWorkflow } from './api'
@@ -94,9 +95,9 @@ export function WorkflowActionDialog({ selection, close, onSuccess, onUnavailabl
     }
   }
 
-  return <Dialog open aria-labelledby="workflow-action-title" onClose={() => !busy && close()}>
+  return <AdaptivePanel open labelledBy="workflow-action-title" onClose={() => !busy && close()}>
     <form className="wf-dialog" onSubmit={submit}>
-      <DialogTitle id="workflow-action-title">{titles[kind]}</DialogTitle>
+      <DialogTitle id="workflow-action-heading" aria-labelledby="workflow-action-title"><span id="workflow-action-title">{titles[kind]}</span><IconButton aria-label="Close dialog" disabled={busy} onClick={close}><X size={20} aria-hidden="true" /></IconButton></DialogTitle>
       <DialogContent>
         {nameAction ? <label className="wf-field">Workflow name
           <input autoFocus value={name} onChange={event => setName(event.target.value)} disabled={blocked || Boolean(receiptKey)}
@@ -116,5 +117,5 @@ export function WorkflowActionDialog({ selection, close, onSuccess, onUnavailabl
         </Button>
       </DialogActions>
     </form>
-  </Dialog>
+  </AdaptivePanel>
 }

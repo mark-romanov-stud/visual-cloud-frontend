@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { fixture, saved } from './fixtures.mjs'
 
 const button = (page, name) => page.getByRole('button', {name, exact:true})
@@ -44,26 +45,38 @@ const run = async ({page,go,snapshot}) => {
 }
 const research = async ({page,go}) => {
   await go('/research')
-  await heading(page,'Final B1 result').waitFor()
+  await heading(page,'Research').waitFor()
+  await page.getByRole('table',{name:'Final full-cost B1 by workload',exact:true}).waitFor()
+  await page.getByRole('img',{name:'6 of 8 workloads confirmed',exact:true}).waitFor()
+  const b1Tab=page.getByRole('group',{name:'Research dataset',exact:true}).getByRole('button',{name:'B1 results',exact:true})
+  assert.equal(await b1Tab.getAttribute('aria-pressed'),'true')
 }
 const historical = async context => {
   await research(context)
-  const tab = button(context.page,'Historical model')
-  if (await tab.isVisible()) await tab.click()
-  await heading(context.page,'Historical cost model').scrollIntoViewIfNeeded()
+  const {page}=context
+  const tab=page.getByRole('group',{name:'Research dataset',exact:true}).getByRole('button',{name:'Historical model',exact:true})
+  await tab.click()
+  assert.equal(await tab.getAttribute('aria-pressed'),'true')
+  await page.getByRole('table',{name:'Historical comparison by execution mode',exact:true}).waitFor()
 }
 const archive = async ({page,go,noArchive}) => {
   await go('/workflows/archive')
   await heading(page,'Archived workflows').waitFor()
+  const archivedTab=page.getByRole('navigation',{name:'Workflow library sections',exact:true}).getByRole('button',{name:'Archived',exact:true})
+  assert.equal(await archivedTab.getAttribute('aria-current'),'page')
   if (noArchive) await page.getByText('No archived workflows',{exact:true}).waitFor()
   else await page.getByText('Archived workflow',{exact:true}).waitFor()
 }
-const row = (n, name, setup, options = {}) => ({id:String(n).padStart(2,'0'), name, setup, ...options})
+// Bump the mapping revision whenever the semantic state behind an ID changes.
+const row = (n, name, setup, options = {}) => {
+  const id=String(n).padStart(2,'0')
+  return {id,name,setup,mappingIdentity:`andrey-live-2026-12-28:${id}:${name}:v1`,...options}
+}
 
 /**
- * Numbered state family map follows FVA backlog D/M01–33. A desktop/tablet capture
- * maps to D; a phone capture maps to M. The actual Figma export manifest can
- * override the exact published frame name via its image metadata.
+ * Numbered state family map follows Andrey's verified live Figma D/M01–33
+ * screen names. Desktop maps to D, phone to M, tablet to T only where an
+ * explicit tablet frame exists; otherwise tablet remains an adaptation.
  * Gaps must be explicit, not substituted with fabricated states.
  */
 export const states = [
@@ -72,17 +85,59 @@ export const states = [
   row(3,'email-verification',async ({page,go})=>{await go('/verify-email');await heading(page,'Verify your email').waitFor()},{guest:true, mappingNote:'Public verify page, not simulated verified mailbox.'}),
   row(4,'forgot-password',async ({page,go})=>{await go('/forgot-password');await heading(page,'Forgot your password?').waitFor()},{guest:true}),
   row(5,'reset-password',async ({page,go})=>{await go('/reset-password#token='+'A'.repeat(43));await heading(page,'Reset your password').waitFor()},{guest:true}),
-  row(6,'workflow-library',library),
-  row(7,'workflow-grid',async context=>{await library(context);await mode(context.page,'Grid')}),
-  row(8,'workflow-search',async context=>{await library(context);await context.page.getByLabel('Search workflows').fill('Monthly');await button(context.page,'Open Monthly revenue').waitFor();await button(context.page,'Open '+workflow).waitFor({state:'hidden'})}),
+  row(6,'workflow-library',async context=>{
+    await library(context)
+    const {page}=context
+    const activeTab=page.getByRole('navigation',{name:'Workflow library sections',exact:true}).getByRole('button',{name:'Active',exact:true})
+    assert.equal(await activeTab.getAttribute('aria-current'),'page')
+    const view=page.viewportSize().width<690?'List':'Grid'
+    assert.equal(await button(page,view+' view').getAttribute('aria-pressed'),'true')
+  }),
+  row(7,'workflow-list-search',async context=>{
+    await library(context);await mode(context.page,'List')
+    await context.page.getByLabel('Search workflows').fill('Monthly')
+    await button(context.page,'Open Monthly revenue').waitFor()
+    await button(context.page,'Open '+workflow).waitFor({state:'hidden'})
+  }),
+  row(8,'workflow-sort-menu',async context=>{
+    await library(context)
+    const {page}=context
+    await button(page,'Sort workflows').click()
+    const menu=page.getByRole('menu')
+    const expected=['Newest first','Oldest first','Name A–Z','Name Z–A','Fewest steps','Most steps']
+    for(const name of expected)await menu.getByRole('menuitemradio',{name,exact:true}).waitFor()
+    assert.equal(await menu.getByRole('menuitemradio').count(),6)
+    assert.equal(await menu.getByRole('menuitemradio',{name:'Newest first',exact:true}).getAttribute('aria-checked'),'true')
+  },{mappingNote:'Capture the real open six-option sort radio menu.'}),
   row(9,'workflow-actions',async context=>{await library(context);await menu(context.page)}),
   row(10,'new-workflow',async context=>{await library(context);await button(context.page,'New workflow').click();await context.page.getByRole('dialog',{name:'New workflow'}).waitFor()}),
   row(11,'pinned-library',async ({page,go})=>{await go('/workflows/pinned');await heading(page,'Pinned workflows').waitFor();await button(page,'Open '+workflow).waitFor()}),
-  row(12,'collapsed-rail-or-mobile-list',async context=>{await library(context);if(context.page.viewportSize().width<690)await mode(context.page,'List');else{await button(context.page,'Collapse navigation').click();await button(context.page,'Expand navigation').waitFor()}},{mappingNote:'M12 uses list layout; desktop/ tablet use collapsed rail.'}),
+  row(12,'collapsed-pins-or-mobile-grid',async context=>{
+    await library(context)
+    const {page}=context
+    if(page.viewportSize().width<690){
+      await mode(page,'Grid')
+    }else{
+      await button(page,'Collapse navigation').click()
+      await button(page,'Expand navigation').waitFor()
+      const pins=page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Pinned',exact:true})
+      await pins.click()
+      await page.getByRole('link',{name:'Open pinned library',exact:true}).waitFor()
+      await page.getByRole('list',{name:'Pinned workflows'}).getByRole('link',{name:workflow,exact:true}).waitFor()
+      if(await pins.getAttribute('aria-expanded')!=='true')throw Error('Collapsed pinned popup is not open')
+    }
+  },{mappingNote:'D12 collapsed rail with pins popup; M12 grid view. Tablet uses adaptive collapsed popup.'}),
   row(13,'profile',async context=>{await library(context);await button(context.page,'Profile').click();await selectMenu(context.page,'Profile');await context.page.getByRole('dialog',{name:'Profile'}).waitFor()}),
   row(14,'workflow-editor',editor),
   row(15,'editor-catalog',async context=>{await editor(context);await context.page.getByRole('button',{name:/^Add (first )?node$/}).click();await context.page.getByRole(context.page.viewportSize().width<690?'button':'menuitem',{name:'Add Validate block',exact:true}).waitFor()}),
-  row(16,'editor-step-settings',async context=>{await editor(context);await context.page.getByRole('button',{name:/^(Configure Validate|Edit Validate, step 1)$/i}).click();await context.page.getByRole('dialog').waitFor()}),
+  row(16,'editor-filter-settings',async context=>{
+    await editor(context)
+    await context.page.getByRole('button',{name:/^(Configure Filter|Edit Filter, step 2)$/i}).click()
+    await context.page.getByRole('dialog').getByLabel('Column',{exact:true}).waitFor()
+    // The drawer can trigger a React Flow viewport settle after its portal opens.
+    // Wait for that transient geometry before the independent pixel-stability check.
+    await context.page.waitForTimeout(500)
+  }),
   row(17,'launch-empty',launch),
   row(18,'launch-ready',ready),
   row(19,'launch-priority',async context=>{await ready(context);await context.page.getByRole('button',{name:/^Priority Balanced/}).click();await context.page.getByRole('menu').waitFor()}),
@@ -100,10 +155,20 @@ export const states = [
   row(25,'run-details',async context=>{await run(context);await context.page.getByText('Run details',{exact:true}).click();await context.page.locator('details[open]').waitFor()}),
   row(26,'research-b1',research),
   row(27,'research-historical',historical),
-  row(28,'research-workload',async context=>{await historical(context);await context.page.getByRole('combobox',{name:/^Workload/}).selectOption('LARGE / GROUPED')},{mappingNote:'Aggregate historical workload; individual trials unavailable.'}),
+  row(28,'research-workload-details',async context=>{
+    await research(context)
+    const {page}=context
+    const review=page.getByRole('button',{name:'Review CSV Small / Grouped',exact:true})
+    await review.click()
+    assert.equal(await review.getAttribute('aria-expanded'),'true')
+    const details=page.getByRole('region',{name:'CSV · Small / Grouped',exact:true})
+    await details.getByText('Evidence source',{exact:true}).waitFor()
+    await details.getByText('Both measured ratios are at or below the required threshold.',{exact:true}).waitFor()
+    await details.scrollIntoViewIfNeeded()
+  },{mappingNote:'Verified Figma M28: B1 CSV Small / Grouped workload detail expanded inline, with actual evidence.'}),
   row(29,'archived-library',archive),
-  row(30,'archived-empty',archive,{noArchive:true}),
+  row(30,'archived-actions',async context=>{await archive(context);await menu(context.page,'Archived workflow');await context.page.getByRole('menuitem',{name:'Restore',exact:true}).waitFor()}),
   row(31,'archive-confirmation',async context=>{await library(context);await menu(context.page);await selectMenu(context.page,'Archive');await button(context.page,'Archive workflow').waitFor()}),
-  row(32,'archived-actions',async context=>{await archive(context);await menu(context.page,'Archived workflow');await context.page.getByRole('menuitem',{name:'Restore',exact:true}).waitFor()}),
-  row(33,'restore-confirmation',async context=>{await archive(context);await menu(context.page,'Archived workflow');await selectMenu(context.page,'Restore');await button(context.page,'Restore workflow').waitFor()}),
+  row(32,'restore-confirmation',async context=>{await archive(context);await menu(context.page,'Archived workflow');await selectMenu(context.page,'Restore');await button(context.page,'Restore workflow').waitFor()}),
+  row(33,'archived-empty',archive,{noArchive:true}),
 ]

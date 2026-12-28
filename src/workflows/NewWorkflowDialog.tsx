@@ -30,7 +30,7 @@ export function NewWorkflowDialog({ capabilities, close, create }: {
           {error && <Feedback id="new-workflow-error" kind="alert" className="error">Enter a name and choose an available input format.</Feedback>}
         </div>
       </DialogContent>
-      <DialogActions><Button onClick={close}>Cancel</Button><Button type="submit" variant="contained">Create draft</Button></DialogActions>
+      <DialogActions><Button onClick={close}>Cancel</Button><Button type="submit" variant="contained">Continue</Button></DialogActions>
     </form>
   </AdaptivePanel>
 }
