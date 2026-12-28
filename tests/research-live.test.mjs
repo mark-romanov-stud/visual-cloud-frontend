@@ -189,10 +189,12 @@ test('HTTP Research: dataset and format hover follow neutral selection in both t
         button.append(probe)
         probe.style.color='var(--hover)'
         const neutral=getComputedStyle(probe).color
+        probe.style.color='var(--selected)'
+        const selected=getComputedStyle(probe).color
         probe.style.color='var(--text)'
         const text=getComputedStyle(probe).color
         probe.remove()
-        return {underline:style.borderBottomColor,neutral,text}
+        return {underline:style.borderBottomColor,neutral,selected,text}
       })
       for(const tab of [active,inactive]) {
         await tab.hover()
@@ -203,11 +205,15 @@ test('HTTP Research: dataset and format hover follow neutral selection in both t
       const segment=page.getByRole('group',{name:'Filter B1 by format'})
       const selected=segment.getByRole('button',{name:'All',exact:true})
       const other=segment.getByRole('button',{name:'CSV',exact:true})
-      for(const button of [selected,other]) {
+      assert.notEqual(colors.selected,colors.neutral,'Selected and hover tokens remain distinct')
+      assert.equal(await selected.getAttribute('aria-pressed'),'true')
+      assert.equal(await other.getAttribute('aria-pressed'),'false')
+      for(const [button,expected] of [[selected,colors.selected],[other,colors.neutral]]) {
         await button.hover()
         const handle=await button.elementHandle()
-        await page.waitForFunction(({button,neutral})=>getComputedStyle(button).backgroundColor===neutral,{button:handle,neutral:colors.neutral})
+        await page.waitForFunction(({button,expected})=>getComputedStyle(button).backgroundColor===expected,{button:handle,expected},{timeout:2000})
       }
+      assert.equal(await selected.evaluate(button=>getComputedStyle(button).backgroundColor),colors.selected)
       await inactive.focus()
       const focus=await inactive.evaluate(button=>{const style=getComputedStyle(button);return {width:style.outlineWidth,style:style.outlineStyle}})
       assert.deepEqual(focus,{width:'2px',style:'solid'})
