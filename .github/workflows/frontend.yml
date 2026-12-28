@@ -86,20 +86,31 @@ jobs:
           VITE_UPLOADS_ORIGIN: http://127.0.0.1:5173
           VITE_RUNS_ORIGIN: http://127.0.0.1:5173
         run: |
-          npm run dev:mock:legacy -- --port 5174 --strictPort > mock.log 2>&1 &
+          # Own the actual Vite PIDs rather than npm wrapper processes.
+          # Reap all servers so the following parity step obtains its own clean process/cache lock.
+          node node_modules/vite/bin/vite.js --mode mock --host 127.0.0.1 --port 5174 --strictPort > mock.log 2>&1 &
           mock_server=$!
-          npm run dev -- --port 5173 --strictPort > http.log 2>&1 &
+          node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort > http.log 2>&1 &
           http_server=$!
-          npm run dev:mock -- --port 5175 --strictPort > mock-parity-regression.log 2>&1 &
+          node node_modules/vite/bin/vite.js --mode mock-parity --host 127.0.0.1 --port 5175 --strictPort > mock-parity-regression.log 2>&1 &
           parity_server=$!
-          trap 'kill "$mock_server" "$http_server" "$parity_server" 2>/dev/null || true' EXIT
+          cleanup() {
+            kill "$mock_server" "$http_server" "$parity_server" 2>/dev/null || true
+            wait "$mock_server" "$http_server" "$parity_server" 2>/dev/null || true
+          }
+          trap cleanup EXIT
           for i in $(seq 1 30); do
-            if curl -fsS "$VCP_TEST_URL" >/dev/null && curl -fsS "$VCP_HTTP_TEST_URL" >/dev/null && curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null; then break; fi
+            if curl -fsS "$VCP_TEST_URL" >/dev/null 2>&1 && curl -fsS "$VCP_HTTP_TEST_URL" >/dev/null 2>&1 && curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$mock_server" "$http_server" "$parity_server" 2>/dev/null; then
+              cat mock.log http.log mock-parity-regression.log
+              exit 1
+            fi
             sleep 1
           done
-          curl -fsS "$VCP_TEST_URL" >/dev/null
-          curl -fsS "$VCP_HTTP_TEST_URL" >/dev/null
-          curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null
+          if ! curl -fsS "$VCP_TEST_URL" >/dev/null || ! curl -fsS "$VCP_HTTP_TEST_URL" >/dev/null || ! curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null; then
+            cat mock.log http.log mock-parity-regression.log
+            exit 1
+          fi
           node tests/run-regression-shard.mjs ${{ matrix.shard }} 3
           # Each device gets all 21 feedback states in both themes (42 tests).
           node --test --test-reporter=tap tests/feedback-matrix.test.mjs
@@ -108,14 +119,25 @@ jobs:
         env:
           VCP_MOCK_PARITY_URL: http://127.0.0.1:5176
         run: |
-          npm run dev:mock -- --port 5176 --strictPort > mock-parity.log 2>&1 &
+          node node_modules/vite/bin/vite.js --mode mock-parity --host 127.0.0.1 --port 5176 --strictPort > mock-parity.log 2>&1 &
           parity_server=$!
-          trap 'kill "$parity_server" 2>/dev/null || true' EXIT
+          cleanup() {
+            kill "$parity_server" 2>/dev/null || true
+            wait "$parity_server" 2>/dev/null || true
+          }
+          trap cleanup EXIT
           for i in $(seq 1 30); do
-            if curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null; then break; fi
+            if curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$parity_server" 2>/dev/null; then
+              cat mock-parity.log
+              exit 1
+            fi
             sleep 1
           done
-          curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null
+          if ! curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null; then
+            cat mock-parity.log
+            exit 1
+          fi
           node --test --test-reporter=tap --test-concurrency=1 tests/parity/*.test.mjs
 
   # Keep the existing required check name and fail closed if any shard is
