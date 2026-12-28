@@ -51,6 +51,7 @@ function definitiveRejection(error: unknown): error is ApiError {
   // of a previously submitted request.
   return (error.status === 409 && error.code === 'FORECAST_STALE')
     || (error.status === 400 && error.code === 'INVALID_REQUEST')
+    || (error.status === 404 && error.code === 'RESOURCE_UNAVAILABLE')
     || (error.status === 410 && ['UPLOAD_EXPIRED', 'UPLOAD_DELETED'].includes(error.code))
     || (error.status === 422 && ['NO_ELIGIBLE_RUNTIME', 'FORECAST_UNAVAILABLE', 'INPUT_INVALID', 'INPUT_KIND_MISMATCH', 'GRAPH_INVALID'].includes(error.code));
 }
@@ -209,11 +210,13 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
             setNotice('The forecast changed. Review the refreshed estimates and confirm Run again.');
             void refreshForecast(upload.file);
           } else {
-            if (error.status === 410) {
+            if (error.status === 410 || error.status === 404) {
               clearUpload();
               resetForecast();
             }
-            setRun({ kind: 'failed', problem: apiProblem(error, 'The workflow could not run.') });
+            setRun({ kind: 'failed', problem: error.status === 404 || error.status === 410
+              ? { message: 'The input or workflow is unavailable. Choose a new input before running again.' }
+              : apiProblem(error, 'The workflow could not run.') });
           }
         }
       }

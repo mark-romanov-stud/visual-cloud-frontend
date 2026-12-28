@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api';
+import { fileServerClock } from '../../api/server-clock';
 import { validFileExtension, type InputCapabilities, type InputKind } from '../../contracts/capabilities';
 import { findUpload, uploadInput, type UploadedFile, type UploadIntent } from '../api';
 import { ambiguous, apiProblem, eligibleAfter, fileLimitLabel, type Recovery, type UploadState } from '../model';
@@ -24,9 +25,10 @@ export function useUploadRecovery(updateClock: (time: number) => void, refreshFo
     const { signal } = controller;
     const complete = (file: UploadedFile) => {
       if (signal.aborted) return;
-      updateClock(Date.now());
+      const serverNow = fileServerClock.now();
+      updateClock(serverNow ?? Date.now());
       setUpload({ kind: 'ready', file });
-      if (eligibleAfter(file.expiresAt, Date.now())) void refreshForecast(file);
+      if (serverNow === null || eligibleAfter(file.expiresAt, serverNow)) void refreshForecast(file);
     };
     const lookup = async () => {
       if (signal.aborted) return;

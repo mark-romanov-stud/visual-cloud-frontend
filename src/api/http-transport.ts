@@ -1,4 +1,5 @@
 import type { RunEventSource, Service, Transport, TransportUploadOptions } from './transport'
+import { fileServerClock } from './server-clock'
 
 /** Native HTTP adapter; the facade owns wire decoding and application errors. */
 export function createHttpTransport(url: (service: Service, path: string) => string,
@@ -12,7 +13,13 @@ export function createHttpTransport(url: (service: Service, path: string) => str
       }
       const request = new XMLHttpRequest()
       const abort = () => request.abort()
+      const ticket = fileServerClock.begin()
       request.open('POST', url(service, path))
+      request.addEventListener('readystatechange', () => {
+        if (request.readyState === XMLHttpRequest.HEADERS_RECEIVED && !signal.aborted && (service === 'uploads' || service === 'runs')) {
+          fileServerClock.observe(ticket, request.getResponseHeader('X-Server-Time-Ms'))
+        }
+      })
       request.withCredentials = true
       request.timeout = 120_000
       signal.addEventListener('abort', abort, { once: true })
@@ -62,7 +69,14 @@ export function createHttpTransport(url: (service: Service, path: string) => str
   }
 
   return {
-    request: (service, path, init) => fetch(url(service, path), { ...init, credentials: 'include' }),
+    request: async (service, path, init) => {
+      const ticket = fileServerClock.begin()
+      const response = await fetch(url(service, path), { ...init, credentials: 'include' })
+      if (!init?.signal?.aborted && (service === 'uploads' || service === 'runs')) {
+        fileServerClock.observe(ticket, response.headers.get('X-Server-Time-Ms'))
+      }
+      return response
+    },
     upload: httpUpload,
     eventSource: httpEventSource,
   }

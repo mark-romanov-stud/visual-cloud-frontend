@@ -1,5 +1,6 @@
 import type { RunEventSource, Service, Transport } from './api/transport'
 import { createHttpTransport } from './api/http-transport'
+import { fileServerClock } from './api/server-clock'
 import { readBoundedBody, readBoundedErrorBody } from './api/bounded-body'
 export type { Service } from './api/transport'
 type Decoder<T> = (value: unknown) => T
@@ -202,6 +203,7 @@ export const api = {
   reset() {
     session.abort()
     session = new AbortController()
+    fileServerClock.invalidate()
   },
   json(payload: unknown): RequestInit {
     return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }

@@ -32,6 +32,8 @@ export type Forecast = ForecastRecommendation & {
   versionId: string;
   inputId: string;
   expiresAt: number;
+  generatedAt: number | null;
+  receivedAt: number;
   currency: string;
   accountingScope: string | null;
   alternatives: Alternative[];
@@ -121,6 +123,8 @@ function readForecast(value: unknown, versionId: string, inputId: string): Forec
     versionId,
     inputId,
     expiresAt: timestamp(value.expires_at),
+    generatedAt: typeof value.generated_at === 'string' && Number.isFinite(Date.parse(value.generated_at)) ? Date.parse(value.generated_at) : null,
+    receivedAt: performance.now(),
     currency: value.currency,
     accountingScope: typeof value.accounting_scope === 'string' ? value.accounting_scope : null,
     alternatives,

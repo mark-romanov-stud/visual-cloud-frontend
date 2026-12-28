@@ -167,3 +167,39 @@ test('SSE disconnect retains graph and revision, reconnects at the cursor and en
   assert.equal(await page.evaluate(() => window.feedbackStreams[1].readyState), 2)
   await capture(page, 'sse-authoritative-terminal-tablet-dark')
 })
+
+
+function relativeLuminance(color) {
+  const rgb=color.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number).map(value=>{value/=255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4})
+  return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
+}
+function contrast(a,b) {const x=relativeLuminance(a),y=relativeLuminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+
+test('Pending Save preserves responsive action bounds and exposes readable disabled progress in both themes', {skip:!origin,timeout:90_000},async t=>{
+  const results=[]
+  for(const colorScheme of ['dark','light'])for(const [width,height] of [[320,568],[390,844],[834,1194]]){
+    const page=await open(t,{viewport:{width,height},colorScheme,hasTouch:true})
+    const gate=Promise.withResolvers();t.after(()=>gate.resolve())
+    try{
+      await button(page,'Edit CSV price processing').click()
+      await page.getByRole('button',{name:/^(Configure Filter|Edit Filter, step 2)$/i}).click()
+      const settings=page.getByRole('dialog');await settings.getByLabel('Value',{exact:true}).fill('12')
+      await settings.getByRole('button',{name:'Done',exact:true}).click();await settings.waitFor({state:'hidden'})
+      const save=button(page,'Save');await save.waitFor();const before=await save.boundingBox()
+      await page.route('**/api/v1/workflows/*/versions',async route=>{
+        if(route.request().method()!=='POST')return route.fallback()
+        await gate.promise;return route.abort().catch(()=>{})
+      })
+      await save.click();const pending=button(page,'Saving…');await pending.waitFor();const after=await pending.boundingBox()
+      assert.deepEqual(after,before,'Pending Save remains in exactly the same place')
+      assert.ok(after.width>=44&&after.height>=44)
+      assert.equal(await pending.isDisabled(),true);assert.equal(await pending.getAttribute('aria-busy'),'true')
+      const colors=await pending.evaluate(el=>{const style=getComputedStyle(el),spinner=getComputedStyle(el.querySelector('.shared-pending-indicator'));return {color:style.color,background:style.backgroundColor,opacity:style.opacity,spinner:spinner.borderTopColor}})
+      assert.equal(colors.opacity,'1');assert.equal(colors.spinner,colors.color)
+      const ratio=contrast(colors.color,colors.background);assert.ok(ratio>=4.5,`Pending Save contrast ${ratio}:1 (${JSON.stringify(colors)})`)
+      await capture(page,`save-pending-${width}-${colorScheme}`)
+      results.push({width,height,theme:colorScheme,before,after,contrast:ratio,colors})
+    }finally{gate.resolve();await page.close()}
+  }
+  await writeFile(new URL('save-responsive-geometry-and-contrast.json',output),JSON.stringify(results,null,2))
+})

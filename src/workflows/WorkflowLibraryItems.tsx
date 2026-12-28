@@ -52,7 +52,7 @@ function WorkflowPrimaryAction({ workflow, actions }: { workflow: WorkflowCard; 
 function WorkflowMenu({ workflow, actions }: { workflow: WorkflowCard; actions: LibraryActions }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const archived = workflow.archived_at !== null
-  // Old deployments reject archived copies; local parity follows the published new contract.
+  // Published immutable versions can be copied without reopening an archive.
   const saved = Boolean(workflow.latest_version) && !archived
   const canPin = actions.canPin && !archived && workflow.is_pinned !== undefined
   const canHistory = actions.canHistory && Boolean(workflow.latest_version)
@@ -73,12 +73,12 @@ function WorkflowMenu({ workflow, actions }: { workflow: WorkflowCard; actions: 
       slotProps={{ paper: { className: 'wf-library-menu' } }}>
       <ListSubheader disableSticky className="wf-menu-caption">{workflow.name} · {displayDate(workflow.archived_at ?? workflow.created_at)}</ListSubheader>
       {!archived && <MenuItem onClick={() => {setAnchor(null); actions.edit(workflow)}}><SquarePen size={17} aria-hidden="true" />Edit workflow</MenuItem>}
+      {actions.canManage && archived && <MenuItem disabled={mutating} onClick={() => select('restore')}><RotateCcw size={17} aria-hidden="true" />Restore</MenuItem>}
       {canHistory && <MenuItem onClick={() => select('history')}><History size={17} aria-hidden="true" />Run history</MenuItem>}
       {canPin && <MenuItem disabled={mutating} onClick={() => select('pin')}>{workflow.is_pinned ? <PinOff size={17} aria-hidden="true" /> : <Pin size={17} aria-hidden="true" />}{workflow.is_pinned ? 'Unpin workflow' : 'Pin workflow'}</MenuItem>}
       {actions.canManage && !archived && <MenuItem disabled={mutating} onClick={() => select('rename')}><SquarePen size={17} aria-hidden="true" />Rename</MenuItem>}
       {actions.canManage && actions.canCopy && Boolean(workflow.latest_version) && (!archived || actions.canCopyArchived) && <MenuItem disabled={mutating} onClick={() => select('copy')}><Copy size={17} aria-hidden="true" />Duplicate</MenuItem>}
       {actions.canManage && !archived && <MenuItem disabled={mutating} onClick={() => select('archive')}><Archive size={17} aria-hidden="true" />Archive</MenuItem>}
-      {actions.canManage && archived && <MenuItem disabled={mutating} onClick={() => select('restore')}><RotateCcw size={17} aria-hidden="true" />Restore</MenuItem>}
       {/* B2 acceptance uses the direct native filechooser; keep it in addition to the reference Play route. */}
       {saved && <MenuItem onClick={() => select('run-file')}><Play size={17} aria-hidden="true" />Run with new file…</MenuItem>}
     </Menu>

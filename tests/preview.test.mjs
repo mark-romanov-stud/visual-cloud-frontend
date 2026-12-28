@@ -19,10 +19,11 @@ function artifact(name, bytes, extra = {}) {
   return entry
 }
 
-async function setup(t, files, { cancelled = false } = {}) {
+async function setup(t, files, { cancelled = false, clockHeader = true, skewMs = 0 } = {}) {
   const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 390, height: 844 } })
   t.after(() => page.close())
   page.setDefaultTimeout(7500)
+  if (skewMs) await page.addInitScript(skew => { const original = Date.now.bind(Date); Date.now = () => original() + skew }, skewMs)
   const snapshot = scenario('run-completed')
   if (cancelled) {
     snapshot.run.status = 'CANCELLED'
@@ -35,7 +36,13 @@ async function setup(t, files, { cancelled = false } = {}) {
   await page.route('**/api/v1/runs/' + snapshot.run.id, route => {
     reads++
     if (reads > 1) refreshed.resolve()
-    return route.fulfill({ json: snapshot })
+    return route.fulfill({ json: snapshot, ...(clockHeader ? { headers: { 'X-Server-Time-Ms': String(Date.now()) } } : {}) })
+  })
+  await page.route(/\/api\/v1\/uploads\/[^/]+$/, route => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').at(-1))
+    const entry = files.find(item => item.upload.id === id)?.upload
+    if (!entry || entry.expires_at && Date.parse(entry.expires_at) <= Date.now()) return route.fulfill({status:410,json:{error:{code:'UPLOAD_EXPIRED',message:'File expired.',field_errors:[]}}})
+    return route.fulfill({json:entry,...(clockHeader ? {headers:{'X-Server-Time-Ms':String(Date.now())}} : {})})
   })
   const requestUrls = []
   page.on('request', request => {
@@ -286,7 +293,7 @@ test('BE-14.7 · oversized error bodies keep authorization status and never beco
     await page.getByRole('button', { name: 'Preview private.csv' }).click()
     if (status === 401) await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
     else {
-      await page.getByText('File unavailable.', { exact: true }).waitFor()
+      await page.getByText(status === 410 ? 'File expired.' : 'File unavailable.', { exact: true }).waitFor()
       await refreshed
     }
     await page.locator('.file-preview-inline').waitFor({ state: 'hidden' })
@@ -308,4 +315,40 @@ test('FVA inline expiry does not steal focus after the user leaves preview', {ti
   await page.getByText('File expired.',{exact:true}).waitFor()
   await page.getByRole('region',{name:'Preview other-focus.csv'}).waitFor({state:'hidden'})
   assert.ok(await refresh.evaluate(el=>document.activeElement===el))
+})
+
+test('retention clock ignores skewed device date and expires without any new run revision', {timeout:20_000}, async t=>{
+  const expiry=new Date(Date.now()+4500).toISOString()
+  const {page,open}=await setup(t,[artifact('clock.csv',csv.length,{expires_at:expiry})],{skewMs:90*86400000})
+  await page.route('**/api/v1/uploads/*/download',route=>route.fulfill({body:csv,contentType:'text/csv',headers:{'X-Server-Time-Ms':String(Date.now())}}))
+  await open()
+  await page.getByRole('button',{name:'Preview clock.csv'}).click()
+  await page.getByRole('region',{name:'Preview clock.csv'}).locator('tbody tr').last().waitFor()
+  await page.getByText('File expired.',{exact:true}).waitFor()
+  await page.getByRole('region',{name:'Preview clock.csv'}).waitFor({state:'hidden'})
+  assert.equal(await page.getByRole('button',{name:'Download clock.csv'}).count(),0)
+  assert.equal(await page.getByRole('status',{name:'Run status'}).innerText(),'Completed')
+})
+
+test('missing clock header does not disable from device skew; only server 410 revokes', {timeout:20_000}, async t=>{
+  const expiry=new Date(Date.now()+60_000).toISOString()
+  const file=artifact('no-clock.csv',csv.length,{expires_at:expiry})
+  const {page,open}=await setup(t,[file],{clockHeader:false,skewMs:90*86400000})
+  let metadataReads=0
+  let revoked=false
+  await page.route('**/api/v1/uploads/'+file.upload.id,route=>{
+    metadataReads++
+    return revoked ? route.fulfill({status:410,json:{error:{code:'UPLOAD_EXPIRED',message:'File expired.',field_errors:[]}}})
+      : route.fulfill({json:file.upload})
+  })
+  await open()
+  await page.getByRole('button',{name:'Preview no-clock.csv'}).waitFor()
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Download no-clock.csv"]')!==null)
+  await Promise.resolve()
+  assert.equal(await page.getByText('File expired.',{exact:true}).count(),0)
+  revoked=true
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+  await page.getByText('File expired.',{exact:true}).waitFor()
+  assert.ok(metadataReads>=1)
+  assert.equal(await page.getByRole('button',{name:'Download no-clock.csv'}).count(),0)
 })

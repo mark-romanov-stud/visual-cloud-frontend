@@ -119,8 +119,13 @@ test('VCP-01-03 · opaque pagination cursor is preserved when a page retry follo
   await page.getByRole('button', { name: 'Load more' }).waitFor()
   assert.equal(await page.getByText('No workflows yet', { exact: true }).count(), 0)
   await page.getByRole('button', { name: 'Load more' }).click()
-  await page.getByRole('alert').getByText('Workflows could not be loaded').waitFor()
-  await page.getByRole('button', { name: 'Try again' }).click()
+  // An empty first page with a continuation cursor is confirmed, not a
+  // first-load failure. The failed next page uses the inline retry state.
+  const retry=page.getByRole('alert').filter({hasText:'Check your connection and try again.'})
+  await retry.waitFor()
+  assert.equal(await page.getByText('No workflows yet', { exact: true }).count(),0)
+  assert.equal(await page.getByText('Showing previously loaded workflows.', {exact:true}).count(),0)
+  await retry.getByRole('button', { name: 'Try again' }).click()
   await page.getByRole('button',{name:'List view',exact:true}).click()
   await page.getByRole('table', { name: 'Saved workflows' }).waitFor()
   assert.deepEqual(requests, [null, cursor, cursor])

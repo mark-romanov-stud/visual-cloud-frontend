@@ -7,6 +7,7 @@ import { createRun, fileRecord, streamRun } from './runs.mjs'
 import { createParityWorkflows } from './parity-workflows.mjs'
 import { createParityAuth } from './parity-auth.mjs'
 import { createHistoryMock } from './history.mjs'
+import { retainNewFile, isExpired, projectRetainedFiles } from './retention.mjs'
 import { imageOperations, maxImagePixels } from './parity-image-catalog.mjs'
 import { imageMockAvailable, imageFileRecord, ImageMockError } from './parity-image.mjs'
 
@@ -147,8 +148,8 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
     const owner=accounts[0].id, version=versions.get(fixtures.save_response.version.id)?.saved
     if(version)for(const name of ['input-valid.csv','input-invalid.csv']) {
       const input=fileRecord(owner,readFileSync(new URL('../fixtures/'+name,import.meta.url)),name)
-      files.set(input.dto.id,input)
-      const run=createRun({owner,version,input,forecast:scenario('forecast-limited'),priority:'BALANCED',operations,decisionFixture:scenario('node-selection-fallback'),storeFile:file=>files.set(file.dto.id,file)})
+      files.set(input.dto.id,retainNewFile(input))
+      const run=createRun({owner,version,input,forecast:scenario('forecast-limited'),priority:'BALANCED',operations,decisionFixture:scenario('node-selection-fallback'),storeFile:file=>files.set(file.dto.id,retainNewFile(file))})
       runs.set(run.id,run)
     }
   }
@@ -323,7 +324,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       const requestDigest = createHash('sha256').update(JSON.stringify(file.name)).update('\0').update(bytes).digest('hex')
       const previous = uploadKeys.get(key)
       if (previous) return previous.requestDigest === requestDigest
-        ? json(response, 201, previous.dto) : conflict(response)
+        ? (connectedParity && isExpired(previous.dto) ? problem(response,410,'UPLOAD_EXPIRED','File expired.') : json(response,201,previous.dto)) : conflict(response)
       let saved
       if (image) {
         try { saved = await imageFileRecord(owner, bytes, file.name) }
@@ -347,19 +348,21 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       // IMAGE decoding is asynchronous; a concurrent retry may have won while it ran.
       const winner = uploadKeys.get(key)
       if (winner) return winner.requestDigest === requestDigest
-        ? json(response,201,winner.dto) : conflict(response)
+        ? (connectedParity && isExpired(winner.dto) ? problem(response,410,'UPLOAD_EXPIRED','File expired.') : json(response,201,winner.dto)) : conflict(response)
       saved.requestDigest = requestDigest
+      if (connectedParity) retainNewFile(saved)
       files.set(saved.dto.id, saved)
       uploadKeys.set(key, saved)
       return json(response, 201, saved.dto)
     }
     if (method === 'GET' && collection === 'uploads' && id === 'by-request' && parts.length === 3) {
       const entry = uploadKeys.get(qualifiedId(owner, parts[2]))
-      return entry ? json(response, 200, entry.dto) : unavailable(response)
+      return entry ? (connectedParity && isExpired(entry.dto) ? problem(response,410,'UPLOAD_EXPIRED','File expired.') : json(response, 200, entry.dto)) : unavailable(response)
     }
     if (method === 'GET' && collection === 'uploads' && (parts.length === 2 || parts[2] === 'download')) {
       const file = owned(files, id, owner)
       if (!file) return unavailable(response)
+      if (connectedParity && isExpired(file.dto)) return problem(response,410,'UPLOAD_EXPIRED','File expired.')
       if (parts.length === 2) return json(response, 200, file.dto)
       const contentType = file.dto.media_kind === 'IMAGE' ? (file.dto.image_format === 'PNG' ? 'image/png' : 'image/jpeg') : 'text/csv; charset=utf-8'
       response.writeHead(200, { 'Content-Type': contentType, 'Content-Length': file.bytes.length,
@@ -373,7 +376,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       const body = await bodyJson(request, response)
       if (!body) return
       const input = owned(files, body.input_upload_id, owner)
-      if (!input) return unavailable(response)
+      if (!input || connectedParity && isExpired(input.dto)) return unavailable(response)
       if (connectedParity && versionKind(version.saved)!==input.dto.media_kind) return problem(response,422,'INPUT_KIND_MISMATCH','Choose a file matching the workflow input format.')
       // Only the exact bundled teaching sample in local parity has a published
       // eligible recommendation example. Arbitrary uploads and legacy mock
@@ -407,6 +410,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       const signature = JSON.stringify(body)
       const previous = runKeys.get(key)
       if (previous) return previous.signature === signature ? json(response, 200, previous.accepted) : conflict(response)
+      if (connectedParity && isExpired(input.dto)) return unavailable(response)
       const forecast = owned(forecasts, body.forecast_id, owner)?.result
       if (!forecast || Date.parse(forecast.expires_at) <= Date.now() || forecast.workflow_version_id !== body.workflow_version_id ||
           forecast.input_upload_id !== body.input_upload_id) return problem(response, 409, 'FORECAST_STALE', 'Refresh the forecast.')
@@ -414,7 +418,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       if (!alternative?.launch_allowed) return problem(response, 422, 'NO_ELIGIBLE_RUNTIME', 'No runtime is available for this priority.')
       const run = createRun({ owner, version: version.saved, input, forecast, priority: body.priority,
         operations, decisionFixture: scenario('node-selection-fallback'),
-        storeFile: file => files.set(file.dto.id, file) })
+        storeFile: file => files.set(file.dto.id, connectedParity ? retainNewFile(file) : file) })
       runs.set(run.id, run)
       runKeys.set(key, { signature, accepted: run.accepted })
       return json(response, 201, run.accepted)
@@ -452,11 +456,11 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
         if (snapshot) return json(response, 200, snapshot)
       }
       if (!run) return unavailable(response)
-      if (parts.length === 2) return json(response, 200, run.history.at(-1))
-      if (parts[2] === 'events' && parts.length === 3) return streamRun(request, response, run, requestUrl, () => currentSession(request))
+      if (parts.length === 2) return json(response, 200, connectedParity ? projectRetainedFiles(run.history.at(-1)) : run.history.at(-1))
+      if (parts[2] === 'events' && parts.length === 3) return streamRun(request, response, run, requestUrl, () => currentSession(request), connectedParity ? projectRetainedFiles : undefined)
       if (parts[2] === 'nodes' && parts.length === 4) {
         const detail = run.nodeDetail(parts[3])
-        return detail ? json(response, 200, detail) : unavailable(response)
+        return detail ? json(response, 200, connectedParity ? projectRetainedFiles(detail) : detail) : unavailable(response)
       }
     }
 
@@ -468,6 +472,16 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
   return (request, response, next) => {
     const url = new URL(request.url ?? '/', 'http://' + (request.headers.host ?? '127.0.0.1'))
     if (!url.pathname.startsWith('/api/v1/')) return next()
+    if (connectedParity && (/^\/api\/v1\/(?:uploads|runs)(?:\/|$)/.test(url.pathname)
+      || /^\/api\/v1\/workflow-versions\/[^/]+\/(?:forecasts|runs)(?:\/|$)/.test(url.pathname))) {
+      // Sample at actual response-header publication, not before a potentially
+      // long upload/decode. Covers error replies and successful downloads.
+      const writeHead = response.writeHead
+      response.writeHead = function (...args) {
+        this.setHeader('X-Server-Time-Ms', String(Date.now()))
+        return writeHead.apply(this, args)
+      }
+    }
     void route(request, response, url).catch(error => {
       if (response.destroyed) return
       if (!response.headersSent) problem(response, 500, 'INTERNAL_ERROR', 'The local mock request failed.')

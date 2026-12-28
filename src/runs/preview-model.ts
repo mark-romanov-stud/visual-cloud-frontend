@@ -22,9 +22,9 @@ function positiveInt(value: number | null): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
-export function fileAction(file: PreviewMetadata, now = Date.now()): FileAction {
+export function fileAction(file: PreviewMetadata, now: number | null = Date.now()): FileAction {
   if (file.state !== 'COMPLETE' || file.availability.can_download !== true ||
-      (file.expires_at !== null && !(typeof file.expires_at === 'string' && Date.parse(file.expires_at) > now))) {
+      (file.expires_at !== null && !(typeof file.expires_at === 'string' && Number.isFinite(Date.parse(file.expires_at)) && (now === null || Date.parse(file.expires_at) > now)))) {
     return 'unavailable';
   }
   const { size_bytes: bytes, width, height, decoded_pixels: pixels } = file;
@@ -170,8 +170,8 @@ function imageDimensions(bytes: Uint8Array, format: string): [number, number] {
 
 export type PreviewPayload = { kind: 'csv'; value: CsvPreview } | { kind: 'image'; blob: Blob; width: number; height: number };
 
-export async function decodePreview(blob: Blob, file: PreviewMetadata, signal: AbortSignal): Promise<PreviewPayload> {
-  const action = fileAction(file);
+export async function decodePreview(blob: Blob, file: PreviewMetadata, signal: AbortSignal, now: number | null = Date.now()): Promise<PreviewPayload> {
+  const action = fileAction(file, now);
   const bytes = file.size_bytes;
   if (bytes === null || blob.size !== bytes || blob.size > (action === 'preview-csv' ? csvPreviewLimit : imagePreviewLimit)) {
     throw new PreviewDataError();

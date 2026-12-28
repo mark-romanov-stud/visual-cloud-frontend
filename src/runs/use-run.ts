@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, isMock } from '../api';
+import { watchClockRestoration } from '../api/server-clock';
 import { EVENT_SOURCE_CLOSED, type RunEventSource } from '../api/transport';
 import { decodeRunSnapshot, isTerminal, type RunSnapshot } from './model';
 import { cancellationDecoder, runDisplayState, type CancellationReply } from './cancellation';
@@ -55,6 +56,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
     let reconnecting = false;
     let freshnessRevision: number | null = null;
     let probing = false;
+    let pendingClockRefresh = false;
     let denied = false;
     let reloadScheduled = false;
     let paintFrame = 0;
@@ -174,7 +176,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
     }
 
     async function read() {
-      return api.request('runs', route, decodeRunSnapshot, { signal }).then(snapshot => {
+      return api.request('runs', route, decodeRunSnapshot, { signal, cache: 'no-store' }).then(snapshot => {
         if (snapshot.run.id !== runId) throw new Error('Unexpected run ID.');
         return snapshot;
       });
@@ -336,8 +338,9 @@ export function useRun(runId: string, replayFromStart: boolean) {
       }
     }
 
-    async function probeAccess() {
-      if (probing || denied || retryNotBefore.current > Date.now()) return;
+    async function probeAccess(retentionRefresh = false) {
+      if (signal.aborted || denied || retryNotBefore.current > Date.now()) return;
+      if (probing) { if (retentionRefresh) pendingClockRefresh = true; return; }
       probing = true;
       try {
         const snapshot = await read();
@@ -346,12 +349,22 @@ export function useRun(runId: string, replayFromStart: boolean) {
         if ((!stream || stream.readyState === EVENT_SOURCE_CLOSED) && isTerminal(snapshot.run.status)
           && (!current || snapshot.revision > current.revision)) {
           accept(snapshot, { resync: true });
+        } else if (retentionRefresh && current && isTerminal(current.run.status) && snapshot.revision === current.revision && !pending.length) {
+          // File availability can change without a new run revision.
+          accept(snapshot, { resync: true });
+        }
+        if (retentionRefresh && !signal.aborted && !denied) {
+          setState(previous => ({ ...previous, refreshVersion: previous.refreshVersion + 1 }));
         }
       } catch (error) {
         const status = error instanceof ApiError ? error.status : null;
         if (reconnecting || status === 401 || status === 403 || status === 404) handleReadFailure(error);
       } finally {
         probing = false;
+        if (pendingClockRefresh && !signal.aborted && !denied) {
+          pendingClockRefresh = false;
+          void probeAccess(true);
+        }
       }
     }
 
@@ -393,6 +406,9 @@ export function useRun(runId: string, replayFromStart: boolean) {
       source.addEventListener('resync', event => consume(event, true));
       source.onopen = () => {
         if (stream !== source || signal.aborted || !reconnecting) return;
+        // SSE carries no clock sample. Reconnect also needs a fresh GET;
+        // never advance or discard the replay queue based on that clock read.
+        void probeAccess();
         // Opening headers only confirms transport. Give replay a chance, then
         // verify the current data with GET if the stream has been silent.
         window.clearTimeout(catchupTimer);
@@ -422,6 +438,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
     }
 
     document.addEventListener('visibilitychange', catchUpWhileHidden);
+    const stopClockWatch = watchClockRestoration(() => { void probeAccess(true); });
     void read().then(snapshot => {
       if (signal.aborted) return;
       if (current && snapshot.revision < current.revision) throw new Error('Older run snapshot.');
@@ -454,6 +471,7 @@ export function useRun(runId: string, replayFromStart: boolean) {
       closeStream();
       clearPending();
       document.removeEventListener('visibilitychange', catchUpWhileHidden);
+      stopClockWatch();
     };
   }, [runId, replayFromStart, reload]);
 

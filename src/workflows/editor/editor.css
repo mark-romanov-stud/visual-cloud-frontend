@@ -17,6 +17,9 @@ button.wf-editor-crumb:not(.MuiButtonBase-root):hover { background: transparent;
 .wf-version--saved svg { color: var(--success); }
 .wf-format-control { position: relative; gap: 9px; min-height: 42px; padding: 0 12px; border-radius: 12px; background: var(--panel); font-size: 12px; }
 .wf-editor-save.MuiButton-root { border-radius: 10px; min-height: 42px; width: 128px; flex-shrink: 0; padding-inline: 22px; }
+/* A busy action remains disabled, but its visible pending label and spinner
+   must remain readable (especially when the full status is screen-reader-only). */
+.wf-editor-save.MuiButton-root.Mui-disabled[aria-busy="true"] { color: var(--muted); background: var(--raised); opacity: 1; transition: none; }
 .wf-editor-feedback:empty { display: none; }
 .wf-editor-feedback:not(:empty) { position: relative; z-index: 4; flex: 0 0 auto; padding: 10px 16px 0; }
 @media (min-width: 690px) {

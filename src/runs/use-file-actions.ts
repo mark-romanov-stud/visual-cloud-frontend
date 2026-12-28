@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
+import { fileServerClock } from '../api/server-clock';
+import { useFileRetention } from '../retention/use-file-retention';
 import type { RunUpload } from './model';
 import { decodePreview, fileAction, PreviewDataError, type CsvPreview } from './preview-model';
 import { retryAfterMessage, useRetryAfter } from '../shared/recovery/retry-after';
@@ -8,13 +10,13 @@ import { retryAfterSeconds } from '../auth/mail-validation';
 export type PreviewView = { kind: 'loading' } | { kind: 'csv'; value: CsvPreview }
   | { kind: 'image'; url: string; width: number; height: number };
 
-function unavailableLabel(file: RunUpload) {
+function unavailableLabel(file: RunUpload, expired = false) {
   return file.unavailableReason === 'UPLOAD_EXPIRED' ||
-    (file.expiresAt !== null && Date.parse(file.expiresAt) <= Date.now()) ? 'File expired.' : 'File unavailable.';
+    file.previewMetadata.state === 'EXPIRED' || expired || (file.expiresAt !== null && fileServerClock.now() !== null && Date.parse(file.expiresAt) <= fileServerClock.now()!) ? 'File expired.' : 'File unavailable.';
 }
 
 function previewAllowed(file: RunUpload) {
-  const action = fileAction(file.previewMetadata);
+  const action = fileAction(file.previewMetadata, fileServerClock.now());
   return action === 'preview-csv' || action === 'preview-image';
 }
 
@@ -26,7 +28,7 @@ function revoked(error: unknown): error is ApiError {
  * unless the user opens a preview and the latest metadata permits it. */
 export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
   const retry = useRetryAfter(retryAfterSeconds);
-  const [, updateClock] = useState(Date.now);
+  const retention = useFileRetention(file.id, file.expiresAt === null ? null : Date.parse(file.expiresAt), file.canDownload);
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +39,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
   const imageUrl = useRef<string | null>(null);
   const revokedRef = useRef(false);
   const latest = useRef({ file, onUnavailable });
-  const action = fileAction(file.previewMetadata);
+  const action = retention.unavailable ? 'unavailable' : fileAction(file.previewMetadata, fileServerClock.now());
   const previousAction = useRef(action);
   const revision = JSON.stringify(file.previewMetadata);
   const previousRevision = useRef(revision);
@@ -68,7 +70,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
   useLayoutEffect(() => {
     latest.current = { file, onUnavailable };
     if (previousAction.current !== 'unavailable' && action === 'unavailable') {
-      markUnavailable(unavailableLabel(file));
+      markUnavailable(unavailableLabel(file, retention.expired));
     } else if (previousRevision.current !== revision) {
       // The preview was tied to the prior metadata. Never keep displaying it
       // following a replacement/availability change in a new run snapshot.
@@ -76,19 +78,8 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
     }
     previousAction.current = action;
     previousRevision.current = revision;
-  }, [file, onUnavailable, action, revision, markUnavailable, closePreview]);
+  }, [file, onUnavailable, action, revision, markUnavailable, closePreview, retention.expired]);
 
-  useEffect(() => {
-    if (file.expiresAt === null) return;
-    let timer: number | undefined;
-    function tick() {
-      const remaining = Date.parse(file.expiresAt!) - Date.now();
-      if (remaining <= 0) { updateClock(Date.now()); return; }
-      timer = window.setTimeout(tick, Math.min(2_147_483_647, remaining + 1));
-    }
-    tick();
-    return () => window.clearTimeout(timer);
-  }, [file.expiresAt]);
 
   useLayoutEffect(() => () => {
     downloadRequest.current?.abort();
@@ -99,13 +90,13 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
     // The existing API client invalidates the session on AUTH_REQUIRED (401).
     // Do not immediately launch another request with an invalid session.
     markUnavailable(error.status === 401 ? 'Sign in to continue.'
-      : error.code === 'UPLOAD_EXPIRED' ? 'File expired.' : 'File unavailable.', error.status !== 401);
+      : (error.code === 'UPLOAD_EXPIRED' || error.status === 410) ? 'File expired.' : 'File unavailable.', error.status !== 401);
   }
 
   async function download() {
     if (downloadRequest.current || previewRequest.current || revokedRef.current || retry.isBlocked()) return;
     const requested = latest.current.file;
-    if (fileAction(requested.previewMetadata) === 'unavailable') {
+    if (fileAction(requested.previewMetadata, fileServerClock.now()) === 'unavailable') {
       markUnavailable(unavailableLabel(requested));
       return;
     }
@@ -116,7 +107,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
     try {
       const blob = await api.download(`/uploads/${encodeURIComponent(requested.id)}/download`, controller.signal);
       if (controller.signal.aborted) return;
-      if (fileAction(latest.current.file.previewMetadata) === 'unavailable') {
+      if (fileAction(latest.current.file.previewMetadata, fileServerClock.now()) === 'unavailable') {
         markUnavailable(unavailableLabel(latest.current.file));
         return;
       }
@@ -141,7 +132,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
   async function openPreview() {
     if (previewRequest.current || downloadRequest.current || revokedRef.current || previewDisabled || retry.isBlocked()) return;
     const requested = latest.current.file;
-    if (fileAction(requested.previewMetadata) === 'unavailable') {
+    if (fileAction(requested.previewMetadata, fileServerClock.now()) === 'unavailable') {
       markUnavailable(unavailableLabel(requested));
       return;
     }
@@ -155,16 +146,16 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
         requested.previewMetadata.size_bytes);
       controller.signal.throwIfAborted();
       if (!previewAllowed(latest.current.file)) {
-        if (fileAction(latest.current.file.previewMetadata) === 'unavailable') markUnavailable(unavailableLabel(latest.current.file));
+        if (fileAction(latest.current.file.previewMetadata, fileServerClock.now()) === 'unavailable') markUnavailable(unavailableLabel(latest.current.file));
         else closePreview();
         return;
       }
-      const payload = await decodePreview(blob, requested.previewMetadata, controller.signal);
+      const payload = await decodePreview(blob, requested.previewMetadata, controller.signal, fileServerClock.now());
       // Decode (including raster inspection) may have taken time. Recheck
       // expiry and availability again before publishing any visible content.
       controller.signal.throwIfAborted();
       if (!previewAllowed(latest.current.file)) {
-        if (fileAction(latest.current.file.previewMetadata) === 'unavailable') markUnavailable(unavailableLabel(latest.current.file));
+        if (fileAction(latest.current.file.previewMetadata, fileServerClock.now()) === 'unavailable') markUnavailable(unavailableLabel(latest.current.file));
         else closePreview();
         return;
       }
@@ -189,7 +180,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
     }
   }
 
-  const unavailableReason = unavailable ?? (action === 'unavailable' ? unavailableLabel(file) : null);
+  const unavailableReason = unavailable ?? (action === 'unavailable' ? unavailableLabel(file, retention.expired) : null);
   const canPreview = unavailableReason === null && !previewDisabled && (action === 'preview-csv' || action === 'preview-image');
   return { unavailableReason, failure, busy, retryBlocked: retry.blocked, canPreview, preview: canPreview ? preview : null,
     download, openPreview, closePreview };

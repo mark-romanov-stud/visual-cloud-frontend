@@ -342,7 +342,7 @@ test('Profile write cooldown does not block saving an appearance-only local pref
   await modal.getByRole('alert').filter({ hasText: 'Too many attempts' }).waitFor()
   await modal.getByRole('button', { name: 'Save changes', exact: true }).waitFor()
   assert.ok(await modal.getByRole('button', { name: 'Save changes', exact: true }).isDisabled())
-  await input.fill('')
+  await modal.getByRole('button', { name: 'Reset display name', exact: true }).click()
   await modal.getByRole('radio', { name: 'Dark', exact: true }).check()
   await save(modal)
   await closed(modal)

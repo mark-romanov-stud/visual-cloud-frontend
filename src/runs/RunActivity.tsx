@@ -64,6 +64,7 @@ export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayS
         <div><dt>Started</dt><dd>{dateLabel(snapshot.run.startedAt)}</dd></div>
         <div><dt>Workflow version</dt><dd>v{snapshot.workflow.version.version} · {snapshot.workflow.nodes.length} steps</dd></div>
         <div><dt>Input file</dt><dd>{snapshot.input.name} · {sizeLabel(snapshot.input.bytes)}</dd></div>
+        {snapshot.input.expiresAt && <div><dt>Input file expires</dt><dd><time dateTime={snapshot.input.expiresAt}>{dateLabel(snapshot.input.expiresAt)}</time></dd></div>}
         <div><dt>Mode</dt><dd>{readablePriority(snapshot.run.priority)}</dd></div>
         <div><dt>Duration</dt><dd>{durationLabel(metrics?.observedMs ?? null)}</dd></div>
         <div><dt>Modeled cost</dt><dd>{costLabel(metrics?.modeledCost ?? null, metrics?.costModel?.currency)}</dd></div>
