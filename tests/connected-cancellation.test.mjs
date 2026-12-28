@@ -94,7 +94,9 @@ test('FE-2.7b · active 202 prevents duplicate requests, keeps finished work and
   await h.page.waitForFunction(() => Array.from(document.querySelectorAll('[role="dialog"] button'))
     .some(button => button.textContent === 'Confirm cancellation' && button.disabled))
   assert.equal(await confirmButton.isDisabled(), true)
-  assert.equal(await h.status('Running').count(), 1)
+  // MUI hides the background from the accessibility tree while this modal is open.
+  // Inspect the status in the DOM to prove the pending POST has not changed it.
+  assert.equal(await h.page.locator('[role="status"][aria-label="Run status"]').getByText('Running', { exact: true }).count(), 1)
   gate.resolve()
   await h.status('Cancelling').waitFor()
   await dialog.waitFor({ state: 'detached' })
