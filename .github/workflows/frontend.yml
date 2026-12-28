@@ -28,6 +28,19 @@ jobs:
       - run: npm run build
       - run: npm run build:connected
       - run: npx playwright install --with-deps chromium
+      - name: Connected production artifact smoke and isolated harness compatibility
+        env:
+          VCP_CONNECTED_DIST_ORIGIN: http://127.0.0.1:4173
+        run: |
+          npm run preview -- --port 4173 --strictPort > connected-preview.log 2>&1 &
+          preview_server=$!
+          trap 'kill "$preview_server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS "$VCP_CONNECTED_DIST_ORIGIN" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS "$VCP_CONNECTED_DIST_ORIGIN" >/dev/null
+          node --test --test-concurrency=1 tests/build/*.test.mjs
       - name: Component, contract and browser regression
         env:
           VCP_TEST_URL: http://127.0.0.1:5174
@@ -45,3 +58,29 @@ jobs:
           curl -fsS "$VCP_TEST_URL" >/dev/null
           curl -fsS "$VCP_HTTP_TEST_URL" >/dev/null
           npm test
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build pinned Gitleaks CLI
+        env:
+          GITLEAKS_VERSION: '8.30.1'
+          # Upstream source archive SHA-256, also pinned in Homebrew's 8.30.1 formula.
+          GITLEAKS_SOURCE_SHA: e90fb266d75837e75894c778bf594ab8e2787f12dce5a62651f21b893eaf9abb
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          source="$RUNNER_TEMP/gitleaks-source"
+          curl -fL --retry 3 "https://github.com/gitleaks/gitleaks/archive/refs/tags/v${GITLEAKS_VERSION}.tar.gz" -o "$archive"
+          echo "$GITLEAKS_SOURCE_SHA  $archive" | sha256sum -c -
+          mkdir -p "$source"
+          tar -xzf "$archive" -C "$source" --strip-components=1
+          (cd "$source" && go build -trimpath -ldflags "-X github.com/zricethezav/gitleaks/v8/version.Version=$GITLEAKS_VERSION" -o "$RUNNER_TEMP/gitleaks" .)
+          test "$("$RUNNER_TEMP/gitleaks" version)" = "$GITLEAKS_VERSION"
+      - name: Scan reachable commits and archived documents
+        run: |
+          "$RUNNER_TEMP/gitleaks" git --log-opts=HEAD --max-archive-depth 2 --redact=100 --no-banner --no-color .
