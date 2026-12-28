@@ -116,7 +116,10 @@ test('Expanded Pinned shares one hover surface while link and disclosure remain 
       assert.equal(await link.getAttribute('aria-current'),'page')
       await page.mouse.move(600,150)
       await page.locator('#main-content').focus()
-      assert.equal(await background(row),transparent)
+      const selected=await row.evaluate(el=>{const sample=document.createElement('span');sample.style.backgroundColor='var(--selected)';el.append(sample);const color=getComputedStyle(sample).backgroundColor;sample.remove();return color})
+      assert.equal(await background(row),selected,'Selected pin route retains its approved stronger row surface')
+      assert.equal(await background(link),transparent)
+      await link.hover();assert.equal(await background(row),selected);assert.equal(await background(link),transparent)
     } finally {await page.close()}
   }
 })

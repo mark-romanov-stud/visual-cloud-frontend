@@ -37,7 +37,10 @@
 .sidebar .pinned-navigation-controls:is(:hover, :focus-within) { background: var(--hover); }
 .sidebar .pinned-navigation-controls > .workspace-link { flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 400; padding-inline: 13px; color: var(--muted); }
 .sidebar .pinned-navigation-disclosure { flex: 0 0 34px; display: grid; place-items: center; min-height: 44px; border: 0; background: transparent; color: var(--muted); border-radius: 11px; padding: 0; }
-.sidebar .pinned-navigation-controls > :is(.workspace-link, .pinned-navigation-disclosure):is(:hover, [aria-current="page"]) { background: transparent; }
+/* Keep one row-level surface even when the shared workspace-link hover rule
+ * becomes more specific. Link/disclosure still retain independent focus rings. */
+.sidebar .pinned-navigation-controls > :is(.workspace-link, .pinned-navigation-disclosure):is(:hover, [aria-current="page"]),
+.sidebar .pinned-navigation-controls > .workspace-link:not([aria-disabled="true"]):hover { background: transparent; }
 .sidebar .pinned-navigation-controls:has(> .workspace-link[aria-current="page"]) { background: var(--selected); }
 .sidebar .pinned-navigation-controls > .workspace-link[aria-current="page"] { color: var(--text); font-weight: 600; }
 .sidebar .pinned-navigation-controls:is(:hover, :focus-within) > :is(.workspace-link, .pinned-navigation-disclosure) { color: var(--text); }
