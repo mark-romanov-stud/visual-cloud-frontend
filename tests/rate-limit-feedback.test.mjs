@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 
-const origin = process.env.VCP_HTTP_TEST_URL ?? process.env.VCP_TEST_URL
+const origin = process.env.VCP_MOCK_PARITY_URL ?? process.env.VCP_HTTP_TEST_URL ?? process.env.VCP_TEST_URL
 if (origin && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname)) {
   throw new Error('Rate-limit feedback checks require a loopback mock URL')
 }

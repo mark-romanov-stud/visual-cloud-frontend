@@ -52,7 +52,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2]
+        include:
+          - shard: 0
+            device: desktop
+          - shard: 1
+            device: tablet
+          - shard: 2
+            device: phone
     steps:
       - uses: actions/checkout@v6
         with:
@@ -62,11 +68,19 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --include=dev
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify bundled Chromium
+        run: |
+          npx playwright install chromium
+          if ! node --input-type=module -e "import { chromium } from 'playwright'; const b = await chromium.launch(); await b.close()"; then
+            npx playwright install-deps chromium
+            node --input-type=module -e "import { chromium } from 'playwright'; const b = await chromium.launch(); await b.close()"
+          fi
       - name: Component and browser regression
         env:
           VCP_TEST_URL: http://127.0.0.1:5174
           VCP_HTTP_TEST_URL: http://127.0.0.1:5173
+          VCP_MOCK_PARITY_URL: http://127.0.0.1:5175
+          VCP_MATRIX_DEVICE: ${{ matrix.device }}
           VITE_AUTH_ORIGIN: http://127.0.0.1:5173
           VITE_WORKFLOWS_ORIGIN: http://127.0.0.1:5173
           VITE_UPLOADS_ORIGIN: http://127.0.0.1:5173
@@ -76,20 +90,25 @@ jobs:
           mock_server=$!
           npm run dev -- --port 5173 --strictPort > http.log 2>&1 &
           http_server=$!
-          trap 'kill "$mock_server" "$http_server" 2>/dev/null || true' EXIT
+          npm run dev:mock -- --port 5175 --strictPort > mock-parity-regression.log 2>&1 &
+          parity_server=$!
+          trap 'kill "$mock_server" "$http_server" "$parity_server" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
-            if curl -fsS "$VCP_TEST_URL" >/dev/null && curl -fsS "$VCP_HTTP_TEST_URL" >/dev/null; then break; fi
+            if curl -fsS "$VCP_TEST_URL" >/dev/null && curl -fsS "$VCP_HTTP_TEST_URL" >/dev/null && curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null; then break; fi
             sleep 1
           done
           curl -fsS "$VCP_TEST_URL" >/dev/null
           curl -fsS "$VCP_HTTP_TEST_URL" >/dev/null
+          curl -fsS "$VCP_MOCK_PARITY_URL" >/dev/null
           node tests/run-regression-shard.mjs ${{ matrix.shard }} 3
+          # Each device gets all 21 feedback states in both themes (42 tests).
+          node --test --test-reporter=tap tests/feedback-matrix.test.mjs
       - name: Local HTTP mock and connected UI parity
         if: matrix.shard == 2
         env:
-          VCP_MOCK_PARITY_URL: http://127.0.0.1:5175
+          VCP_MOCK_PARITY_URL: http://127.0.0.1:5176
         run: |
-          npm run dev:mock -- --port 5175 --strictPort > mock-parity.log 2>&1 &
+          npm run dev:mock -- --port 5176 --strictPort > mock-parity.log 2>&1 &
           parity_server=$!
           trap 'kill "$parity_server" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do

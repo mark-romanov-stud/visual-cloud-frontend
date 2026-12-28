@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { chromium } from 'playwright'
 import { fixture, installVisualFixtures, saved } from './visual/fixtures.mjs'
 
-const origin = process.env.VCP_HTTP_TEST_URL ?? process.env.VCP_TEST_URL
+const origin = process.env.VCP_MOCK_PARITY_URL ?? process.env.VCP_HTTP_TEST_URL ?? process.env.VCP_TEST_URL
 if (origin && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname)) throw Error('A loopback mock-parity URL is required')
 const directory = resolve('test-results/loading-errors/matrix')
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -69,7 +69,7 @@ test('Loading/error browser matrix across themes and adaptive viewports', { skip
       const page = await context.newPage()
       page.setDefaultTimeout(10_000)
       const external = [], errors = [], held = Promise.withResolvers()
-      const entry = { state: state.id, device, viewport: { width, height }, theme, source: source(), syntheticFixture: true, note: state.note ?? 'Supplied visual fixture records; API-only failure/timing variant.', screenshot: resolve(directory, `${device}-${theme}-${state.id}.png`) }
+      const entry = { state: state.id, device, viewport: { width, height }, theme, source: report.source, syntheticFixture: true, note: state.note ?? 'Supplied visual fixture records; API-only failure/timing variant.', screenshot: resolve(directory, `${device}-${theme}-${state.id}.png`) }
       try {
         await page.clock.setFixedTime(new Date('2026-11-24T09:04:00Z'))
         page.on('pageerror', value => errors.push(String(value)))
