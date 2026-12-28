@@ -1,4 +1,6 @@
 import { ApiError } from '../api';
+import { retryAfterDeadline } from '../shared/recovery/retry-after';
+import { retryAfterSeconds } from '../auth/mail-validation';
 import type { InputKind } from '../contracts/capabilities';
 import type { WorkflowVersion } from '../workflows/api';
 import { forecastCost } from './api';
@@ -7,6 +9,7 @@ import type { Alternative, Forecast, Priority, RunIntent, UploadedFile, UploadIn
 export interface Problem {
   message: string;
   correlationId?: string;
+  retryAt?: number;
 }
 
 export type Recovery = 'lookup' | 'send';
@@ -59,6 +62,7 @@ export function apiProblem(error: unknown, fallback: string): Problem {
   return {
     message: fieldMessage || imageErrors[error.code] || error.message || fallback,
     correlationId: error.correlationId || undefined,
+    retryAt: retryAfterDeadline(error, retryAfterSeconds),
   };
 }
 

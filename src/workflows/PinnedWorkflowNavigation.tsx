@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { useMediaQuery } from '@mui/material'
 import { ChevronDown } from 'lucide-react'
 import { NavigationIcon } from '../app/NavigationIcon'
+import { StructuralSkeleton, PendingIndicator } from '../shared/ui'
 import { Link } from '../app/Link'
 import { getPath } from '../app/location'
 import { useLibraryScope } from './WorkflowLibraryProvider'
@@ -11,7 +12,7 @@ import './pinned-navigation.css'
 /** Pinned navigation always has its own unfiltered cursor chain. */
 export function PinnedWorkflowNavigation({ collapsed, focused }: { collapsed: boolean; focused: boolean }) {
   const { pinSupport, probePins } = useLibraryScope()
-  const { items, loading, error, refresh } = useWorkflowLibrary('', undefined, 'pinned', probePins, true)
+  const { items, loaded, loading, error, errorMessage, retryBlocked, refresh } = useWorkflowLibrary('', undefined, 'pinned', probePins, true)
   const phone = useMediaQuery('(max-width: 689px)')
   const compact = !phone && (collapsed || focused)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -28,9 +29,10 @@ export function PinnedWorkflowNavigation({ collapsed, focused }: { collapsed: bo
       {items.filter(card => card.is_pinned === true && card.archived_at === null).map(card =>
         <li key={card.id}><Link to={'/workflows/' + encodeURIComponent(card.id) + '/edit'}>{card.name}</Link></li>)}
     </ul>
-    {loading && <span className="pinned-navigation-status" role="status">Loading pins…</span>}
+    {loading && !loaded && <div className="pinned-navigation-loading"><StructuralSkeleton label="Loading pins…" variant="list" rows={2} /></div>}
+    {loading && loaded && <span className="pinned-navigation-status" role="status"><PendingIndicator /> Refreshing pins…</span>}
     {!loading && !error && !items.length && <span className="pinned-navigation-status">No pinned workflows</span>}
-    {error && <button className="pinned-navigation-retry" type="button" onClick={refresh}>Retry pins</button>}
+    {error && <div className="pinned-navigation-status" role="alert"><span>{errorMessage}</span> <button className="pinned-navigation-retry" type="button" disabled={retryBlocked} onClick={refresh}>Retry pins</button></div>}
   </>
   if (compact) return <div className="pinned-navigation pinned-navigation--compact"
     onMouseEnter={() => setDisclosed(true)} onMouseLeave={event => {

@@ -1,4 +1,4 @@
-import { Feedback, PageHeader, Panel } from '../shared/ui';
+import { Feedback, PageHeader, Panel, StructuralSkeleton, EmptyState } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react'
 import Button from '@mui/material/Button'
 import scenarios from '../../fixtures/ui-scenarios.json'
@@ -94,7 +94,7 @@ function SyntheticTrials({ close }: { close: () => void }) {
       {selected.verification?.note && <p className="muted">{selected.verification.note}</p>}
     </>}
     <div hidden={!!selected}>
-      {status === 'loading' && <Feedback kind="status">Loading synthetic trials…</Feedback>}
+      {status === 'loading' && <StructuralSkeleton label="Loading synthetic trials…" variant="list" rows={3} />}
       {status === 'error' && <>
         <Feedback kind="alert">Could not load synthetic trials.</Feedback>
         <Button size="small" onClick={() => {
@@ -103,7 +103,7 @@ function SyntheticTrials({ close }: { close: () => void }) {
           heading.current?.focus()
         }}>Retry</Button>
       </>}
-      {status === 'ready' && (trials.length === 0 ? <Feedback kind="status">No synthetic trials for this condition.</Feedback> :
+      {status === 'ready' && (trials.length === 0 ? <EmptyState title="No synthetic trials for this condition." /> :
         <div className="research-table research-trial-table">
           <table className="run-table" aria-label="Synthetic Auto balanced trials">
             <thead><tr>

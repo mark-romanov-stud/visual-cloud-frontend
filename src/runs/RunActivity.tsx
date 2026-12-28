@@ -1,14 +1,14 @@
 import Button from '@mui/material/Button';
 import type { ReactNode } from 'react';
-import { Feedback, OperationIcon, Panel } from '../shared/ui';
+import { Feedback, OperationIcon, Panel, PendingIndicator } from '../shared/ui';
 import { operationIcons } from '../shared/ui';
 import { ChevronDown, Info } from 'lucide-react';
 import { RunArtifacts } from './artifacts';
 import { isTerminal, type RunSnapshot } from './model';
 import { costLabel, dateLabel, durationLabel, readablePriority, RunStatus, sizeLabel, orderedRunNodeIds, statusName } from './presentation';
 
-export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayStatus, cancelAction, detailsOpen, onDetailsToggle, refresh, refreshing }: {
-  snapshot: RunSnapshot; inspect: (nodeId: string, trigger: HTMLElement) => void; onArtifactUnavailable?: () => void; displayStatus: string; cancelAction?: ReactNode; refresh?: () => void; refreshing?: boolean; detailsOpen:boolean; onDetailsToggle:(open:boolean)=>void;
+export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayStatus, cancelAction, detailsOpen, onDetailsToggle, refresh, refreshing, retryBlocked }: {
+  snapshot: RunSnapshot; inspect: (nodeId: string, trigger: HTMLElement) => void; onArtifactUnavailable?: () => void; displayStatus: string; cancelAction?: ReactNode; refresh?: () => void; refreshing?: boolean; retryBlocked?: boolean; detailsOpen:boolean; onDetailsToggle:(open:boolean)=>void;
 }) {
   const attention = snapshot.states.find(node => node.status === 'FAILED')
     ?? snapshot.states.find(node => node.status === 'CANCELLED')
@@ -75,7 +75,7 @@ export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayS
           <div><dt>Finished</dt><dd>{dateLabel(snapshot.run.finishedAt)}</dd></div>
           {metrics && metrics.allocatedIdleCost !== null && <div><dt>Included worker idle cost</dt><dd>{costLabel(metrics.allocatedIdleCost, metrics.costModel?.currency)}</dd></div>}
         </dl>
-        {refresh && <Button size="small" aria-disabled={refreshing} onClick={() => { if (!refreshing) refresh(); }}>Refresh measurements</Button>}
+        {refresh && <Button size="small" aria-disabled={refreshing || retryBlocked} aria-busy={refreshing || undefined} onClick={() => { if (!refreshing && !retryBlocked) refresh(); }}>{refreshing && <PendingIndicator />}Refresh measurements</Button>}
         {ordered && <section className="run-step-legend" aria-label="Step names and statuses">
           <h2>Step names and statuses</h2>
           <ol aria-label="Step names and statuses">

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import Button from '@mui/material/Button';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
-import { Feedback } from '../shared/ui';
+import { StructuralSkeleton } from '../shared/ui';
 import type { PreviewView } from './use-file-actions';
 import './preview.css';
 
@@ -20,7 +20,7 @@ export function FilePreviewDialog({ name, preview, close }: { name: string; prev
 /** Both presentations consume the same verified bounded preview value. */
 function PreviewBody({ name, preview }: { name: string; preview: PreviewView }) {
   return <>
-      {preview.kind === 'loading' && <Feedback kind="status">Loading preview…</Feedback>}
+      {preview.kind === 'loading' && <StructuralSkeleton label="Loading preview…" variant="list" rows={3} />}
       {preview.kind === 'csv' && <>
         <p className="muted">{preview.value.truncated ? 'Showing the first 50 records. Download the file for all records.'
           : preview.value.rows.length === 0 ? 'This file contains a header and no data records.'

@@ -53,7 +53,7 @@ for (const [label, raw] of [['SPA HTML', '<html>Not an API response</html>'], ['
   })
 }
 
-test('Delayed sign-in hides registration and abandons stale result after navigation', async t => {
+test('Delayed sign-in keeps registration available and abandons stale result after navigation', async t => {
   let release, loginStarted
   const started = new Promise(resolve => { loginStarted = resolve })
   const gate = new Promise(resolve => { release = resolve }); t.after(release)
@@ -68,7 +68,8 @@ test('Delayed sign-in hides registration and abandons stale result after navigat
   await page.getByLabel('Password', { exact: true }).fill('example-password-15')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await started
-  assert.equal(await page.getByRole('link', { name: 'Sign up', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('link', { name: 'Sign up', exact: true }).isVisible(), true)
+  assert.equal(await page.getByRole('link', { name: 'Sign up', exact: true }).isEnabled(), true)
   await page.goBack()
   await page.getByRole('heading', { name: 'Create your account' }).waitFor()
   release()

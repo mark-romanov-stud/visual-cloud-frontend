@@ -1,7 +1,8 @@
-import { Feedback } from '../../shared/ui';
+import { Feedback, PendingIndicator } from '../../shared/ui';
 import type { Alternative, Forecast, UploadedFile } from '../api';
 import { blockingMessage, priorityLabels, type ForecastState } from '../model';
 import { ErrorMessage } from './ErrorMessage';
+import { useRetryDeadline } from '../../shared/recovery/retry-after';
 
 interface ForecastStatusProps {
   readyFile: UploadedFile | null;
@@ -14,21 +15,22 @@ interface ForecastStatusProps {
 }
 
 export function ForecastStatus({ readyFile, forecast, forecastResult, currentForecast, alternative, locked, refreshForecast }: ForecastStatusProps) {
+  const retryBlocked = useRetryDeadline(forecast.kind === 'failed' ? forecast.problem.retryAt : undefined);
   return (
     <>
       {!readyFile && <p className="muted launch-estimate">A complete, checked input file is required.</p>}
-      {readyFile && forecast.kind === 'loading' && <Feedback className="muted launch-estimate" kind="status">Calculating estimates…</Feedback>}
+      {readyFile && forecast.kind === 'loading' && <Feedback className="muted launch-estimate" kind="status"><span className="launch-pending"><PendingIndicator />Calculating estimates…</span></Feedback>}
       {readyFile && forecast.kind === 'failed' && (
         <>
           <ErrorMessage problem={forecast.problem} />
-          <button type="button" className="launch-button" disabled={locked}
+          <button type="button" className="launch-button" disabled={locked || retryBlocked}
             onClick={() => void refreshForecast(readyFile)}>Retry forecast</button>
         </>
       )}
       {readyFile && forecastResult && !currentForecast && (
         <div className="launch-estimate">
           <span className="muted">Forecast expired. Refresh estimates before running.</span>
-          <button type="button" className="launch-button" disabled={locked}
+          <button type="button" className="launch-button" disabled={locked || retryBlocked}
             onClick={() => void refreshForecast(readyFile)}>Refresh estimates</button>
         </div>
       )}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api } from '../api'
-import { Feedback } from '../shared/ui'
+import { Feedback, PendingIndicator } from '../shared/ui'
 import { AuthDemoNotice, AuthLayout, AuthStatusIcon } from './AuthLayout'
 import { PasswordField } from './PasswordField'
 import { confirmPasswordReset, confirmVerification } from './mail-api'
@@ -42,7 +42,10 @@ export function ConfirmMailLink({ kind, token, discardToken, back, signIn, reque
       const mismatch = password !== repeat || !repeat
       setPasswordError(invalid)
       setRepeatError(mismatch ? 'Passwords do not match.' : undefined)
-      if (invalid || mismatch) return
+      if (invalid || mismatch) {
+        form.querySelector<HTMLInputElement>(invalid ? '#reset-password' : '#reset-password-repeat')?.focus()
+        return
+      }
     }
     void submit(signal => reset ? confirmPasswordReset(token, password, signal) : confirmVerification(token, signal), () => {
       form.reset()
@@ -79,7 +82,7 @@ export function ConfirmMailLink({ kind, token, discardToken, back, signIn, reque
     </AuthLayout>
   }
   return <AuthLayout inlineDemoNotice brand={!reset ? <AuthStatusIcon kind="mail" /> : undefined}>
-    <form className="login-form" onSubmit={confirm} noValidate aria-busy={busy}>
+    <form className="login-form" onSubmit={confirm} noValidate>
       <h1 ref={heading} tabIndex={-1}>{reset ? 'Set a new password' : 'Confirm your email'}</h1>
       {!reset && <p className="muted auth-description">Confirm this address to activate email sign-in.</p>}
       {reset && <>
@@ -94,8 +97,9 @@ export function ConfirmMailLink({ kind, token, discardToken, back, signIn, reque
         {repeatError && <Feedback id="reset-password-repeat-error" kind="alert" className="error">{repeatError}</Feedback>}
       </>}
       {failure && <Feedback kind="alert" className="error">{failure}</Feedback>}
-      <button className="primary" type="submit" disabled={busy || remaining > 0}>{busy ? 'Submitting…'
+      <button className="primary" type="submit" disabled={busy || remaining > 0} aria-busy={busy}>{busy && <PendingIndicator />}{busy ? 'Submitting…'
         : remaining > 0 ? `Try again in ${remaining}s` : reset ? 'Save password' : 'Confirm email'}</button>
+      <Feedback className="auth-submission-status" kind="status">{busy ? 'Submitting…' : ''}</Feedback>
       <AuthDemoNotice />
       {back}
       {reset && requestResetLink}

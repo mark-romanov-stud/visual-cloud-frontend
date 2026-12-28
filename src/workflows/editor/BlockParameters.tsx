@@ -7,13 +7,13 @@ function asFieldValue(value: unknown): string {
   return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 }
 
-export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+export function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
   return (
-    <label className="wf-field">
-      <span>{label}</span>
+    <div className="wf-field">
+      <label htmlFor={id}>{label}</label>
       {children}
-      {error && <small className="wf-field-error">{error}</small>}
-    </label>
+      {error && <small id={`${id}-error`} className="wf-field-error">{error}</small>}
+    </div>
   )
 }
 
@@ -27,10 +27,13 @@ export function BlockParameters({ node, update, errors, disabled }: {
   const { parameters, operation } = node.data
   const textInput = (label: string, field: string) => {
     const error = fieldDiagnostic(errors, field)
+    const id = `${filterHelpId}-${field}`
     return (
-      <Field label={label} error={error}>
+      <Field id={id} label={label} error={error}>
         <input
+          id={id}
           aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
           disabled={disabled}
           value={asFieldValue(parameters[field])}
           onChange={(event) => update(field, event.target.value)}
@@ -48,8 +51,8 @@ export function BlockParameters({ node, update, errors, disabled }: {
     if (operation.code === 'export') {
       const error = fieldDiagnostic(errors, 'format')
       return <>
-        <Field label="Output format" error={error}>
-          <FieldSelect label="Output format" invalid={Boolean(error)} variant="editor" disabled={disabled} value={asFieldValue(parameters.format)}
+        <Field id={`${filterHelpId}-format`} label="Output format" error={error}>
+          <FieldSelect id={`${filterHelpId}-format`} describedBy={error ? `${filterHelpId}-format-error` : undefined} label="Output format" invalid={Boolean(error)} variant="editor" disabled={disabled} value={asFieldValue(parameters.format)}
             onChange={value => update('format', value)} options={imageFormatOptions(operation).map(format => ({value:format,label:format}))} />
         </Field>
         {parameters.format === 'JPEG' && textInput('Quality', 'quality')}
@@ -62,9 +65,11 @@ export function BlockParameters({ node, update, errors, disabled }: {
     case 'validate': {
       const error = fieldDiagnostic(errors, 'required_columns')
       return (
-        <Field label="Required columns (comma-separated)" error={error}>
+        <Field id={`${filterHelpId}-columns`} label="Required columns (comma-separated)" error={error}>
           <input
+            id={`${filterHelpId}-columns`}
             aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${filterHelpId}-columns-error` : undefined}
             disabled={disabled}
             value={Array.isArray(parameters.required_columns) ? parameters.required_columns.join(',') : ''}
             onChange={(event) => update('required_columns', event.target.value.split(','))}
@@ -84,15 +89,17 @@ export function BlockParameters({ node, update, errors, disabled }: {
         <>
           <div className="wf-filter-fields" role="group" aria-label="Filter parameters" aria-describedby={filterHelpId} title="Keeps matching rows. No matches produce a valid empty result.">
           {textInput('Column', 'column')}
-          <Field label="Operator" error={operatorError}>
-            <FieldSelect label="Operator" invalid={Boolean(operatorError)} variant="editor" disabled={disabled}
+          <Field id={`${filterHelpId}-operator`} label="Operator" error={operatorError}>
+            <FieldSelect id={`${filterHelpId}-operator`} describedBy={operatorError ? `${filterHelpId}-operator-error` : undefined} label="Operator" invalid={Boolean(operatorError)} variant="editor" disabled={disabled}
               value={asFieldValue(parameters.operator)} onChange={value => update('operator', value)}
               options={comparisonOptions(operation).map(option => ({value:option,label:operatorLabels[option]?.symbol??option,ariaLabel:operatorLabels[option]?.label??option}))} />
           </Field>
-          <Field label="Value" error={valueError}>
+          <Field id={`${filterHelpId}-value`} label="Value" error={valueError}>
             <input
+              id={`${filterHelpId}-value`}
               inputMode="decimal"
               aria-invalid={Boolean(valueError)}
+              aria-describedby={valueError ? `${filterHelpId}-value-error` : undefined}
               disabled={disabled}
               value={asFieldValue(parameters.value)}
               onChange={(event) => update('value', event.target.value)}
@@ -109,8 +116,8 @@ export function BlockParameters({ node, update, errors, disabled }: {
       const error = fieldDiagnostic(errors, 'delimiter')
       const delimiterLabels: Record<string, string> = { ',': 'Comma (,)', ';': 'Semicolon (;)' }
       return (
-        <Field label="Delimiter" error={error}>
-          <FieldSelect label="Delimiter" invalid={Boolean(error)} variant="editor" disabled={disabled}
+        <Field id={`${filterHelpId}-delimiter`} label="Delimiter" error={error}>
+          <FieldSelect id={`${filterHelpId}-delimiter`} describedBy={error ? `${filterHelpId}-delimiter-error` : undefined} label="Delimiter" invalid={Boolean(error)} variant="editor" disabled={disabled}
             value={asFieldValue(parameters.delimiter)} onChange={value => update('delimiter', value)}
             options={delimiterOptions(operation).map(option=>({value:option,label:delimiterLabels[option]??option}))} />
         </Field>

@@ -20,13 +20,13 @@ export function WorkflowEditor(props: WorkflowEditorProps) {
     <section className="page wf-page wf-editor wf-editor-full">
       <EditorToolbar name={editor.name} workflowId={workflowId} navigate={navigate} kind={editor.kind} kinds={props.capabilities.kinds}
         errors={editor.errors} changeName={editor.changeName} changeKind={editor.changeKind}
-        loading={editor.loading} loadError={editor.loadError} saving={editor.saving}
+        loading={editor.loading} loadError={editor.loadError} saving={editor.saving} checkingSave={editor.checkingSave} retryBlocked={editor.saveRetryBlocked}
         dirty={editor.dirty} needsRecovery={editor.needsRecovery} blockedName={editor.savedName !== undefined} latest={editor.latest} sendSave={editor.sendSave} />
       <div className="wf-editor-feedback">
       <EditorFeedback loading={editor.loading} loadError={editor.loadError} message={editor.message}
         errors={editor.errors} nodes={editor.nodes} diagnostics={editor.diagnostics} workflowId={workflowId}
         hasConflict={editor.hasConflict} correlationId={editor.correlationId} copied={editor.copied}
-        retryLoad={editor.retryLoad} requestRefresh={() => setRefresh(true)} copyDiagnostics={editor.copyDiagnostics} />
+        retryLoad={editor.retryLoad} retryBlocked={editor.loadRetryBlocked} requestRefresh={() => setRefresh(true)} copyDiagnostics={editor.copyDiagnostics} />
       {editor.recoveryNotice && <div role="status" className="panel wf-state">{editor.recoveryNotice}</div>}
       {editor.savedName !== undefined && <div role="alert" className="panel wf-state">
         The workflow was created as “{editor.savedName}”. Your edited name “{editor.name}” cannot be submitted as a new version. Continue using the saved name to keep editing the graph.

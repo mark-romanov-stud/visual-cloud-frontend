@@ -1,5 +1,5 @@
 import { Button } from '@mui/material'
-import { Feedback } from '../../shared/ui'
+import { Feedback, StructuralSkeleton } from '../../shared/ui'
 import type { Ref } from 'react'
 import type { Block, Diagnostic } from '../graph'
 import { diagnosticNode } from './diagnostics'
@@ -16,14 +16,15 @@ interface FeedbackProps {
   correlationId: string | null
   copied: boolean
   retryLoad: () => void
+  retryBlocked?: boolean
   requestRefresh: () => void
   copyDiagnostics: () => void
 }
 
-export function EditorFeedback({ loading, loadError, message, errors, nodes, diagnostics, workflowId, hasConflict, correlationId, copied, retryLoad, requestRefresh, copyDiagnostics }: FeedbackProps) {
+export function EditorFeedback({ loading, loadError, message, errors, nodes, diagnostics, workflowId, hasConflict, correlationId, copied, retryLoad, retryBlocked, requestRefresh, copyDiagnostics }: FeedbackProps) {
   return <>
-    {loading && <Feedback as="div" kind="status" className="panel wf-state">Loading the editor…</Feedback>}
-    {loadError && <Feedback as="div" kind="alert" className="panel wf-state"><p>{loadError}</p><Button variant="outlined" onClick={retryLoad}>Try again</Button></Feedback>}
+    {loading && <div className="wf-editor-loading"><StructuralSkeleton label="Loading the editor…" variant="graph" rows={4} /></div>}
+    {loadError && <Feedback as="div" kind="alert" className="panel wf-state"><p>{loadError}</p><Button variant="outlined" disabled={retryBlocked} onClick={retryLoad}>Try again</Button></Feedback>}
 
     {message && (
       <div className="panel wf-diagnostics" role="alert" ref={diagnostics} tabIndex={-1}>

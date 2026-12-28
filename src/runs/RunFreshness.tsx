@@ -8,22 +8,26 @@ export interface RunFreshnessState {
   streamError: string | null;
   refreshing: boolean;
   cancelRequesting?: boolean;
+  retryBlocked?: boolean;
   correlationId: string | null;
   refresh: () => void;
 }
 
 export function RunFreshness({ state, observedAt }: { state: RunFreshnessState; observedAt: string }) {
   const observed = <time dateTime={observedAt}>{dateLabel(observedAt)}</time>;
-  if (state.refreshError || state.streamError) return (
+  let content = null;
+  if (state.refreshError || state.streamError) content = (
     <Feedback kind="alert" as="div" className="run-warning run-offline">
-      {state.refreshError ?? state.streamError} Showing data last observed {observed}.
-      {state.correlationId && <p><code>{state.correlationId}</code></p>}
-      <Button size="small" variant="outlined" onClick={state.refresh} disabled={state.refreshing || state.cancelRequesting}>Retry</Button>
+      <span className="run-freshness-copy">{state.refreshError ?? state.streamError} Showing data last observed {observed}.
+        {state.correlationId && <span className="run-freshness-reference"><code>{state.correlationId}</code></span>}
+      </span>
+      <Button size="small" variant="outlined" onClick={state.refresh} disabled={state.refreshing || state.cancelRequesting || state.retryBlocked}>Retry</Button>
     </Feedback>
   );
-  if (state.refreshing) return <Feedback kind="status" as="div" className="run-warning">Refreshing run details…</Feedback>;
-  if (state.stale) return <Feedback kind="status" as="div" className="run-warning run-offline">
-    Connection interrupted. Last observed {observed}. Reconnecting…
+  else if (state.refreshing) content = <Feedback kind="status" as="div" className="muted">Refreshing run details…</Feedback>;
+  else if (state.stale) content = <Feedback kind="status" as="div" className="run-warning run-offline">
+    <span className="run-freshness-copy">Connection interrupted. Last observed {observed}. Reconnecting…</span>
+    <Button size="small" variant="outlined" onClick={state.refresh} disabled={state.retryBlocked || state.cancelRequesting}>Reconnect</Button>
   </Feedback>;
-  return null;
+  return <div className="run-freshness-slot">{content}</div>;
 }

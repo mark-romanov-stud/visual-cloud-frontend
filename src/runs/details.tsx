@@ -1,9 +1,10 @@
-import { OperationIcon, PageHeader, Panel } from '../shared/ui';
+import { OperationIcon, PageHeader, Panel, StructuralSkeleton, PendingIndicator } from '../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { ChevronDown, X } from 'lucide-react';
 import { imageDescription } from '../contracts/capabilities';
-import { api } from '../api';
+import { api, ApiError } from '../api';
+import { retryAfterSeconds } from '../auth/mail-validation';
 import { RunFreshness, type RunFreshnessState } from './RunFreshness';
 import { FileDownload } from './artifacts';
 import { decodeNodeDetails, isTerminal, type NodeDetails, type RunSnapshot } from './model';
@@ -146,6 +147,11 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
   const [loaded, setLoaded] = useState<{ executionKey: string; requestKey: string; revision: number;
     details: NodeDetails; fetchedAt: string } | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [failureMessage, setFailureMessage] = useState('Could not load this block’s details.');
+  const [retryBlocked, setRetryBlocked] = useState(false);
+  const retryNotBefore = useRef(0);
+  const rateLimitTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(rateLimitTimer.current), []);
   const [retry, setRetry] = useState(0);
   const latestRevision = useRef(snapshot.revision);
   const back = useRef<HTMLButtonElement>(null);
@@ -170,13 +176,27 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
           throw new Error('Unexpected execution identity.');
         }
         setLoaded({ executionKey, requestKey, revision, details: result, fetchedAt: new Date().toISOString() });
-      }).catch(() => {
+      }).catch((failure: unknown) => {
         if (!controller.signal.aborted) {
-          setLoaded(null);
+          const denied = failure instanceof ApiError && [401, 403, 404].includes(failure.status);
+          if (denied) setLoaded(null);
+          setFailureMessage(failure instanceof ApiError && failure.status === 403 ? 'You do not have access to this block’s details.'
+            : failure instanceof ApiError && failure.status === 404 ? 'This block’s details are unavailable.'
+              : failure instanceof ApiError && failure.status === 429 ? 'Too many requests. Please wait before trying again.'
+                : 'Could not load this block’s details.');
+          if (failure instanceof ApiError && failure.status === 429) {
+            const seconds = retryAfterSeconds(failure.retryAfter);
+            if (seconds !== null && seconds > 0) {
+              retryNotBefore.current = Date.now() + seconds * 1000;
+              setRetryBlocked(true);
+              window.clearTimeout(rateLimitTimer.current);
+              rateLimitTimer.current = window.setTimeout(() => setRetryBlocked(false), seconds * 1000);
+            }
+          }
           setFailedKey(requestKey);
         }
       });
-    }, 150);
+    }, Math.max(150, retryNotBefore.current - Date.now()));
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [runId, nodeId, executionId, executionKey, requestKey, retry]);
 
@@ -208,10 +228,10 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
       {currentAttempt?.safeMessage && currentAttempt.safeMessage !== (details ? details.reason : state?.reason) && <p className="run-warning">{currentAttempt.safeMessage}</p>}
       {currentAttempt?.errorCode && !currentAttempt.safeMessage && <p className="run-warning">{currentAttempt.errorCode}</p>}
       {details && state?.status !== detailStatus && <p className="muted">Latest step details differ from the displayed graph revision.</p>}
-      {updating && details && <p className="muted">Updating details…</p>}
+      {updating && details && <p className="muted" role="status">Updating details…</p>}
 
-      {error && <div role="alert"><p>Could not load this block’s details.</p><Button size="small" onClick={() => setRetry(value => value + 1)}>Retry</Button></div>}
-      {!error && !details && <p role="status">Loading execution details…</p>}
+      {error && <div role="alert"><p>{failureMessage}{details && ' Showing previously loaded details.'}</p><Button size="small" disabled={retryBlocked} onClick={() => setRetry(value => { if (retryNotBefore.current > Date.now()) return value; return value + 1; })}>Retry</Button></div>}
+      {!error && !details && <StructuralSkeleton label="Loading execution details…" rows={2} />}
       {details && <>
         {requiredColumns?.length ? <div className="run-rule-columns"><p>Required columns</p><div>{requiredColumns.map(column => <code key={column}>{column}</code>)}</div></div>
           : <p className="run-rule-text">{ruleDescription(details.operation)}</p>}
@@ -225,7 +245,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
     </section>
     <details className="run-diagnostics" open={diagnosticsOpen}>
       <summary onClick={event => {event.preventDefault(); setDiagnosticsOpen(!diagnosticsOpen);}}>Execution details<ChevronDown size={16} aria-hidden="true" /></summary>
-      {refresh && <Button size="small" aria-disabled={freshness.refreshing} onClick={() => { if (!freshness.refreshing) refresh(); }}>Refresh measurements</Button>}
+      {refresh && <Button size="small" aria-disabled={freshness.refreshing || freshness.retryBlocked} aria-busy={freshness.refreshing || undefined} onClick={() => { if (!freshness.refreshing && !freshness.retryBlocked) refresh(); }}>{freshness.refreshing && <PendingIndicator />}Refresh measurements</Button>}
       <div className="run-details-grid">
       <Panel as="section" className="run-panel" aria-label="Block summary">
         <h2>{node?.title ?? 'Workflow block'}</h2>

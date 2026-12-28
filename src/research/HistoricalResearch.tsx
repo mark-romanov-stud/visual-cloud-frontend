@@ -1,7 +1,7 @@
 import { IconButton } from '@mui/material'
 import { ChevronDown, ChevronRight, Timer, CircleDollarSign } from 'lucide-react'
 import { Fragment, useState } from 'react'
-import { Feedback } from '../shared/ui'
+import { Feedback, EmptyState } from '../shared/ui'
 import { FieldSelect } from '../shared/ui/FieldSelect'
 import observed from '../../fixtures/research-observed.json'
 import { modes, workload, displayWorkload, displayPhase, metric, exportResearch, type ObservedRow } from './observed-model'
@@ -105,7 +105,7 @@ export function HistoricalResearch({ scenario,setScenario,phase,setPhase,setGrou
           </> : <td role="cell" colSpan={3} className="muted">No records in this workload and phase</td>}
         </tr>{expanded && row && <tr className="observed-detail-row"><td colSpan={4}><HistoricalModeDetail row={row} label={label} /></td></tr>}</Fragment>
       })}</tbody>
-    </table> : <Feedback kind="status">No aggregate records are available for this selection.</Feedback>}
+    </table> : <EmptyState title="No aggregate records are available for this selection." />}
     <p className="muted observed-note">Bars use a separate shared scale for each measure. Times are medians, costs are modeled means. The phase total includes all modes; disabling Fargate only changes this comparison and its export. Time and cost sample sizes are reported independently. Missing rows do not represent failed runs or zero cost.</p>
     <div className="observed-provenance">
       <p><strong>{dataset.source}</strong> · Cost model v{dataset.costModelVersion} · Observed end-to-end timings and modeled USD cost.</p>

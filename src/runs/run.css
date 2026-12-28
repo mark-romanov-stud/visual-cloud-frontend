@@ -164,6 +164,15 @@
   background: var(--warning-bg);
   border-radius: 6px;
 }
+.run-freshness-slot { min-height: 76px; min-width: 0; }
+.run-story > .run-freshness-slot { margin-block: -16px; }
+.run-freshness-slot > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.run-freshness-slot > .run-offline { min-height: 76px; box-sizing: border-box; }
+.run-freshness-copy { flex: 1 1 210px; }
+.run-freshness-reference { display: block; overflow-wrap: anywhere; }
+.run-loading-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+.run-file-actions .shared-pending-indicator { margin: 0; width: 21px; height: 21px; }
+@media (max-width: 900px) { .run-loading-layout { grid-template-columns: 1fr; } }
 
 .run-reasons {
   margin: 6px 0 0;

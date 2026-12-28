@@ -1,4 +1,4 @@
-import { Feedback, FileCard } from '../../shared/ui';
+import { Feedback, FileCard, PendingIndicator } from '../../shared/ui';
 import { useId, useRef } from 'react';
 import { FileImage, FileSpreadsheet, FileText, RefreshCw, X } from 'lucide-react';
 import { fileAccept, imageDescription, type InputCapabilities, type InputKind } from '../../contracts/capabilities';
@@ -6,6 +6,7 @@ import type { UploadedFile, UploadIntent } from '../api';
 import sampleCsv from '../../../fixtures/input-valid.csv?raw';
 import { fileLimitLabel, type Recovery, type UploadState } from '../model';
 import { ErrorMessage } from './ErrorMessage';
+import { useRetryDeadline } from '../../shared/recovery/retry-after';
 
 interface InputPanelProps {
   capabilities: InputCapabilities;
@@ -24,6 +25,7 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
   const inputRef = useRef<HTMLInputElement>(null);
   const dropRef = useRef<HTMLButtonElement>(null);
   const inputId = useId();
+  const retryBlocked = useRetryDeadline(upload.kind === 'failed' ? upload.problem.retryAt : undefined);
   const uploadBusy = upload.kind === 'uploading' || upload.kind === 'checking' || upload.kind === 'looking-up';
   const selected = upload.kind !== 'empty';
   const displayedName = upload.kind === 'ready' ? upload.file.name : selected ? upload.intent.file.name : '';
@@ -37,7 +39,7 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
     : upload.kind === 'looking-up' ? 'Checking upload receipt…' : 'Unavailable';
 
   function openPicker() {
-    if (!locked && !isRunInFlight()) inputRef.current?.click();
+    if (!locked && !retryBlocked && !isRunInFlight()) inputRef.current?.click();
   }
 
   function removeSelection() {
@@ -57,7 +59,7 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
         }} />
         <div className="launch-file-slot" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
           event.preventDefault();
-          if (locked || isRunInFlight()) return;
+          if (locked || retryBlocked || isRunInFlight()) return;
           const file = event.dataTransfer.files.item(0);
           if (file) chooseFile(file);
         }}>
@@ -75,9 +77,9 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
               label={displayedName}
               icon={<FileIcon size={23} />}
               metadata={<span className="launch-file-meta">{format} · {new Intl.NumberFormat().format(displayedSize)} bytes{readyFile && <Feedback as="span" className="launch-status ready" kind="status">{inputStatus}</Feedback>}</span>}
-              status={!readyFile && <Feedback as="span" className="launch-status" kind="status">{inputStatus}</Feedback>}
+              status={!readyFile && <span className="launch-status">{uploadBusy && <PendingIndicator />}{inputStatus}</span>}
               actions={<div className="launch-file-actions">
-                <button type="button" className="launch-icon-button" disabled={locked} aria-label="Replace file" title="Replace file" onClick={openPicker}>
+                <button type="button" className="launch-icon-button" disabled={locked || retryBlocked} aria-label="Replace file" title="Replace file" onClick={openPicker}>
                   <RefreshCw size={17} aria-hidden="true" />
                 </button>
                 <button type="button" className="launch-icon-button" disabled={locked} aria-label="Remove file" title="Remove file" onClick={removeSelection}>
@@ -86,6 +88,9 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
               </div>} />
           )}
         </div>
+        {selected && !readyFile && <Feedback className="launch-sr-only" kind="status">
+          {upload.kind === 'uploading' ? 'Uploading…' : inputStatus}
+        </Feedback>}
         {!imageInput && !selected && <button type="button" className="launch-link launch-sample" disabled={locked}
           onClick={() => { if (!locked && !isRunInFlight()) chooseFile(new File([sampleCsv], 'sample.csv', {type:'text/csv'})); }}>Use sample CSV</button>}
         {uploadBusy && (
@@ -99,7 +104,7 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
         {upload.kind === 'failed' && (
           <>
             <ErrorMessage problem={upload.problem} />
-            {upload.recovery && <button type="button" className="launch-button"
+            {upload.recovery && <button type="button" className="launch-button" disabled={retryBlocked}
               onClick={() => void transfer(upload.intent, upload.recovery ?? 'lookup')}>
               {upload.recovery === 'send' ? 'Retry upload' : 'Check upload'}
             </button>}

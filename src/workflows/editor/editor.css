@@ -20,9 +20,9 @@ button.wf-editor-crumb:not(.MuiButtonBase-root):hover { background: transparent;
 .wf-editor-feedback:empty { display: none; }
 .wf-editor-feedback:not(:empty) { position: relative; z-index: 4; flex: 0 0 auto; padding: 10px 16px 0; }
 @media (min-width: 690px) {
-  .wf-editor-full:has(.wf-desktop-editor) .wf-editor-toolbar { position: absolute; top: 17px; left: 18px; right: 18px; z-index: 5; pointer-events: none; }
+  .wf-editor-full:has(.wf-desktop-editor, .wf-editor-loading) .wf-editor-toolbar { position: absolute; top: 17px; left: 18px; right: 18px; z-index: 5; pointer-events: none; }
   .wf-editor-toolbar > * { pointer-events: auto; }
-  .wf-editor-full:has(.wf-desktop-editor) .wf-editor-feedback:not(:empty) { padding: 82px 18px 0; }
+  .wf-editor-full:has(.wf-desktop-editor, .wf-editor-loading) .wf-editor-feedback:not(:empty) { padding: 82px 18px 0; }
   .wf-desktop-editor { min-height: 480px; width: 100%; }
   .wf-desktop-editor .wf-canvas-full { min-height: 100%; border: 0; border-radius: 0; background: var(--canvas); }
   .wf-canvas-add { top: 82px; left: 18px; }

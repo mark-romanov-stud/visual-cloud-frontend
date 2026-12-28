@@ -4,6 +4,7 @@ import MenuItem from '@mui/material/MenuItem';
 import { ChevronDown, Check, Play } from 'lucide-react';
 import { priorities, forecastCost, type Forecast, type Priority } from '../api';
 import { blockingMessage, estimates, priorityLabels } from '../model';
+import { PendingIndicator } from '../../shared/ui';
 
 interface PriorityMenuProps {
   priority: Priority;
@@ -12,9 +13,10 @@ interface PriorityMenuProps {
   locked: boolean;
   canRun: boolean;
   confirmRun: () => void;
+  pending?: boolean;
 }
 
-export function PriorityMenu({ priority, setPriority, currentForecast, locked, canRun, confirmRun }: PriorityMenuProps) {
+export function PriorityMenu({ priority, setPriority, currentForecast, locked, canRun, confirmRun, pending = false }: PriorityMenuProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const priorityId = useId();
   const selected = currentForecast?.alternatives.find(option => option.priority === priority);
@@ -33,8 +35,8 @@ export function PriorityMenu({ priority, setPriority, currentForecast, locked, c
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       <button type="button" className="launch-button primary launch-play" disabled={!canRun}
-        aria-label="Run workflow" title="Run workflow" onClick={confirmRun}>
-        <Play size={20} fill="currentColor" aria-hidden="true" />
+        aria-label="Run workflow" aria-busy={pending} title="Run workflow" onClick={confirmRun}>
+        {pending ? <PendingIndicator /> : <Play size={20} fill="currentColor" aria-hidden="true" />}
         <span className="launch-sr-only">Run workflow</span>
       </button>
 

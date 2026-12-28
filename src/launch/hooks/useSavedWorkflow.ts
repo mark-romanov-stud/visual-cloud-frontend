@@ -3,10 +3,14 @@ import type { InputCapabilities } from '../../contracts/capabilities';
 import { canOpenWorkflow } from '../../workflows/library-model';
 import { getWorkflow, getWorkflowVersion, workflowInputKind } from '../../workflows/api';
 import { apiProblem, type WorkflowInfo } from '../model';
+import { useRetryAfter } from '../../shared/recovery/retry-after';
+import { retryAfterSeconds } from '../../auth/mail-validation';
 
 export function useSavedWorkflow(workflowId: string, versionId: string, capabilities: InputCapabilities) {
   const [workflow, setWorkflow] = useState<WorkflowInfo>({ kind: 'loading' });
   const [lookupAttempt, setLookupAttempt] = useState(0);
+  const retry = useRetryAfter(retryAfterSeconds);
+  const pauseRetry = retry.pause;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -32,13 +36,15 @@ export function useSavedWorkflow(workflowId: string, versionId: string, capabili
       setWorkflow({ kind: 'loaded', name: process.name, version, inputKind });
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) {
+        pauseRetry(error);
         setWorkflow({ kind: 'failed', problem: apiProblem(error, 'Could not open the saved workflow.') });
       }
     });
     return () => controller.abort();
-  }, [lookupAttempt, versionId, workflowId, capabilities]);
+  }, [lookupAttempt, versionId, workflowId, capabilities, pauseRetry]);
 
   function retryWorkflow() {
+    if (retry.isBlocked()) return;
     setWorkflow({ kind: 'loading' });
     setLookupAttempt((current) => current + 1);
   }

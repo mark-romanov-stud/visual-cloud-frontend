@@ -4,7 +4,7 @@ import { isPublicMailPath } from '../auth/mail-link'
 import { AuthLayout } from '../auth/AuthLayout'
 import type { Session } from '../auth/session'
 import { useSession } from '../auth/useSession'
-import { Feedback } from '../shared/ui'
+import { Feedback, StructuralSkeleton } from '../shared/ui'
 import { getPath, move, useLocationPath } from './location'
 import { validReturnPath } from './routes'
 import { Workspace } from './Workspace'
@@ -13,7 +13,7 @@ const PublicMailRoute = lazy(() => import('./PublicMailRoute').then(module => ({
 const GuestAuth = lazy(() => import('./GuestAuth').then(module => ({ default: module.GuestAuth })))
 
 function AuthLoading() {
-  return <AuthLayout><Feedback className="login-form muted" kind="status">Loading…</Feedback></AuthLayout>
+  return <AuthLayout><div className="login-form"><StructuralSkeleton label="Loading…" rows={3} /></div></AuthLayout>
 }
 
 function restoreLocation() {
@@ -52,6 +52,6 @@ function SessionApp({ path }: { path: string }) {
     </section>
   </AuthLayout>
   return <AuthLayout>
-    <Feedback className="login-form muted" kind="status">Restoring session…</Feedback>
+    <div className="login-form"><StructuralSkeleton label="Restoring session…" rows={3} /></div>
   </AuthLayout>
 }

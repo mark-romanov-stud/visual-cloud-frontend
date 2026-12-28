@@ -116,3 +116,10 @@
 .auth-layout .auth-field-action a { height: 44px; }
 .login.auth-layout--demo:has(.auth-fill-demo) { padding-block: 80px 48px; }
 .login.auth-layout--demo:has(.auth-fill-demo):has(.auth-field-action) { padding-block: 64px; }
+
+/* Keep asynchronous announcements available without moving the form. */
+.auth-layout .auth-submission-status {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; margin: 0;
+}
+.auth-layout .login-form button[type="submit"] { display: flex; align-items: center; justify-content: center; gap: 8px; }

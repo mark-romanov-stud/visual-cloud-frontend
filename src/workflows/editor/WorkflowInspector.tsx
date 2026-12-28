@@ -1,6 +1,7 @@
 import type { Block, Diagnostic } from '../graph'
 import { BlockParameters, Field } from './BlockParameters'
 import { fieldDiagnostic } from './diagnostics'
+import { useId } from 'react'
 
 interface InspectorProps {
   current?: Block
@@ -11,16 +12,19 @@ interface InspectorProps {
 }
 
 export function WorkflowInspector({ current, selectedErrors, saving, changeBlockTitle, changeParameter }: InspectorProps) {
+  const titleId = useId()
   const titleError = fieldDiagnostic(selectedErrors, 'title') ?? ((current?.data.title.trim().length ?? 0) > 80 ? 'Use at most 80 characters.' : undefined)
   return (
     <div className="wf-inspector wf-inspector-overlay">
       {current ? (
         <>
-          <Field label="Display name" error={titleError}>
+          <Field id={titleId} label="Display name" error={titleError}>
             <input
+              id={titleId}
               disabled={saving}
               value={current.data.title}
               aria-invalid={Boolean(titleError)}
+              aria-describedby={titleError ? `${titleId}-error` : undefined}
               onChange={(event) => changeBlockTitle(current.id, event.target.value)}
             />
           </Field>

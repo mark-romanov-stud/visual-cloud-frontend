@@ -7,6 +7,8 @@ import { graphPayload, validateDraft, type Block, type Diagnostic } from '../gra
 import { errorText, isUnknownOutcome } from './diagnostics'
 import { decodeSaveIntent, type SaveContent, type SaveIntent } from './save-intent'
 import type { SavedVersionSummary } from './types'
+import { retryAfterMessage, useRetryAfter } from '../../shared/recovery/retry-after'
+import { retryAfterSeconds } from '../../auth/mail-validation'
 
 interface SaveOptions {
   ownerId: string
@@ -29,6 +31,8 @@ interface SaveOptions {
 
 export function useWorkflowSave({ ownerId, initialReceipt, recoveredDraft, recoveredKey, onReceipt, workflowId, latest, name, nodes, edges, loading, showErrors, clearSaveFeedback, saveApiFailure, setMessage, onSaved }: SaveOptions) {
   const [saving, setSaving] = useState(false)
+  const [checkingSave, setCheckingSave] = useState(false)
+  const retry = useRetryAfter(retryAfterSeconds)
   const request = useRef<AbortController | null>(null)
   const scope = workflowId ?? 'new'
   const read = () => readJournal(ownerId, 'workflow-save', scope, decodeSaveIntent)
@@ -49,7 +53,7 @@ export function useWorkflowSave({ ownerId, initialReceipt, recoveredDraft, recov
   useEffect(() => () => request.current?.abort(), [])
 
   async function sendSave() {
-    if (request.current || loading) return
+    if (request.current || loading || retry.isBlocked()) return
     clearSaveFeedback()
     const receipt = read()
     if (receipt.kind === 'unavailable') {
@@ -101,11 +105,14 @@ export function useWorkflowSave({ ownerId, initialReceipt, recoveredDraft, recov
       onSaved(response, JSON.stringify(content) !== JSON.stringify(attempt.content))
     }
     async function lookup(): Promise<SaveResponse | null> {
+      setCheckingSave(true)
       try {
         return await lookupSave(attempt.key, operationSignal())
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null
         throw error
+      } finally {
+        if (!lifetime.signal.aborted) setCheckingSave(false)
       }
     }
 
@@ -157,9 +164,10 @@ export function useWorkflowSave({ ownerId, initialReceipt, recoveredDraft, recov
       }
     } catch (error) {
       if (lifetime.signal.aborted) return
+      const retryAt = retry.pause(error)
       if (error instanceof ApiError && !isUnknownOutcome(error)) {
         saveApiFailure(error)
-        showErrors(error.fieldErrors, errorText(error, 'The workflow could not be confirmed. Your edits are here.'))
+        showErrors(error.fieldErrors, errorText(error, 'The workflow could not be confirmed. Your edits are here.') + retryAfterMessage(retryAt))
       } else {
         setMessage('The save could not be confirmed. Your edits are here. Save again to check its status.')
       }
@@ -168,5 +176,5 @@ export function useWorkflowSave({ ownerId, initialReceipt, recoveredDraft, recov
       if (!lifetime.signal.aborted) setSaving(false)
     }
   }
-  return { saving, needsRecovery, receiptKey, sendSave }
+  return { saving, checkingSave, saveRetryBlocked: retry.blocked, needsRecovery, receiptKey, sendSave }
 }

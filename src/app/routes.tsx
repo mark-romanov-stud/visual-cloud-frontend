@@ -3,7 +3,7 @@ import { isMock } from '../api'
 import type { Session } from '../auth/session'
 import type { WorkflowSection } from '../contracts/workflows'
 import { readDraftSeed } from '../workflows/draft-seed'
-import { Brand, Feedback } from '../shared/ui'
+import { Brand, StructuralSkeleton } from '../shared/ui'
 import { Link } from './Link'
 import { move } from './location'
 
@@ -59,28 +59,28 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
 }) {
   switch (route.kind) {
     case 'workflows':
-      return <Suspense fallback={<Feedback kind="status">Loading workflows…</Feedback>}>
+      return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading workflows…" variant="cards" rows={6} /></div>}>
         <WorkflowList section={route.section} navigate={move} userId={session.user.id} capabilities={session.capabilities} createDraft={seed => move('/workflows/new', false, { workflowDraft: { ...seed, ownerId: session.user.id } })} />
       </Suspense>
     case 'editor':
-      return <Suspense fallback={<Feedback kind="status">Loading editor…</Feedback>}>
+      return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading editor…" variant="graph" rows={4} /></div>}>
         <WorkflowEditor key={session.user.id} ownerId={session.user.id} workflowId={route.workflowId} initialDraft={route.workflowId ? undefined : readDraftSeed(history.state?.workflowDraft, session.user.id)} navigate={move} capabilities={session.capabilities} />
       </Suspense>
     case 'launch':
-      return <Suspense fallback={<Feedback kind="status">Loading launch…</Feedback>}>
+      return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading launch…" rows={3} /></div>}>
         <Launch ownerId={session.user.id} workflowId={route.workflowId} versionId={route.versionId} navigate={move} openAcceptedRun={openAcceptedRun} capabilities={session.capabilities} />
       </Suspense>
     case 'run':
-      return <Suspense fallback={<Feedback kind="status">Loading run…</Feedback>}>
+      return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading run…" variant="graph" rows={4} /></div>}>
         <RunView runId={route.runId} navigate={move} replayFromStart={route.runId === acceptedRunId} />
       </Suspense>
     case 'history':
-      if (History) return <Suspense fallback={<Feedback kind="status">Loading run history…</Feedback>}>
+      if (History) return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading run history…" variant="list" /></div>}>
         <History userId={session.user.id} navigate={move} />
       </Suspense>
       break
     case 'research':
-      if (Research) return <Suspense fallback={<Feedback kind="status">Loading research…</Feedback>}>
+      if (Research) return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading research…" variant="list" /></div>}>
         <Research />
       </Suspense>
       break
@@ -91,7 +91,7 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
 
 export function DemoRegistrationRoute() {
   if (!Registration) return null
-  return <Suspense fallback={<Feedback kind="status">Loading registration demo…</Feedback>}>
+  return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading registration demo…" /></div>}>
     <Registration brand={<Brand iconOnly />} signIn={<Link to="/login">Back to sign in</Link>} />
   </Suspense>
 }

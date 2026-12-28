@@ -3,6 +3,8 @@ import { ApiError } from '../../api';
 import { claimJournal, readJournal, retireJournal } from '../../shared/recovery/journal';
 import { findRun, postRun, priorities, type RunIntent, type UploadedFile } from '../api';
 import { apiProblem, type Recovery, type RunState, type UploadState } from '../model';
+import { useRetryAfter } from '../../shared/recovery/retry-after';
+import { retryAfterSeconds } from '../../auth/mail-validation';
 
 interface RunRecoveryOptions {
   ownerId: string;
@@ -64,6 +66,7 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
   const [notice, setNotice] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
   const checkOnlyKeyRef = useRef<string | null>(null);
+  const retry = useRetryAfter(retryAfterSeconds);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
@@ -84,7 +87,7 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
   }
 
   async function launch(requested: RunIntent, mode: LaunchMode) {
-    if (controllerRef.current) return;
+    if (controllerRef.current || retry.isBlocked()) return;
     const receipt = read();
     if (receipt.kind === 'unavailable') {
       setRun({ kind: 'blocked', problem: storageProblem });
@@ -124,6 +127,7 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
         return false;
       } catch (error) {
         if (signal.aborted) return false;
+        const retryAt = retry.pause(error);
         const missing = error instanceof ApiError && error.status === 404 && error.code === 'RESOURCE_UNAVAILABLE';
         const canRetry = missing && checkOnlyKeyRef.current !== intent.request_key;
         if (canRetry && retryIfMissing) return true;
@@ -133,7 +137,7 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
             ? { message: canRetry
               ? 'Run was not confirmed. Retry the same request to continue.'
               : 'The retry was rejected, but the original request may still succeed. Check run status again before starting another run.' }
-            : apiProblem(error, 'Run confirmation is unavailable. Check again before retrying.'),
+            : { ...apiProblem(error, 'Run confirmation is unavailable. Check again before retrying.'), retryAt },
         });
         return false;
       }
@@ -172,6 +176,15 @@ export function useRunRecovery({ ownerId, versionId, upload, navigate, openAccep
         await complete(await postRun(intent, signal), false);
       } catch (error) {
         if (signal.aborted) return;
+        const retryAt = retry.pause(error);
+        if (retryAt !== undefined) {
+          // A pre-lock rejection of a recovery POST cannot settle the
+          // original request. Preserve the existing check-only fence.
+          if (recovering) checkOnlyKeyRef.current = intent.request_key;
+          setRun({ kind: 'uncertain', intent, recovery: 'lookup',
+            problem: { ...apiProblem(error, 'Run confirmation is unavailable. Check again before retrying.'), retryAt } });
+          return;
+        }
         // A stale forecast can no longer advise the user, including while an
         // earlier ambiguous run intent is still being reconciled.
         if (error instanceof ApiError && error.status === 409 && error.code === 'FORECAST_STALE') resetForecast();

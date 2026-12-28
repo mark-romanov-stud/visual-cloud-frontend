@@ -3,16 +3,21 @@ import { ApiError } from '../../api';
 import { validFileExtension, type InputCapabilities, type InputKind } from '../../contracts/capabilities';
 import { findUpload, uploadInput, type UploadedFile, type UploadIntent } from '../api';
 import { ambiguous, apiProblem, eligibleAfter, fileLimitLabel, type Recovery, type UploadState } from '../model';
+import { useRetryAfter } from '../../shared/recovery/retry-after';
+import { retryAfterSeconds } from '../../auth/mail-validation';
 
 export function useUploadRecovery(updateClock: (time: number) => void, refreshForecast: (file: UploadedFile) => Promise<void>) {
   const [upload, setUpload] = useState<UploadState>({ kind: 'empty' });
   const controllerRef = useRef<AbortController | null>(null);
+  const retry = useRetryAfter(retryAfterSeconds);
+  const throttledProblem = useRef<ReturnType<typeof apiProblem> | null>(null);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   function abortUpload() { controllerRef.current?.abort(); }
 
   async function transfer(intent: UploadIntent, mode: Recovery) {
+    if (retry.isBlocked()) return;
     abortUpload();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -30,6 +35,9 @@ export function useUploadRecovery(updateClock: (time: number) => void, refreshFo
         complete(await findUpload(intent, signal));
       } catch (error) {
         if (signal.aborted) return;
+        const retryAt = retry.pause(error);
+        const problem = { ...apiProblem(error, 'Upload confirmation is unavailable. Check again before retrying.'), retryAt };
+        if (retryAt !== undefined) throttledProblem.current = problem;
         if (error instanceof ApiError && error.status === 404) {
           setUpload({
             kind: 'failed', intent, recovery: 'send',
@@ -38,7 +46,7 @@ export function useUploadRecovery(updateClock: (time: number) => void, refreshFo
         } else {
           setUpload({
             kind: 'failed', intent, recovery: 'lookup',
-            problem: apiProblem(error, 'Upload confirmation is unavailable. Check again before retrying.'),
+            problem,
           });
         }
       }
@@ -59,6 +67,13 @@ export function useUploadRecovery(updateClock: (time: number) => void, refreshFo
       }));
     } catch (error) {
       if (signal.aborted) return;
+      const retryAt = retry.pause(error);
+      if (retryAt !== undefined) {
+        const problem = { ...apiProblem(error, 'Upload confirmation is unavailable. Check again before retrying.'), retryAt };
+        throttledProblem.current = problem;
+        setUpload({ kind: 'failed', intent, recovery: 'lookup', problem });
+        return;
+      }
       if (ambiguous(error)) await lookup();
       else setUpload({ kind: 'failed', intent, problem: apiProblem(error, intent.kind === 'IMAGE' ? 'The image could not be uploaded.' : 'The CSV could not be uploaded.') });
     }
@@ -74,6 +89,10 @@ export function useUploadRecovery(updateClock: (time: number) => void, refreshFo
           : kind === 'CSV' ? 'Choose a file with the .csv extension.'
             : `This workflow requires a ${capabilities.imageFormats.join(' or ')} image.` },
       });
+      return;
+    }
+    if (retry.isBlocked()) {
+      if (throttledProblem.current) setUpload({ kind: 'failed', intent, recovery: 'send', problem: throttledProblem.current });
       return;
     }
     void transfer(intent, 'send');

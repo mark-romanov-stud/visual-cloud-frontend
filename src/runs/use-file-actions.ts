@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { api, ApiError } from '../api';
 import type { RunUpload } from './model';
 import { decodePreview, fileAction, PreviewDataError, type CsvPreview } from './preview-model';
+import { retryAfterMessage, useRetryAfter } from '../shared/recovery/retry-after';
+import { retryAfterSeconds } from '../auth/mail-validation';
 
 export type PreviewView = { kind: 'loading' } | { kind: 'csv'; value: CsvPreview }
   | { kind: 'image'; url: string; width: number; height: number };
@@ -23,6 +25,7 @@ function revoked(error: unknown): error is ApiError {
 /** Owns both actions for one immutable upload key. No preview bytes are fetched
  * unless the user opens a preview and the latest metadata permits it. */
 export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
+  const retry = useRetryAfter(retryAfterSeconds);
   const [, updateClock] = useState(Date.now);
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -100,7 +103,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
   }
 
   async function download() {
-    if (downloadRequest.current || previewRequest.current || revokedRef.current) return;
+    if (downloadRequest.current || previewRequest.current || revokedRef.current || retry.isBlocked()) return;
     const requested = latest.current.file;
     if (fileAction(requested.previewMetadata) === 'unavailable') {
       markUnavailable(unavailableLabel(requested));
@@ -128,7 +131,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
     } catch (error) {
       if (controller.signal.aborted) return;
       if (revoked(error)) handleRevocation(error);
-      else setFailure('Download interrupted. Try again.');
+      else setFailure('Download interrupted. Try again.' + retryAfterMessage(retry.pause(error)));
     } finally {
       if (downloadRequest.current === controller) downloadRequest.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -136,7 +139,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
   }
 
   async function openPreview() {
-    if (previewRequest.current || downloadRequest.current || revokedRef.current || previewDisabled) return;
+    if (previewRequest.current || downloadRequest.current || revokedRef.current || previewDisabled || retry.isBlocked()) return;
     const requested = latest.current.file;
     if (fileAction(requested.previewMetadata) === 'unavailable') {
       markUnavailable(unavailableLabel(requested));
@@ -179,7 +182,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
         if (error instanceof PreviewDataError || (error instanceof ApiError && error.code === 'DOWNLOAD_SIZE_LIMIT')) {
           setPreviewDisabled(true);
           setFailure('Preview is unavailable for this file. You can still download it.');
-        } else setFailure('Preview interrupted. Try again.');
+        } else setFailure('Preview interrupted. Try again.' + retryAfterMessage(retry.pause(error)));
       }
     } finally {
       if (previewRequest.current === controller) previewRequest.current = null;
@@ -188,6 +191,6 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
 
   const unavailableReason = unavailable ?? (action === 'unavailable' ? unavailableLabel(file) : null);
   const canPreview = unavailableReason === null && !previewDisabled && (action === 'preview-csv' || action === 'preview-image');
-  return { unavailableReason, failure, busy, canPreview, preview: canPreview ? preview : null,
+  return { unavailableReason, failure, busy, retryBlocked: retry.blocked, canPreview, preview: canPreview ? preview : null,
     download, openPreview, closePreview };
 }

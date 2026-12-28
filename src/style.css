@@ -131,6 +131,43 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .shared-labelled-input[aria-invalid="true"] { border-color: var(--danger); }
 .shared-adaptive-panel.MuiPaper-root { border: 1px solid var(--line); overscroll-behavior: contain; }
 .shared-adaptive-panel--sheet.MuiPaper-root { border-bottom: 0; border-inline: 0; }
+.shared-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.shared-pending-indicator { display: inline-block; flex: 0 0 auto; box-sizing: border-box; width: 14px; height: 14px; margin-inline-end: 7px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; vertical-align: middle; animation: shared-pending-turn .8s linear infinite; }
+@keyframes shared-pending-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .shared-pending-indicator { animation: none; } }
+.shared-skeleton { min-width: 0; width: 100%; }
+.shared-skeleton-body { display: grid; gap: 12px; }
+.shared-skeleton-row { display: flex; align-items: flex-start; gap: 14px; padding: 20px; min-width: 0; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.shared-skeleton-icon { display: block; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; background: var(--skeleton-fill); }
+.shared-skeleton-copy { display: grid; flex: 1; min-width: 0; gap: 12px; padding-block: 4px; }
+.shared-skeleton-copy > span { display: block; width: 85%; height: 12px; border-radius: 4px; background: var(--skeleton-fill); }
+.shared-skeleton-copy > span:first-child { width: 58%; height: 17px; }
+.shared-skeleton-copy > span:last-child { width: 40%; }
+.shared-skeleton--cards .shared-skeleton-body { grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 16px; }
+.shared-skeleton--cards .shared-skeleton-row { min-height: 202px; border-radius: 20px; }
+.wf-library-page .shared-skeleton--cards .shared-skeleton-body { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 899px) { .wf-library-page .shared-skeleton--cards .shared-skeleton-body { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 570px) { .wf-library-page .shared-skeleton--cards .shared-skeleton-body { grid-template-columns: minmax(0, 1fr); } }
+.shared-skeleton--list .shared-skeleton-row { min-height: 86px; }
+.shared-skeleton--list .shared-skeleton-copy > span:last-child { display: none; }
+.shared-skeleton--graph .shared-skeleton-body { min-height: 500px; align-content: center; padding: 24px; background: var(--state-surface); border: 1px solid var(--line); border-radius: 12px; }
+.shared-skeleton--graph .shared-skeleton-row { width: min(320px, 100%); justify-self: center; min-height: 88px; }
+.shared-empty-state { display: grid; justify-items: center; gap: 10px; padding: 32px 20px; text-align: center; color: var(--muted); }
+.shared-empty-state h2 { color: var(--text); }
+.shared-error-state { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.shared-error-state > div { flex: 1 1 220px; }
+.wf-refresh-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 44px; color: var(--muted); }
+.pinned-navigation-loading .shared-skeleton-body { gap: 4px; }
+.pinned-navigation-loading .shared-skeleton-row { min-height: 40px; padding: 8px 12px; border: 0; background: transparent; }
+.pinned-navigation-loading .shared-skeleton-icon { display: none; }
+.pinned-navigation-loading .shared-skeleton-copy { gap: 0; }
+.pinned-navigation-loading .shared-skeleton-copy > span:not(:first-child) { display: none; }
+.pinned-navigation-status { display: block; padding: 8px 12px; overflow-wrap: anywhere; color: var(--muted); }
+@media (pointer: coarse), (max-width: 689px) {
+  .shared-error-state button { min-height: 44px; min-width: 44px; }
+  .pinned-navigation-retry { min-height: 44px; }
+  .shared-skeleton--graph .shared-skeleton-body { min-height: 400px; padding: 16px; }
+}
 @media (pointer: coarse), (max-width: 689px) {
   .shared-labelled-input:where(:not([type="hidden"])) { min-height: var(--touch-target); font-size: 16px; }
 }

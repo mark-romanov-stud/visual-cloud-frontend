@@ -1,5 +1,5 @@
 import { FocusedWorkspaceSlot } from '../app/FocusedWorkspaceSlot';
-import { Feedback, PageHeader, Panel } from '../shared/ui';
+import { Feedback, PageHeader, Panel, StructuralSkeleton, PendingIndicator } from '../shared/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
@@ -92,16 +92,17 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
       <Button size="small" onClick={() => navigate('/workflows')}>Workflows</Button>
       <FocusedWorkspaceSlot />
     </PageHeader>
-    <Panel as="section" className="run-panel" role={error ? 'alert' : 'status'}>
-      <p>{error ?? 'Loading run…'}</p>
+    {!error && <div className="run-loading-layout"><StructuralSkeleton label="Loading run…" variant="graph" rows={4} /><StructuralSkeleton label="Loading run details…" rows={2} /></div>}
+    {error && <Panel as="section" className="run-panel" role="alert">
+      <p>{error}</p>
       {correlationId && <p>
         <code>{correlationId}</code>
         {navigator.clipboard && <Button size="small" onClick={() => {
           void navigator.clipboard.writeText(correlationId).then(() => setCopied(true)).catch(() => setCopied(false));
         }}>{copied ? 'Copied' : 'Copy reference'}</Button>}
       </p>}
-      {error && <Button size="small" variant="outlined" onClick={() => { setCopied(false); refresh(); }}>Retry</Button>}
-    </Panel>
+      <Button size="small" variant="outlined" disabled={runRead.retryBlocked || refreshing} onClick={() => { setCopied(false); refresh(); }}>{refreshing && <PendingIndicator />}Retry</Button>
+    </Panel>}
   </div>;
 
   const version = snapshot.workflow.version;
@@ -135,8 +136,8 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
       {runRead.cancelError && !canCancel && !isTerminal(snapshot.run.status) && <Feedback kind="alert">{runRead.cancelError}</Feedback>}
       <RunFreshness state={runRead} observedAt={snapshot.observedAt} />
       <RunActivity snapshot={snapshot} inspect={openDetails} onArtifactUnavailable={refresh}
-        refresh={refreshMeasurements} refreshing={refreshing} displayStatus={displayStatus} detailsOpen={detailsOpen} onDetailsToggle={setDetailsOpen} cancelAction={canCancel && <Button size="small" variant="outlined"
-          disabled={runRead.cancelRequesting || refreshing} onClick={() => setConfirmCancel(true)} aria-label="Cancel run">Cancel</Button>} />
+        refresh={refreshMeasurements} refreshing={refreshing} retryBlocked={runRead.retryBlocked} displayStatus={displayStatus} detailsOpen={detailsOpen} onDetailsToggle={setDetailsOpen} cancelAction={canCancel && <Button size="small" variant="outlined"
+          disabled={runRead.cancelRequesting || refreshing || runRead.retryBlocked} onClick={() => setConfirmCancel(true)} aria-label="Cancel run">Cancel</Button>} />
       </div>
       {canInspect && selectedId && <RunNodeDetails key={selectedId} snapshot={snapshot} nodeId={selectedId} close={closeDetails}
         refresh={refreshMeasurements} freshness={runRead} refreshVersion={refreshVersion} onArtifactUnavailable={refresh} />}
@@ -151,8 +152,8 @@ function RunForId({ runId, navigate, replayFromStart = false }: RunViewProps) {
       </DialogContent>
       <DialogActions className="run-cancel-actions">
         <Button autoFocus disabled={runRead.cancelRequesting} onClick={() => setConfirmCancel(false)}>{runRead.cancelError ? 'Close' : 'Keep running'}</Button>
-        <Button color="error" disabled={runRead.cancelRequesting || refreshing || !canCancel}
-          onClick={() => void runRead.cancel().then(close => { if (close) setConfirmCancel(false); })}>Confirm cancellation</Button>
+        <Button color="error" disabled={runRead.cancelRequesting || refreshing || runRead.retryBlocked || !canCancel}
+          aria-busy={runRead.cancelRequesting || undefined} onClick={() => void runRead.cancel().then(close => { if (close) setConfirmCancel(false); })}>{runRead.cancelRequesting && <PendingIndicator />}Confirm cancellation</Button>
       </DialogActions>
     </Dialog>
   </div>;

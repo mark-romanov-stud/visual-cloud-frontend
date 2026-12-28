@@ -1,4 +1,4 @@
-import { Feedback, PageHeader, Panel } from '../shared/ui';
+import { Feedback, PageHeader, Panel, StructuralSkeleton, EmptyState } from '../shared/ui';
 import { useEffect, useState, type MouseEvent } from 'react'
 import Button from '@mui/material/Button'
 import scenarios from '../../fixtures/ui-scenarios.json'
@@ -78,7 +78,7 @@ export default function History({ userId, navigate }: {
       <span className="muted">Demo runs</span>
     </PageHeader>
 
-    {phase === 'loading' && <Feedback kind="status">Loading run history…</Feedback>}
+    {phase === 'loading' && <StructuralSkeleton label="Loading run history…" variant="list" rows={4} />}
     {phase === 'error' && <Panel className="history-controls">
       <Feedback kind="alert" className="error">Could not load run history.</Feedback>
       <Button variant="outlined" size="small" onClick={() => {
@@ -138,7 +138,7 @@ export default function History({ userId, navigate }: {
             <td>{row.priority}</td><td>{row.result}</td>
           </tr>)}</tbody>
         </table>
-      </Panel> : <Feedback kind="status">{items.length ? 'No runs match these filters.' : 'No runs yet.'}</Feedback>}
+      </Panel> : <EmptyState title={items.length ? 'No runs match these filters.' : 'No runs yet.'} />}
       {(page > 0 || canAdvance) && <nav className="toolbar" aria-label="History pages">
         <Button size="small" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous page</Button>
         <Feedback kind="status" as="span">Page {page + 1}</Feedback>

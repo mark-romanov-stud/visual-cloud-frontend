@@ -14,7 +14,7 @@ export function RunSettingsPanel({ priority, setPriority, currentForecast, locke
   return (
     <section className="launch-settings" aria-label="Run settings">
       <div>
-        <PriorityMenu {...{ priority, setPriority, currentForecast, locked, canRun, confirmRun }} />
+        <PriorityMenu {...{ priority, setPriority, currentForecast, locked, canRun, confirmRun }} pending={run.kind === 'claiming' || run.kind === 'sending' || run.kind === 'looking-up'} />
         <ForecastStatus {...{ readyFile, forecast, forecastResult, currentForecast, alternative, locked, refreshForecast }} />
       </div>
       <RunFeedback {...{ notice, run, launch }} />
