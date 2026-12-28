@@ -30,64 +30,100 @@ export function readJournal<T>(
   }
 }
 
-function writeJournal<T>(
-  ownerId: string, operation: RecoveryOperation, scope: string, value: T,
-): boolean {
-  try {
-    const key = storageKey(ownerId, operation, scope)
-    const serialized = JSON.stringify(value)
-    const existing = localStorage.getItem(key)
-    // An unresolved intent is immutable. A caller must reconcile it before
-    // starting another mutation, including when another tab has left a receipt.
-    if (existing !== null && existing !== serialized) return false
-    localStorage.setItem(key, serialized)
-    return true
-  } catch {
-    return false
-  }
-}
+type JournalChange = (current: string | null) => { accepted: boolean; value: string | null };
 
-/** Only retire a receipt that still describes the same original intent. */
-function clearJournal<T>(
-  ownerId: string, operation: RecoveryOperation, scope: string,
-  decode: (value: unknown) => T | null, matches: (value: T) => boolean,
-): boolean {
-  const receipt = readJournal(ownerId, operation, scope, decode)
-  if (receipt.kind === 'empty') return true
-  if (receipt.kind !== 'pending' || !matches(receipt.value)) return false
-  try {
-    localStorage.removeItem(storageKey(ownerId, operation, scope))
-    return true
-  } catch {
-    return false
-  }
+const databaseName = 'vcp-mutation-recovery';
+const storeName = 'receipts';
+
+function openLedger(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(databaseName, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore(storeName);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('Recovery ledger is blocked'));
+  });
 }
 
 /**
- * Serialize receipt claims and retirements across tabs in the same browser
- * origin. The lock covers only synchronous storage operations, never the API
- * request. A browser without Web Locks cannot safely claim/retire a receipt.
+ * Web Locks serialize callers, but localStorage snapshots can be stale across
+ * renderer processes even after a lock handoff. The IndexedDB transaction is
+ * the authoritative compare-and-set; localStorage is only a synchronous UI
+ * mirror. Null tombstones distinguish retired slots from unmigrated ones.
  */
+async function updateLedger(key: string, change: JournalChange): Promise<boolean> {
+  const legacy = localStorage.getItem(key);
+  // Never interpret an unreadable/corrupt legacy receipt as empty.
+  if (legacy !== null) JSON.parse(legacy);
+  const db = await openLedger();
+  try {
+    const decision = await new Promise<ReturnType<JournalChange>>((resolve, reject) => {
+      const transaction = db.transaction(storeName, 'readwrite', { durability: 'strict' });
+      const store = transaction.objectStore(storeName);
+      const request = store.get(key);
+      let result: ReturnType<JournalChange> | undefined;
+      transaction.oncomplete = () => result ? resolve(result) : reject(new Error('Missing ledger decision'));
+      transaction.onabort = () => reject(transaction.error ?? new Error('Ledger transaction aborted'));
+      transaction.onerror = () => reject(transaction.error);
+      request.onsuccess = () => {
+        try {
+          const stored: unknown = request.result;
+          if (stored !== undefined && stored !== null && typeof stored !== 'string') {
+            throw new Error('Invalid recovery ledger');
+          }
+          const current = stored === undefined ? legacy : stored;
+          if (current !== null) JSON.parse(current);
+          result = change(current);
+          store.put(result.value, key);
+        } catch {
+          transaction.abort();
+        }
+      };
+    });
+    // The durable receipt is committed before the UI mirror or a network POST.
+    // If updating the mirror fails, fail closed; the ledger still owns the slot.
+    if (decision.value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, decision.value);
+    return decision.accepted;
+  } finally {
+    db.close();
+  }
+}
+
+/** Serialize both the durable ledger update and the local UI mirror, never API requests. */
 async function withJournalLock(
-  ownerId: string, operation: RecoveryOperation, scope: string, change: () => boolean,
+  ownerId: string, operation: RecoveryOperation, scope: string, change: JournalChange,
 ): Promise<boolean> {
   try {
-    if (!navigator.locks) return false
-    return await navigator.locks.request(storageKey(ownerId, operation, scope), { mode: 'exclusive' }, change)
+    if (!navigator.locks || !globalThis.indexedDB) return false;
+    const key = storageKey(ownerId, operation, scope);
+    return await navigator.locks.request(key, { mode: 'exclusive' }, () => updateLedger(key, change));
   } catch {
-    return false
+    return false;
   }
 }
 
 export function claimJournal<T>(
   ownerId: string, operation: RecoveryOperation, scope: string, value: T,
 ): Promise<boolean> {
-  return withJournalLock(ownerId, operation, scope, () => writeJournal(ownerId, operation, scope, value))
+  const serialized = JSON.stringify(value);
+  return withJournalLock(ownerId, operation, scope, current =>
+    current !== null && current !== serialized
+      ? { accepted: false, value: current }
+      : { accepted: true, value: serialized });
 }
 
 export function retireJournal<T>(
   ownerId: string, operation: RecoveryOperation, scope: string,
   decode: (value: unknown) => T | null, matches: (value: T) => boolean,
 ): Promise<boolean> {
-  return withJournalLock(ownerId, operation, scope, () => clearJournal(ownerId, operation, scope, decode, matches))
+  return withJournalLock(ownerId, operation, scope, current => {
+    if (current === null) return { accepted: true, value: null };
+    const receipt = decode(JSON.parse(current) as unknown);
+    return receipt !== null && matches(receipt)
+      ? { accepted: true, value: null }
+      : { accepted: false, value: current };
+  });
 }
