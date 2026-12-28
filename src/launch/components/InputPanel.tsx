@@ -6,6 +6,7 @@ import type { UploadedFile, UploadIntent } from '../api';
 import sampleCsv from '../../../fixtures/input-valid.csv?raw';
 import { fileLimitLabel, type Recovery, type UploadState } from '../model';
 import { ErrorMessage } from './ErrorMessage';
+import { fileDeadlineLabel } from '../../retention/deadline-label';
 import { useRetryDeadline } from '../../shared/recovery/retry-after';
 
 interface InputPanelProps {
@@ -13,6 +14,7 @@ interface InputPanelProps {
   inputKind: InputKind;
   upload: UploadState;
   readyFile: UploadedFile | null;
+  fileExpired: boolean;
   locked: boolean;
   isRunInFlight: () => boolean;
   chooseFile: (file: File) => void;
@@ -21,7 +23,7 @@ interface InputPanelProps {
   transfer: (intent: UploadIntent, mode: Recovery) => Promise<void>;
 }
 
-export function InputPanel({ capabilities, inputKind, upload, readyFile, locked, isRunInFlight, chooseFile, removeFile, stopWaiting, transfer }: InputPanelProps) {
+export function InputPanel({ capabilities, inputKind, upload, readyFile, fileExpired, locked, isRunInFlight, chooseFile, removeFile, stopWaiting, transfer }: InputPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const dropRef = useRef<HTMLButtonElement>(null);
   const inputId = useId();
@@ -32,12 +34,12 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
   const displayedSize = upload.kind === 'ready' ? upload.file.size : selected ? upload.intent.file.size : 0;
   const imageInput = inputKind === 'IMAGE';
   const jsonEnabled = !imageInput && capabilities.jsonToCsv;
-  const sourceJson = selected && upload.kind !== 'ready' && /\.json$/i.test(upload.intent.file.name);
+  const sourceJson = jsonEnabled && selected && upload.kind !== 'ready' && /\.json$/i.test(upload.intent.file.name);
   const FileIcon = imageInput ? FileImage : FileSpreadsheet;
   const format = imageInput ? capabilities.imageFormats.join(' / ') : sourceJson ? 'JSON' : 'CSV';
-  const inputStatus = upload.kind === 'ready' ? readyFile ? 'Ready' : 'Expired'
+  const inputStatus = upload.kind === 'ready' ? readyFile ? 'Ready' : fileExpired ? 'Expired' : 'Unavailable'
     : upload.kind === 'uploading' ? upload.percent === null ? 'Uploading…' : `Uploading · ${upload.percent}%`
-    : upload.kind === 'checking' ? `Checking ${imageInput ? 'image' : sourceJson ? 'JSON for CSV conversion' : 'CSV'}…`
+    : upload.kind === 'checking' ? sourceJson ? 'Converting JSON to CSV…' : `Checking ${imageInput ? 'image' : 'CSV'}…`
     : upload.kind === 'looking-up' ? 'Checking upload receipt…' : 'Unavailable';
 
   function openPicker() {
@@ -113,11 +115,16 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
             </button>}
           </>
         )}
+        {upload.kind === 'ready' && upload.convertedFromJson && <Feedback as="p" className="muted launch-expiry" kind="status">
+          The server converted your JSON to CSV. The file size shown is for the CSV. Results are exported as CSV.
+        </Feedback>}
         {upload.kind === 'ready' && upload.file.image && <p className="muted launch-expiry">{imageDescription(upload.file.image)}</p>}
-        {upload.kind === 'ready' && upload.file.expiresAt !== null && <p className="muted launch-expiry">
-            {readyFile ? 'Available until' : 'Expired'} <time dateTime={new Date(upload.file.expiresAt).toISOString()}>
-              {new Date(upload.file.expiresAt).toLocaleString()}
-            </time>{!readyFile && '. Choose another file to run.'}
+        {upload.kind === 'ready' && (upload.file.expiresAt !== null || !readyFile) && <p className="muted launch-expiry">
+            {readyFile ? 'Available until' : fileExpired ? 'Input expired' : 'Input unavailable'}
+            {upload.file.expiresAt !== null && <> <time dateTime={new Date(upload.file.expiresAt).toISOString()}>
+              {fileDeadlineLabel(upload.file.expiresAt)}
+            </time></>}
+            {!readyFile && '. Choose another file to run.'}
           </p>}
       </section>
     </>

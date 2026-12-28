@@ -20,6 +20,7 @@ export interface LibraryActions {
   open: (workflow: WorkflowCard) => void
   action: (kind: LibraryAction, workflow: WorkflowCard) => void
   canManage: boolean
+  jsonToCsv: boolean
   canCopy: boolean
   canCopyArchived: boolean
   canHistory: boolean
@@ -80,7 +81,13 @@ function WorkflowMenu({ workflow, actions }: { workflow: WorkflowCard; actions: 
       {actions.canManage && actions.canCopy && Boolean(workflow.latest_version) && (!archived || actions.canCopyArchived) && <MenuItem disabled={mutating} onClick={() => select('copy')}><Copy size={17} aria-hidden="true" />Duplicate</MenuItem>}
       {actions.canManage && !archived && <MenuItem disabled={mutating} onClick={() => select('archive')}><Archive size={17} aria-hidden="true" />Archive</MenuItem>}
       {/* B2 acceptance uses the direct native filechooser; keep it in addition to the reference Play route. */}
-      {saved && <MenuItem onClick={() => select('run-file')}><Play size={17} aria-hidden="true" />Run with new file…</MenuItem>}
+      {saved && <MenuItem aria-label="Run with new file…" onClick={() => select('run-file')}><Play size={17} aria-hidden="true" />
+        <span>Run with new file…
+          {actions.jsonToCsv && workflow.summary?.input_kind !== 'IMAGE' && <small className="muted wf-json-note">
+            For CSV workflows, the server converts JSON to CSV. Results are CSV.
+          </small>}
+        </span>
+      </MenuItem>}
     </Menu>
   </>
 }

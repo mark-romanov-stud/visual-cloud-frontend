@@ -158,7 +158,7 @@ test('429 · upload recovery waits and retains its upload request key', options,
   await fileInput.setInputFiles(new URL('../fixtures/input-valid.csv', import.meta.url).pathname)
   await button(page, 'Check upload').waitFor()
   await fileInput.setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('not a CSV file') })
-  await page.getByRole('alert').filter({ hasText: 'Choose a file with the .csv extension.' }).waitFor()
+  await page.getByRole('alert').filter({ hasText: 'Choose a file with the .csv or .json extension.' }).waitFor()
   assert.equal(await button(page, 'Retry upload').count(), 0)
   assert.equal(await button(page, 'Check upload').count(), 0)
   assert.equal(keys.length, 3)

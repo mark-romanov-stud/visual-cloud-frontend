@@ -1005,6 +1005,8 @@ test('retention · skewed local clock cannot disable a valid input before servic
   await fileInput.setInputFiles(valid)
   await page.getByText('Approximate whole-workflow estimate').waitFor()
   assert.ok(await run.isEnabled())
+  const deadline=page.locator('.launch-expiry time')
+  assert.match(await deadline.textContent(),/ UTC$/)
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
   await page.getByText(/Choose another file to run/).waitFor()
   assert.ok(await run.isDisabled())
@@ -1014,4 +1016,25 @@ test('retention · skewed local clock cannot disable a valid input before servic
   assert.ok(await run.isEnabled())
   assert.equal(uploads,2)
   assert.equal(posts,0)
+})
+
+test('retention · expired request-key upload recovery requires replacement rather than replaying expired key', {timeout:20_000},async t=>{
+  const {page,fileInput,run}=await openLaunch(t)
+  let originalKey
+  let checks=0
+  await page.route('**/api/v1/uploads',route=>{
+    originalKey=uploadKey(route.request())
+    return route.abort()
+  })
+  await page.route('**/api/v1/uploads/by-request/*',route=>{
+    checks++
+    assert.ok(route.request().url().endsWith('/'+originalKey))
+    return route.fulfill({status:410,json:{error:{code:'UPLOAD_EXPIRED',message:'Expired',field_errors:[]}}})
+  })
+  await fileInput.setInputFiles(valid)
+  await page.getByText('This upload has expired. Choose another file to run.').waitFor()
+  assert.equal(checks,1)
+  assert.equal(await page.getByRole('button',{name:'Check upload'}).count(),0)
+  assert.equal(await page.getByRole('button',{name:'Retry upload'}).count(),0)
+  assert.ok(await run.isDisabled())
 })

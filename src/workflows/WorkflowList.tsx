@@ -2,6 +2,7 @@ import { Feedback, PageHeader, Panel, StructuralSkeleton, PendingIndicator } fro
 import { Button, IconButton, Tooltip, useMediaQuery } from '@mui/material'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Archive, LayoutGrid, List, Plus, Search } from 'lucide-react'
+import { historyAvailable } from '../history/availability'
 import { workflowHistoryPath } from '../history/model'
 import { ApiError, isMock } from '../api'
 import type { SessionCapabilities } from '../auth/session'
@@ -129,7 +130,7 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
         {actionError && <Feedback kind="alert">{actionError}</Feedback>}
         {views[breakpoint] === 'list' && search.trim() && loaded && visibleItems.length > 0 && <p className="wf-list-count" role="status">{visibleItems.length} {visibleItems.length === 1 ? 'workflow' : 'workflows'} {cursor !== null || isMock ? 'loaded' : 'found'}</p>}
         {visibleItems.length > 0 && <WorkflowLibraryItems items={visibleItems} layout={views[breakpoint]} actions={{
-          canManage: isMock || managementEnabled, canCopy: managementEnabled, canCopyArchived: managementEnabled, canHistory: capabilities.history, canPin: !isMock, loading: false, locked,
+          jsonToCsv: capabilities.jsonToCsv, canManage: isMock || managementEnabled, canCopy: managementEnabled, canCopyArchived: managementEnabled, canHistory: historyAvailable(capabilities), canPin: !isMock, loading: false, locked,
           edit: workflow => navigate('/workflows/' + encodeURIComponent(workflow.id) + '/edit'),
           open: workflow => workflow.latest_version && navigate(launchPath(workflow.id, workflow.latest_version.id)),
           action: (kind, workflow) => {
@@ -138,7 +139,7 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
             if (kind === 'history') {
               navigate(workflowHistoryPath(workflow.id))
             } else if (kind === 'run-file') {
-              if (workflow.latest_version) pickFileAndOpenLaunch(workflow.id, workflow.latest_version.id, navigate, capabilities)
+              if (workflow.latest_version) pickFileAndOpenLaunch(workflow.id, workflow.latest_version.id, navigate, capabilities, workflow.summary?.input_kind)
             } else if (kind === 'pin') {
               void togglePin(workflow).catch(failure => setActionError(failure instanceof ApiError && failure.status === 404
                 ? 'Workflow is unavailable.' : 'The pin could not be updated. The previous state has been restored.'))

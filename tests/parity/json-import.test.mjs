@@ -43,6 +43,34 @@ test('Actual local mock · JSON import stores CSV and binds original retry ident
   }
   assert.equal((await (await page.request.get(api('/uploads/by-request/'+key))).json()).id,dto.id)
   await page.goto(origin+'/workflows')
+  await page.getByRole('button',{name:'Actions for CSV price processing',exact:true}).click()
+  const csvMenu=page.getByRole('menuitem',{name:'Run with new file…',exact:true})
+  await csvMenu.getByText(/server converts JSON to CSV/).waitFor()
+  const csvPicker=page.waitForEvent('filechooser');await csvMenu.click()
+  const csvChoice=await csvPicker
+  const csvAccept=await csvChoice.element().getAttribute('accept')
+  assert.match(csvAccept,/\.json/);assert.doesNotMatch(csvAccept,/\.png/)
+  await csvChoice.setFiles([])
+  const session=await (await page.request.get(api('/auth/session'))).json()
+  if(session.capabilities.supported_input_kinds.includes('IMAGE')){
+    await page.getByRole('button',{name:'Actions for Image resize',exact:true}).click()
+    const imageMenu=page.getByRole('menuitem',{name:'Run with new file…',exact:true})
+    assert.equal(await imageMenu.getByText(/server converts JSON to CSV/).count(),0)
+    const imagePicker=page.waitForEvent('filechooser');await imageMenu.click()
+    const imageChoice=await imagePicker
+    const imageAccept=await imageChoice.element().getAttribute('accept')
+    assert.match(imageAccept,/\.png/);assert.doesNotMatch(imageAccept,/json|\.csv/)
+    await imageChoice.setFiles([])
+  }
+  await page.getByRole('button',{name:'New workflow',exact:true}).click()
+  const dialog=page.getByRole('dialog',{name:'New workflow',exact:true})
+  await dialog.getByText(/You can also upload JSON/).waitFor()
+  if(session.capabilities.supported_input_kinds.includes('IMAGE')){
+    await dialog.getByRole('combobox',{name:'Input format',exact:true}).click()
+    await page.getByRole('option',{name:'IMAGE',exact:true}).click()
+    assert.equal(await dialog.getByText(/You can also upload JSON/).count(),0)
+  }
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click()
   await page.getByRole('button',{name:'Open CSV price processing',exact:true}).click()
   const chooser=page.getByRole('button',{name:'Choose CSV or JSON',exact:true});await chooser.waitFor()
   const input=page.getByRole('region',{name:'Input file'}).locator('input[type=file]')
@@ -56,6 +84,7 @@ test('Actual local mock · JSON import stores CSV and binds original retry ident
   const converted=await response.json();assert.equal(converted.original_name,'prices.json.csv');assert.equal(converted.size_bytes,expected.length)
   const prediction=await forecast;assert.equal(prediction.status(),200);assert.equal((await prediction.json()).input_upload_id,converted.id)
   await page.getByText('prices.json.csv',{exact:true}).waitFor()
+  await page.getByText(/The server converted your JSON to CSV/).waitFor()
   await page.getByText('Approximate whole-workflow estimate').waitFor()
   assert.equal(await page.getByText('CSV · '+expected.length+' bytes',{exact:false}).count(),1)
   if(shots)await page.screenshot({path:shots+'/02-converted-ready.png'})

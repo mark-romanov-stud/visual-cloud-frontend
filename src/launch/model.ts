@@ -23,7 +23,7 @@ export type UploadState =
   | { kind: 'uploading'; intent: UploadIntent; percent: number | null }
   | { kind: 'checking' | 'looking-up'; intent: UploadIntent }
   | { kind: 'failed'; intent: UploadIntent; problem: Problem; recovery?: Recovery }
-  | { kind: 'ready'; file: UploadedFile };
+  | { kind: 'ready'; file: UploadedFile; convertedFromJson: boolean };
 
 export type ForecastState =
   | { kind: 'empty' | 'loading' }

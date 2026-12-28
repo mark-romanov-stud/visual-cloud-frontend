@@ -151,7 +151,25 @@ test('FVA catalogue geometry, shared graph semantics, and phone view focus stay 
   for(const [width,height] of [[1440,900],[834,1194],[690,900],[390,844],[320,640]]){
     await page.setViewportSize({width,height})
     const grid=page.getByRole('button',{name:'Grid view',exact:true})
-    if(await grid.getAttribute('aria-pressed')!=='true') await grid.click()
+    const list=page.getByRole('button',{name:'List view',exact:true})
+    // Wait for React's breakpoint state to catch up with the viewport. The
+    // selected phone view is deliberately clipped; the alternate button is the
+    // visible touch target. Do not click a transient stale desktop selection.
+    await page.waitForFunction(phone=>{
+      const selected=document.querySelector('.wf-view-controls button[aria-pressed="true"]')
+      return selected?.tabIndex===(phone?-1:0)
+    },width<690)
+    if(await grid.getAttribute('aria-pressed')==='true' && width<690){
+      const size=await list.boundingBox()
+      assert.ok(size.width>=44&&size.height>=44)
+      await list.click()
+      await page.waitForFunction(()=>document.querySelector('[aria-label="List view"]')?.getAttribute('aria-pressed')==='true')
+    }
+    if(await grid.getAttribute('aria-pressed')!=='true'){
+      if(width<690){const size=await grid.boundingBox();assert.ok(size.width>=44&&size.height>=44)}
+      await grid.click()
+    }
+    assert.equal(await grid.getAttribute('aria-pressed'),'true')
     const article=page.getByRole('article',{name:'Orders',exact:true})
     await article.getByRole('img',{name:'Operations: validate, filter, filter, export'}).waitFor()
     assert.equal(await article.locator('header').getByRole('button',{name:'Actions for Orders'}).count(),1)
@@ -162,7 +180,6 @@ test('FVA catalogue geometry, shared graph semantics, and phone view focus stay 
     assert.ok(dimensions.scrollWidth<=dimensions.viewport+1,JSON.stringify(dimensions))
     const [search,sort,view]=dimensions.controls
     assert.ok(search.x+search.width<=sort.x+1 && sort.x+sort.width<=view.x+1,JSON.stringify(dimensions))
-    const list=page.getByRole('button',{name:'List view',exact:true})
     if(width<690){await list.focus();await page.keyboard.press('Enter')}
     else await list.click()
     await row(page,'Orders').waitFor()

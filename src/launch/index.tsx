@@ -11,13 +11,13 @@ import { useRetryDeadline } from '../shared/recovery/retry-after';
 import './launch.css';
 
 export function Launch(props: LaunchOptions) {
-  return <LaunchScreen key={`${props.ownerId}/${props.workflowId}/${props.versionId}`} {...props} />;
+  return <LaunchScreen key={`${props.ownerId}/${props.workflowId}/${props.versionId}/${props.capabilities.jsonToCsv}`} {...props} />;
 }
 
 function LaunchScreen(props: LaunchOptions) {
   const { workflowId, navigate, capabilities } = props;
   const { workflow, retryWorkflow, upload, chooseFile, removeFile, transfer, stopWaiting, isRunInFlight,
-    readyFile, forecast, forecastResult, currentForecast, alternative, refreshForecast,
+    readyFile, fileExpired, forecast, forecastResult, currentForecast, alternative, refreshForecast,
     priority, setPriority, locked, canRun, confirmRun, notice, run, launch } = useLaunchController(props);
   const workflowRetryBlocked = useRetryDeadline(workflow.kind === 'failed' ? workflow.problem.retryAt : undefined);
 
@@ -51,7 +51,7 @@ function LaunchScreen(props: LaunchOptions) {
         <div className="launch-core">
           <SavedWorkflowPanel workflow={workflow} />
           <InputPanel inputKind={workflow.inputKind}
-            {...{ capabilities, upload, readyFile, locked, isRunInFlight, chooseFile, removeFile, stopWaiting, transfer }} />
+            {...{ capabilities, upload, readyFile, fileExpired, locked, isRunInFlight, chooseFile, removeFile, stopWaiting, transfer }} />
           <RunSettingsPanel
             {...{ priority, setPriority, currentForecast, locked, canRun, confirmRun,
               readyFile, forecast, forecastResult, alternative, refreshForecast, notice, run, launch }} />

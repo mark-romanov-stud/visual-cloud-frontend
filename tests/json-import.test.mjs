@@ -19,6 +19,10 @@ async function open(t,flag){
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'})
   const uploads=[],lookups=[],forecasts=[],unexpected=[]
   let behavior='accept'
+  const late=Promise.withResolvers()
+  const firstStarted=Promise.withResolvers()
+  const lateFinished=Promise.withResolvers()
+  t.after(()=>late.resolve())
   await page.context().route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url()),p=u.pathname,m=req.method()
     if(!p.startsWith('/api/v1/'))return u.origin===origin?route.continue():route.abort()
@@ -40,6 +44,7 @@ async function open(t,flag){
       if(behavior==='invalid')return error('INVALID_JSON',422)
       if(behavior==='too-large')return error('UPLOAD_TOO_LARGE',413)
       if(behavior==='lost'){behavior='accept';return route.abort()}
+      if(behavior==='late'){behavior='accept';firstStarted.resolve();await late.promise;return reply({...dto,id:'late-upload',original_name:'old.json.csv'},201).catch(()=>{}).finally(lateFinished.resolve)}
       return reply(dto,201)
     }
     if(p.startsWith('/api/v1/uploads/by-request/')){lookups.push(p.split('/').at(-1));return error('RESOURCE_UNAVAILABLE',404)}
@@ -52,7 +57,7 @@ async function open(t,flag){
   })
   await page.goto(origin+path)
   await page.getByRole('heading',{name:'Input file'}).waitFor()
-  return {page,input:page.getByRole('region',{name:'Input file'}).locator('input[type=file]'),uploads,lookups,forecasts,unexpected,setBehavior:next=>{behavior=next}}
+  return {page,input:page.getByRole('region',{name:'Input file'}).locator('input[type=file]'),uploads,lookups,forecasts,unexpected,setBehavior:next=>{behavior=next},firstStarted:firstStarted.promise,releaseLate:late.resolve,lateFinished:lateFinished.promise}
 }
 
 test('Connected JSON import stays disabled for absent, false, and nonboolean capability',async t=>{
@@ -77,13 +82,14 @@ test('Connected JSON import sends raw bytes, handles 422/413, and retries origin
   await page.getByRole('alert').getByText(/nonempty JSON array/).waitFor()
   assert.equal(uploads.length,1);assert.deepEqual(uploads[0].bytes,raw);assert.equal(forecasts.length,0);assert.ok(await run.isDisabled())
   setBehavior('too-large');await load()
-  await page.getByRole('alert').getByText('The file exceeds the maximum upload size.',{exact:true}).waitFor()
+  await page.getByRole('alert').getByText('The JSON file or the converted CSV exceeds the upload limit. Choose a smaller file.',{exact:true}).waitFor()
   assert.equal(uploads.length,2);assert.equal(forecasts.length,0);assert.ok(await run.isDisabled())
   setBehavior('lost');await load()
   const retry=page.getByRole('button',{name:'Retry upload',exact:true});await retry.waitFor()
   assert.deepEqual(lookups,[uploads[2].key]);assert.equal(forecasts.length,0)
   await retry.click()
   await page.getByText('prices.json.csv',{exact:true}).waitFor()
+  await page.getByText(/The server converted your JSON to CSV/).waitFor()
   await page.getByText('Approximate whole-workflow estimate').waitFor()
   assert.equal(uploads.length,4)
   assert.deepEqual(uploads[2],uploads[3]);assert.equal(uploads[3].name,'prices.JSON');assert.deepEqual(uploads[3].bytes,raw)
@@ -91,4 +97,23 @@ test('Connected JSON import sends raw bytes, handles 422/413, and retries origin
   await page.getByText('CSV · '+converted.length+' bytes',{exact:false}).waitFor()
   assert.ok(await run.isEnabled())
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+})
+
+test('Replacing JSON while its upload is in flight rejects late receipts and never labels a CSV as converted JSON',{timeout:25_000},async t=>{
+  const {page,input,uploads,forecasts,setBehavior,firstStarted,releaseLate,lateFinished}=await open(t,true)
+  setBehavior('late')
+  await input.setInputFiles({name:'old.json',mimeType:'application/json',buffer:raw})
+  await firstStarted
+  assert.ok(await page.getByRole('button',{name:'Run workflow'}).isDisabled())
+  await input.setInputFiles({name:'prices.json.csv',mimeType:'text/csv',buffer:converted})
+  await page.getByText('prices.json.csv',{exact:true}).waitFor()
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  releaseLate()
+  await lateFinished
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)))
+  assert.equal(uploads.length,2)
+  assert.deepEqual(forecasts,[{input_upload_id:dto.id}])
+  assert.equal(await page.getByText(/The server converted your JSON/).count(),0)
+  assert.equal(await page.getByText('old.json.csv',{exact:true}).count(),0)
+  assert.ok(await page.getByRole('button',{name:'Run workflow'}).isEnabled())
 })

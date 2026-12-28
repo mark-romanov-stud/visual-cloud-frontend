@@ -35,12 +35,21 @@ export function useFileRetention(id: string | null, expiry: number | null, avail
   const clockRevision = useServerClockRevision();
   const [, tick] = useState(0);
   const [disposition, setDisposition] = useState<{ id: string; status: RetentionStatus } | null>(null);
+  const dispositionRef = useRef(disposition);
   const active = useRef<{ id: string | null; expiry: number | null; available: boolean }>({ id, expiry, available });
   const request = useRef<{ id: string; controller: AbortController; promise: Promise<RetentionStatus> } | null>(null);
   const checkedBoundary = useRef('');
   const checkedAt = useRef(-Infinity);
   const checkedGeneration = useRef(fileServerClock.getGeneration());
   const current = disposition?.id === id ? disposition.status : 'unknown';
+  const readStatus = useCallback((): RetentionStatus => {
+    const file = active.current;
+    const known = dispositionRef.current;
+    const estimate = fileServerClock.now();
+    if (known?.id === file.id && (known.status === 'expired' || known.status === 'unavailable')) return known.status;
+    if (file.expiry !== null && estimate !== null && estimate >= file.expiry) return 'expired';
+    return known?.id === file.id ? known.status : 'unknown';
+  }, []);
   const now = fileServerClock.now();
   const expired = current === 'expired' || (expiry !== null && now !== null && now >= expiry);
   const unavailable = expired || current === 'unavailable';
@@ -61,8 +70,11 @@ export function useFileRetention(id: string | null, expiry: number | null, avail
     const promise = readAvailability(currentId, controller.signal).then(status => {
       if (!controller.signal.aborted && active.current.id === currentId) {
         checkedAt.current = performance.now();
-        setDisposition(previous => previous?.id === currentId &&
-          (previous.status === 'expired' || previous.status === 'unavailable') ? previous : { id: currentId, status });
+        const previous = dispositionRef.current;
+        if (!(previous?.id === currentId && (previous.status === 'expired' || previous.status === 'unavailable'))) {
+          dispositionRef.current = { id: currentId, status };
+          setDisposition(dispositionRef.current);
+        }
       }
       return status;
     }).catch(() => 'unknown' as const).finally(() => {
@@ -87,7 +99,10 @@ export function useFileRetention(id: string | null, expiry: number | null, avail
       if (serverNow !== null) {
         const remaining = expiry! - serverNow;
         if (remaining <= 0) {
-          setDisposition(previous => previous?.id === id && previous.status === 'expired' ? previous : { id: id!, status: 'expired' });
+          if (dispositionRef.current?.id !== id || dispositionRef.current.status !== 'expired') {
+            dispositionRef.current = { id: id!, status: 'expired' };
+            setDisposition(dispositionRef.current);
+          }
           if (checkedBoundary.current !== key) {
             checkedBoundary.current = key;
             void check();
@@ -107,5 +122,5 @@ export function useFileRetention(id: string | null, expiry: number | null, avail
     return () => { stopped = true; window.clearTimeout(timer); };
   }, [id, expiry, available, current, clockRevision, check]);
 
-  return { expired, unavailable, check, status: current };
+  return { expired, unavailable, check, status: current, readStatus };
 }

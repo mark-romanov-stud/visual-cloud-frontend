@@ -91,6 +91,7 @@ export function useLaunchController({ ownerId, workflowId, versionId, navigate, 
 
   function confirmRun() {
     if (!canRun || !readyFile || !currentForecast) return;
+    if (['expired', 'unavailable'].includes(retention.readStatus())) return;
     const currentTime = fileServerClock.now();
     if (currentTime !== null && !eligibleAfter(readyFile.expiresAt, currentTime)) {
       setClock(currentTime);
@@ -114,7 +115,7 @@ export function useLaunchController({ ownerId, workflowId, versionId, navigate, 
 
   return {
     workflow, retryWorkflow, upload, chooseFile, removeFile, transfer, stopWaiting, isRunInFlight,
-    readyFile, forecast, forecastResult, currentForecast, alternative, refreshForecast,
+    readyFile, fileExpired: retention.expired, forecast, forecastResult, currentForecast, alternative, refreshForecast,
     priority, setPriority, locked, canRun, confirmRun, notice, run, launch,
   };
 }

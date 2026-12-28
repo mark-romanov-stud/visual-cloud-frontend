@@ -4,8 +4,9 @@ import Button from '@mui/material/Button';
 import { Download, Eye, File, Table2, Image as ImageIcon } from 'lucide-react';
 import { imageDescription } from '../contracts/capabilities';
 import { type RunArtifact, type RunSnapshot, type RunUpload } from './model';
-import { dateLabel, sizeLabel } from './presentation';
+import { sizeLabel } from './presentation';
 import { FilePreviewDialog, InlineFilePreview } from './FilePreviewDialog';
+import { fileDeadlineLabel } from '../retention/deadline-label';
 import { useFileActions } from './use-file-actions';
 
 export function FileDownload({ file, onUnavailable }: { file: RunUpload; onUnavailable?: () => void }) {
@@ -27,7 +28,8 @@ export function FileDownload({ file, onUnavailable }: { file: RunUpload; onUnava
   }
   return <div ref={shell} className="run-file-shell" tabIndex={-1} role="group" aria-label={`File ${file.name}`}>
     <FileCard className="run-file-row" copyClassName="run-file-label" label={file.name} icon={<Icon size={24} />}
-      metadata={`${file.image ? imageDescription(file.image) : csv ? "CSV" : file.media} · ${sizeLabel(file.bytes)}${file.expiresAt ? ` · Expires ${dateLabel(file.expiresAt)}` : ''}`}
+      metadata={<>{file.image ? imageDescription(file.image) : csv ? "CSV" : file.media} · {sizeLabel(file.bytes)}
+        {file.expiresAt && <> · Expires <time dateTime={file.expiresAt}>{fileDeadlineLabel(file.expiresAt)}</time></>}</>}
       note={<>
         {unavailableReason && <div className="run-file-note" role="status">{unavailableReason}</div>}
         {failure && <Feedback kind="alert" as="div" className="run-file-note">{failure}</Feedback>}

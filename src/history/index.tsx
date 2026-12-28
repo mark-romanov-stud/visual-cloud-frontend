@@ -37,14 +37,14 @@ export default function History({ userId, workflowId, navigate }: {
       Array.isArray(saved.trail) && saved.trail.every((item: unknown) => typeof item === 'string') ? saved.trail : []
   })
   const [attempt, setAttempt] = useState(0)
-  const [read, setRead] = useState<{ phase: 'loading' | 'error' | 'ready' | 'unavailable'; workflow?: Workflow; page?: RunHistoryPage }>({ phase: 'loading' })
+  const [read, setRead] = useState<{ phase: 'loading' | 'error' | 'retry' | 'ready' | 'unavailable'; workflow?: Workflow; page?: RunHistoryPage; cursor?: string }>({ phase: 'loading' })
   const [message, setMessage] = useState('')
   const invalidQuery = historyQueryError(query)
   const invalidFields = historyQueryError(fields)
 
   useEffect(() => {
     const controller = new AbortController()
-    setRead({ phase: 'loading' })
+    setRead(previous => invalidQuery ? { phase: 'loading' } : {...previous, phase: 'loading'})
     if (invalidQuery) return () => controller.abort()
     void Promise.all([getWorkflow(workflowId, controller.signal), listWorkflowRuns(workflowId, query.cursor, controller.signal)])
       .then(([workflow, page]) => {
@@ -53,10 +53,14 @@ export default function History({ userId, workflowId, navigate }: {
           (page.items.length === 0 || page.next_cursor === query.cursor || trail.includes(page.next_cursor)))) {
           throw Error('Invalid history page.')
         }
-        setRead({ phase: 'ready', workflow, page })
+        setRead({ phase: 'ready', workflow, page, cursor: query.cursor })
       }).catch(failure => {
         if (controller.signal.aborted) return
-        setRead({ phase: failure instanceof ApiError && (failure.status === 404 || failure.status === 403) ? 'unavailable' : 'error' })
+        if (failure instanceof ApiError && failure.status === 503) {
+          setRead(previous => ({ ...previous, phase: 'retry' }))
+        } else {
+          setRead({ phase: failure instanceof ApiError && (failure.status === 404 || failure.status === 403) ? 'unavailable' : 'error' })
+        }
       })
     return () => controller.abort()
   }, [workflowId, userId, query.cursor, attempt, invalidQuery, trail])
@@ -89,9 +93,15 @@ export default function History({ userId, workflowId, navigate }: {
   function openRun(event: MouseEvent<HTMLAnchorElement>, item: HistoryItem) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    history.replaceState({ ...history.state, historyPaging: { ownerId: userId, workflowId, filterKey: filterKey(query), trail, focusRunId: item.run_id } }, '')
+    // A failed next-page request may still show the last confirmed page.
+    // Return to the displayed cursor, not the failed request's cursor.
+    const displayedCursor = read.cursor ?? query.cursor
+    const displayedQuery = {...query, cursor: displayedCursor}
+    const displayedTrail = displayedCursor === query.cursor ? trail : trail.at(-1) === displayedCursor ? trail.slice(0,-1) : []
+    const returnTo = workflowHistoryPath(workflowId) + historySearch(displayedQuery)
+    history.replaceState({ ...history.state, historyPaging: { ownerId: userId, workflowId, filterKey: filterKey(displayedQuery), trail:displayedTrail, focusRunId: item.run_id } }, '', returnTo)
     navigate('/runs/' + encodeURIComponent(item.run_id), false, { workflowHistory: {
-      ownerId: userId, workflowId, runId: item.run_id, returnTo: location.pathname + location.search,
+      ownerId: userId, workflowId, runId: item.run_id, returnTo,
       index: history.state?.vcpNavigationIndex ?? 0,
     } })
   }
@@ -99,7 +109,9 @@ export default function History({ userId, workflowId, navigate }: {
     return <a href={'/runs/' + encodeURIComponent(item.run_id)} aria-label={'Open run ' + item.run_id} title={item.run_id}
       onClick={event => openRun(event, item)}>{shortId(item.run_id)}</a>
   }
-  const loaded = read.phase === 'ready' ? read.page?.items ?? [] : []
+  const loaded = read.page?.items ?? []
+  const retained = read.phase !== 'ready' && Boolean(read.page)
+  const failureLabel = (item: HistoryItem) => item.failure ? [item.failure.operation, item.failure.category, item.failure.safe_message].filter(Boolean).join(' · ') : ''
   const rows = filterHistoryPage(loaded,query)
   const filtered = Boolean(query.status || query.from || query.to)
 
@@ -124,12 +136,12 @@ export default function History({ userId, workflowId, navigate }: {
     {invalidQuery && query.cursor && <Button size="small" onClick={() => updateQuery({ ...query, cursor: '' }, [])}>Back to first page</Button>}
     {!invalidQuery && read.phase === 'loading' && <StructuralSkeleton label="Loading run history…" variant="list" rows={4} />}
     {read.phase === 'unavailable' && <Panel className="history-state"><h2>Workflow unavailable</h2><p className="muted">This workflow could not be opened.</p></Panel>}
-    {read.phase === 'error' && <Panel className="history-state"><Feedback kind="alert">Could not load run history.</Feedback>
+    {(read.phase === 'error' || read.phase === 'retry') && <Panel className="history-state"><Feedback kind="alert">Could not load run history.{retained ? ' Showing the last confirmed page.' : ''}</Feedback>
       <Button variant="outlined" size="small" onClick={() => setAttempt(value => value + 1)}>Retry</Button>
       {query.cursor && <Button size="small" onClick={() => updateQuery({ ...query, cursor: '' }, [])}>Back to first page</Button>}
     </Panel>}
-    {read.phase === 'ready' && <>
-      <div className="history-page-tools"><Button size="small" variant="outlined" onClick={() => query.cursor ? updateQuery({...query,cursor:''},[]) : setAttempt(value=>value+1)}>Refresh history</Button></div>
+    {(read.phase === 'ready' || retained) && <>
+      <div className="history-page-tools"><Button size="small" variant="outlined" disabled={retained} onClick={() => query.cursor ? updateQuery({...query,cursor:''},[]) : setAttempt(value=>value+1)}>Refresh history</Button></div>
       {rows.length ? <Panel className="history-results">
         <ul className="history-cards" aria-label="Run history">{rows.map(item => <li className="history-card" key={item.run_id}>
           <div className="history-card-top"><RunLink item={item} /><RunStatus value={item.status} /></div>
@@ -139,20 +151,20 @@ export default function History({ userId, workflowId, navigate }: {
             <div><dt>Accepted</dt><dd><Time value={item.accepted_at} /></dd></div>
             <div><dt>Started</dt><dd><Time value={item.started_at} /></dd></div>
             <div><dt>Finished</dt><dd><Time value={item.finished_at} /></dd></div>
-            <div><dt>Environments</dt><dd><Environments item={item} /></dd></div>
+            <div><dt>Selected environments</dt><dd><Environments item={item} /></dd></div>
             <div><dt>Steps</dt><dd>{item.steps.length} steps</dd></div>
-            {item.failure && <div className="history-failure"><dt>Failure</dt><dd>{item.failure.safe_message}</dd></div>}
+            {item.failure && <div className="history-failure"><dt>Failure</dt><dd>{failureLabel(item)}</dd></div>}
           </dl>
         </li>)}</ul>
         <table className="history-table" aria-label="Run history"><thead><tr>
-          <th scope="col">Run</th><th scope="col">Status</th><th scope="col">Version</th><th scope="col">Accepted / started / finished</th><th scope="col">Execution</th><th scope="col">Steps / failure</th>
+          <th scope="col">Run</th><th scope="col">Status</th><th scope="col">Version</th><th scope="col">Accepted / started / finished</th><th scope="col">Priority / selected environments</th><th scope="col">Steps / failure</th>
         </tr></thead><tbody>{rows.map(item => <tr key={item.run_id}>
           <th scope="row"><RunLink item={item} /></th><td><RunStatus value={item.status} /></td><td title={item.workflow_version_id}>v{item.workflow_version}</td>
           <td><Time value={item.accepted_at} /><span className="history-secondary"><Time value={item.started_at} /></span><span className="history-secondary"><Time value={item.finished_at} /></span></td>
-          <td>{readablePriority(item.priority)}<span className="history-secondary"><Environments item={item} /></span></td><td>{item.steps.length} steps{item.failure && <span className="history-secondary history-failure">{item.failure.safe_message}</span>}</td>
+          <td>{readablePriority(item.priority)}<span className="history-secondary"><Environments item={item} /></span></td><td>{item.steps.length} steps{item.failure && <span className="history-secondary history-failure">{failureLabel(item)}</span>}</td>
         </tr>)}</tbody></table>
       </Panel> : <Panel className="history-state"><Feedback kind="status">{filtered ? 'No runs match these filters on this page.' : query.cursor ? 'No runs on this page.' : 'No runs yet.'}</Feedback></Panel>}
-      {(query.cursor || read.page?.next_cursor) && <nav className="history-pagination" aria-label="History pages">
+      {!retained && (query.cursor || read.page?.next_cursor) && <nav className="history-pagination" aria-label="History pages">
         {trail.length > 0 ? <Button size="small" variant="outlined" onClick={() => updateQuery({ ...query, cursor: trail.at(-1) ?? '' }, trail.slice(0, -1))}>Previous page</Button>
           : query.cursor && <Button size="small" onClick={() => updateQuery({ ...query, cursor: '' }, [])}>Back to first page</Button>}
         <Feedback kind="status" as="span">{filtered ? `${rows.length} of ${loaded.length} runs on this page` : `${loaded.length} ${loaded.length === 1 ? 'run' : 'runs'} on this page`}</Feedback>

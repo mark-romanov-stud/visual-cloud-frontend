@@ -14,9 +14,11 @@ availability: opening the exact run retrieves its authoritative snapshot.
 History is available for owned active and archived workflows; copies have
 independent empty history.
 
-Connected mode uses the literal advertised session capability `history`.
-Staging route availability was verified but its session still advertises
-`history:false`; do not infer availability from a successful probe.
+Connected mode requires the literal advertised session capability
+`history: true`. Backend PR12 (5f9a972) corrects the staging Auth flag;
+re-login to obtain the updated session. Management support does not imply
+History availability. A 503 retains the last confirmed owner-scoped page
+and offers a retry; 401/403/404 do not retain private rows.
 Modern local mock advertises the capability and executes actual synthetic
 successful and failed CSV seed runs for the demo owner, with genuine
 local artifacts. All subsequently accepted local runs also appear.
@@ -31,4 +33,4 @@ workaround is used.
 
 Run the modern browser checks against local `npm run dev:mock`:
 `VCP_MOCK_PARITY_URL=http://127.0.0.1:5173 node --test tests/parity/history.test.mjs`.
-Connected flag tests use the separate local HTTP fixture origin.
+Connected compatibility tests use the separate local HTTP fixture origin.

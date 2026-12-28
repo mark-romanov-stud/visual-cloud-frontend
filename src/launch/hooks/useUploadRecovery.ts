@@ -23,11 +23,12 @@ export function useUploadRecovery(updateClock: (time: number) => void, refreshFo
     const controller = new AbortController();
     controllerRef.current = controller;
     const { signal } = controller;
+    const sourceJson = intent.kind === 'CSV' && /\.json$/i.test(intent.file.name);
     const complete = (file: UploadedFile) => {
       if (signal.aborted) return;
       const serverNow = fileServerClock.now();
       updateClock(serverNow ?? Date.now());
-      setUpload({ kind: 'ready', file });
+      setUpload({ kind: 'ready', file, convertedFromJson: sourceJson });
       if (serverNow === null || eligibleAfter(file.expiresAt, serverNow)) void refreshForecast(file);
     };
     const lookup = async () => {
@@ -40,7 +41,9 @@ export function useUploadRecovery(updateClock: (time: number) => void, refreshFo
         const retryAt = retry.pause(error);
         const problem = { ...apiProblem(error, 'Upload confirmation is unavailable. Check again before retrying.'), retryAt };
         if (retryAt !== undefined) throttledProblem.current = problem;
-        if (error instanceof ApiError && error.status === 404) {
+        if (error instanceof ApiError && error.status === 410) {
+          setUpload({ kind: 'failed', intent, problem: { message: 'This upload has expired. Choose another file to run.' } });
+        } else if (error instanceof ApiError && error.status === 404) {
           setUpload({
             kind: 'failed', intent, recovery: 'send',
             problem: { message: 'Upload was not confirmed. Retry this upload to continue.' },
@@ -77,7 +80,15 @@ export function useUploadRecovery(updateClock: (time: number) => void, refreshFo
         return;
       }
       if (ambiguous(error)) await lookup();
-      else setUpload({ kind: 'failed', intent, problem: apiProblem(error, intent.kind === 'IMAGE' ? 'The image could not be uploaded.' : /\.json$/i.test(intent.file.name) ? 'The JSON could not be converted to CSV.' : 'The CSV could not be uploaded.') });
+      else {
+        const problem = error instanceof ApiError && error.status === 410
+          ? { message: 'This upload has expired. Choose another file to run.' }
+          : apiProblem(error, intent.kind === 'IMAGE' ? 'The image could not be uploaded.' : sourceJson ? 'The JSON could not be converted to CSV.' : 'The CSV could not be uploaded.');
+        if (sourceJson && error instanceof ApiError && error.status === 413) {
+          problem.message = 'The JSON file or the converted CSV exceeds the upload limit. Choose a smaller file.';
+        }
+        setUpload({ kind: 'failed', intent, problem });
+      }
     }
   }
 

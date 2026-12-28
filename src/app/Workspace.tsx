@@ -7,6 +7,7 @@ import { FocusedWorkspaceContext } from './FocusedWorkspaceSlot'
 import { WorkspaceNavigation } from './WorkspaceNavigation'
 import { WorkflowLibraryProvider } from '../workflows/WorkflowLibraryProvider'
 import { move, requestNavigation } from './location'
+import { historyAvailable } from '../history/availability'
 import { resolveWorkspaceRoute, WorkspaceRouteView } from './routes'
 
 export function Workspace({ session, path, signOut, updateProfile }: {
@@ -16,7 +17,7 @@ export function Workspace({ session, path, signOut, updateProfile }: {
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
   const [acceptedRunId, setAcceptedRunId] = useState<string | null>(null)
-  const route = resolveWorkspaceRoute(path,session.capabilities.history)
+  const route = resolveWorkspaceRoute(path,historyAvailable(session.capabilities))
   const research = route.kind === 'research'
   const focused = route.kind === 'editor' || route.kind === 'launch' || route.kind === 'run'
   const integratedMenu = focused

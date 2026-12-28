@@ -93,13 +93,20 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
       : (error.code === 'UPLOAD_EXPIRED' || error.status === 410) ? 'File expired.' : 'File unavailable.', error.status !== 401);
   }
 
+  function revokeIfUnavailable() {
+    const status = retention.readStatus();
+    if (status === 'expired' || status === 'unavailable' ||
+      fileAction(latest.current.file.previewMetadata, fileServerClock.now()) === 'unavailable') {
+      markUnavailable(unavailableLabel(latest.current.file, status === 'expired'));
+      return true;
+    }
+    return false;
+  }
+
   async function download() {
     if (downloadRequest.current || previewRequest.current || revokedRef.current || retry.isBlocked()) return;
     const requested = latest.current.file;
-    if (fileAction(requested.previewMetadata, fileServerClock.now()) === 'unavailable') {
-      markUnavailable(unavailableLabel(requested));
-      return;
-    }
+    if (revokeIfUnavailable()) return;
     const controller = new AbortController();
     downloadRequest.current = controller;
     setFailure(null);
@@ -107,10 +114,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
     try {
       const blob = await api.download(`/uploads/${encodeURIComponent(requested.id)}/download`, controller.signal);
       if (controller.signal.aborted) return;
-      if (fileAction(latest.current.file.previewMetadata, fileServerClock.now()) === 'unavailable') {
-        markUnavailable(unavailableLabel(latest.current.file));
-        return;
-      }
+      if (revokeIfUnavailable()) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -132,10 +136,7 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
   async function openPreview() {
     if (previewRequest.current || downloadRequest.current || revokedRef.current || previewDisabled || retry.isBlocked()) return;
     const requested = latest.current.file;
-    if (fileAction(requested.previewMetadata, fileServerClock.now()) === 'unavailable') {
-      markUnavailable(unavailableLabel(requested));
-      return;
-    }
+    if (revokeIfUnavailable()) return;
     if (!previewAllowed(requested) || requested.previewMetadata.size_bytes === null) return;
     const controller = new AbortController();
     previewRequest.current = controller;
@@ -145,18 +146,18 @@ export function useFileActions(file: RunUpload, onUnavailable?: () => void) {
       const blob = await api.download(`/uploads/${encodeURIComponent(requested.id)}/download`, controller.signal,
         requested.previewMetadata.size_bytes);
       controller.signal.throwIfAborted();
+      if (revokeIfUnavailable()) return;
       if (!previewAllowed(latest.current.file)) {
-        if (fileAction(latest.current.file.previewMetadata, fileServerClock.now()) === 'unavailable') markUnavailable(unavailableLabel(latest.current.file));
-        else closePreview();
+        closePreview();
         return;
       }
       const payload = await decodePreview(blob, requested.previewMetadata, controller.signal, fileServerClock.now());
       // Decode (including raster inspection) may have taken time. Recheck
       // expiry and availability again before publishing any visible content.
       controller.signal.throwIfAborted();
+      if (revokeIfUnavailable()) return;
       if (!previewAllowed(latest.current.file)) {
-        if (fileAction(latest.current.file.previewMetadata, fileServerClock.now()) === 'unavailable') markUnavailable(unavailableLabel(latest.current.file));
-        else closePreview();
+        closePreview();
         return;
       }
       if (payload.kind === 'csv') setPreview(payload);

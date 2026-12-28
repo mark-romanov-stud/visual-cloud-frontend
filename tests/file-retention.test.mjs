@@ -75,3 +75,8 @@ test('modern loopback HTTP exposes retention deadline and clock on upload/recove
   assert.equal(missing.status,404)
   assert.ok(Number(missing.headers.get('x-server-time-ms'))>=sample)
 })
+
+test('file deadline label renders exact UTC including subsecond precision regardless of local timezone',async()=>{
+  const {fileDeadlineLabel}=await import('../src/retention/deadline-label.ts')
+  assert.equal(fileDeadlineLabel('2026-12-28T07:21:30.625+03:00'),'2026-12-28 04:21:30.625 UTC')
+})

@@ -352,3 +352,46 @@ test('missing clock header does not disable from device skew; only server 410 re
   assert.ok(metadataReads>=1)
   assert.equal(await page.getByRole('button',{name:'Download no-clock.csv'}).count(),0)
 })
+
+test('retention · metadata 410 cannot publish a late successful preview body without a clock header', {timeout:20_000},async t=>{
+  const file=artifact('revoked-while-loading.csv',csv.length,{expires_at:new Date(Date.now()+60_000).toISOString()})
+  const {page,open}=await setup(t,[file],{clockHeader:false,skewMs:90*86400000})
+  const downloadStarted=Promise.withResolvers(), releaseDownload=Promise.withResolvers()
+  t.after(()=>releaseDownload.resolve())
+  let revoked=false
+  await page.route('**/api/v1/uploads/'+file.upload.id,route=>revoked
+    ? route.fulfill({status:410,json:{error:{code:'UPLOAD_EXPIRED',message:'File expired.',field_errors:[]}}})
+    : route.fulfill({json:file.upload}))
+  await page.route('**/api/v1/uploads/*/download',async route=>{
+    downloadStarted.resolve()
+    await releaseDownload.promise
+    await route.fulfill({body:csv,contentType:'text/csv'}).catch(()=>{})
+  })
+  await open()
+  await page.getByRole('button',{name:'Preview revoked-while-loading.csv'}).click()
+  await downloadStarted.promise
+  revoked=true
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+  await page.getByText('File expired.',{exact:true}).waitFor()
+  releaseDownload.resolve()
+  assert.equal(await page.getByRole('region',{name:'Preview revoked-while-loading.csv'}).count(),0)
+  assert.equal(await page.getByRole('button',{name:'Download revoked-while-loading.csv'}).count(),0)
+})
+
+test('retention labels historical explicit expired input even without a deadline and renders output deadline in UTC',async t=>{
+  const expiry=new Date(Date.now()+60_000).toISOString()
+  const file=artifact('utc-output.csv',csv.length,{expires_at:expiry})
+  const {page,snapshot,open}=await setup(t,[file])
+  Object.assign(snapshot.input,{expires_at:null,state:'EXPIRED',availability:{can_download:false,reason:'UPLOAD_EXPIRED'}})
+  await open()
+  await page.getByText('Run details',{exact:true}).click()
+  const details=page.locator('.run-summary-details')
+  await details.getByText('Input expired',{exact:true}).waitFor()
+  await details.getByText('No deadline recorded',{exact:true}).waitFor()
+  const output=page.getByRole('group',{name:'File utc-output.csv'})
+  const time=output.locator('time')
+  assert.equal(await time.getAttribute('datetime'),expiry)
+  assert.equal(await time.textContent(),expiry.replace('T',' ').replace('Z',' UTC'))
+  assert.ok(await output.getByRole('button',{name:'Download utc-output.csv'}).isEnabled())
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+})
