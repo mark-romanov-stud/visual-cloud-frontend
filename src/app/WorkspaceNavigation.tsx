@@ -10,7 +10,7 @@ import { useLibraryScope } from '../workflows/WorkflowLibraryProvider'
 import { PinnedWorkflowNavigation } from '../workflows/PinnedWorkflowNavigation'
 import { getPath, move } from './location'
 import { useThemeMode } from '../shared/ui/theme-mode'
-import { isMock } from '../api'
+import { isLocalMock } from '../api'
 import { routeAvailability } from './routes'
 import './workspace-navigation.css'
 
@@ -46,7 +46,7 @@ export function WorkspaceNavigation({ session, focused, compact = false, collaps
           {mode === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           {mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
         </MenuItem>
-        {isMock && <ListSubheader component="li"><ModeBadge /></ListSubheader>}
+        {isLocalMock && <ListSubheader component="li"><ModeBadge /></ListSubheader>}
         <MenuItem disabled={signingOut} onClick={() => { closeMenu(); logout() }}><LogOut size={18} aria-hidden="true" />Log out</MenuItem>
       </Menu>
       {profile && <Suspense fallback={<Feedback kind="status">Loading profile…</Feedback>}>

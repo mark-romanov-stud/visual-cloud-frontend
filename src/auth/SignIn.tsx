@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ApiError, api, isMock } from '../api'
+import { ApiError, api, isLocalMock } from '../api'
 import { Diagnostic, Feedback, LabelledInput } from '../shared/ui'
 import { AuthLayout } from './AuthLayout'
 import { PasswordField } from './PasswordField'
@@ -45,7 +45,7 @@ export function SignIn({ notice, registerLink, forgotPasswordLink, onSuccess, on
   }
 
   const invalid = failure?.code === 'INVALID_CREDENTIALS'
-  return <AuthLayout showMode={isMock}>
+  return <AuthLayout showMode={isLocalMock}>
     <form className="login-form" onSubmit={submit} aria-busy={submitting}>
       <h1>Welcome back</h1>
       {notice && <Feedback className="muted" kind="status">{notice}</Feedback>}
@@ -63,7 +63,7 @@ export function SignIn({ notice, registerLink, forgotPasswordLink, onSuccess, on
       <button className="primary" type="submit" disabled={submitting}>
         {submitting ? 'Signing in…' : 'Sign in'}
       </button>
-      {isMock && !submitting && <button className="auth-fill-demo" type="button" onClick={() => {
+      {isLocalMock && !submitting && <button className="auth-fill-demo" type="button" onClick={() => {
         setEmail('demo@example.test')
         setPassword('demo-password')
         setFailure(null)

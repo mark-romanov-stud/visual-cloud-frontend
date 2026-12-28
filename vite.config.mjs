@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  server: mode === 'mock' ? {
+  server: mode === 'mock' || mode === 'mock-parity' ? {
     fs: {
       allow: [
         searchForWorkspaceRoot(process.cwd()),
@@ -30,10 +30,10 @@ export default defineConfig(({ mode }) => ({
       ],
     },
   } : undefined,
-  plugins: mode === 'mock' ? [{
+  plugins: mode === 'mock' || mode === 'mock-parity' ? [{
     name: 'visual-cloud-mock-api',
     configureServer(server) {
-      server.middlewares.use(createMockMiddleware())
+      server.middlewares.use(createMockMiddleware({ connectedParity: mode === 'mock-parity' }))
     },
   }] : [],
 }))

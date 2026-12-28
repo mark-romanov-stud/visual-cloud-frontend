@@ -85,10 +85,10 @@ VCP_CONNECTED_DIST_ORIGIN=http://127.0.0.1:4173 node --test --test-concurrency=1
 
 The smoke rejects unexpected external requests and real mutations. CI runs both checks and a separate pinned Gitleaks scan of Git history. Production demo tests remain on the separate demo branch.
 
-Start the development mock in a separate terminal:
+Start the legacy development mock for the historical component/browser regression in a separate terminal:
 
 ```sh
-npm run dev:mock -- --port 5174 --strictPort
+npm run dev:mock:legacy -- --port 5174 --strictPort
 ```
 
 Then run the isolated components and a browser workflow:

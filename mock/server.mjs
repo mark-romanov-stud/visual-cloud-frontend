@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs'
 import { readCsv } from './csv.mjs'
 import { validateGraph, saveGraph, now } from './workflows.mjs'
 import { createRun, fileRecord, streamRun } from './runs.mjs'
+import { createParityWorkflows } from './parity-workflows.mjs'
+import { createParityAuth } from './parity-auth.mjs'
 
 const fixtures = JSON.parse(readFileSync(new URL(
   '../fixtures/ui-scenarios.json', import.meta.url,
 ), 'utf8'))
 const scenario = id => fixtures.scenarios.find(entry => entry.id === id).response
-const { user, capabilities } = scenario('session-active')
+const { user, capabilities: legacyCapabilities } = scenario('session-active')
 const retryScenario = fixtures.scenarios.find(entry => entry.id === 'node-retry-scheduled')
 const cancellingSnapshot = scenario('run-cancelling')
 const cancelledSnapshot = scenario('run-cancelled')
@@ -20,7 +22,7 @@ const historySnapshots = new Map(
     return [snapshot.run.id, snapshot]
   }),
 )
-const accounts = [
+const legacyAccounts = [
   user,
   { id: '00000000-0000-4000-8000-000000000002', email: 'second@example.test', username: 'second' },
 ]
@@ -111,7 +113,9 @@ function createControlDemo() {
   }
 }
 
-export function createMockMiddleware() {
+export function createMockMiddleware({ connectedParity = false } = {}) {
+  const accounts = structuredClone(legacyAccounts)
+  const capabilities = connectedParity ? { ...legacyCapabilities, registration: true, workflow_management: true, profile_editing: true } : legacyCapabilities
   const sessions = new Map()
   const workflows = new Map()
   const versions = new Map()
@@ -123,6 +127,9 @@ export function createMockMiddleware() {
   const runKeys = new Map()
   const research = scenario('research-six-modes')
   const condition = scenario('research-condition-trials')
+  const parityWorkflows = connectedParity ? createParityWorkflows({workflows, versions, saves, fixtures, owned, qualifiedId, json, problem, unavailable, bodyJson, versionSummary}) : null
+  const parityAuth = connectedParity ? createParityAuth({accounts, capabilities, json, problem, bodyJson, sessions, sessionToken}) : null
+  parityWorkflows?.seed(accounts[0].id)
 
   function sessionToken(request) {
     return request.headers.cookie?.match(/(?:^|;\s*)vcp_mock=([a-f0-9-]+)/i)?.[1]
@@ -148,6 +155,7 @@ export function createMockMiddleware() {
     if (method === 'POST' && request.headers.origin && request.headers.origin !== requestUrl.origin) {
       return problem(response, 403, 'ORIGIN_FORBIDDEN', 'The application origin is unavailable.')
     }
+    if (parityAuth && await parityAuth.route(request, response, target, user)) return
     if (method === 'POST' && target === '/auth/login') {
       const body = await bodyJson(request, response)
       if (!body) return
@@ -172,8 +180,13 @@ export function createMockMiddleware() {
       })
     }
 
-    if (method === 'GET' && target === '/operations') return json(response, 200, fixtures.operations)
+    if (method === 'GET' && target === '/operations') {
+      const kind = requestUrl.searchParams.get('input_kind')
+      return json(response, 200, connectedParity && kind ? { ...fixtures.operations,
+        items: fixtures.operations.items.filter(operation => operation.input_kind === kind) } : fixtures.operations)
+    }
     if (method === 'GET' && target === '/workflows') {
+      if (parityWorkflows) return parityWorkflows.list(requestUrl, response, owner)
       const all = Array.from(workflows.values()).filter(item => item.owner === owner).reverse()
       const cursor = requestUrl.searchParams.get('cursor')
       const anchor = cursor ? all.findIndex(item => item.workflow.id === cursor) : -1
@@ -185,9 +198,10 @@ export function createMockMiddleware() {
       })
     }
 
+    if (parityWorkflows && await parityWorkflows.management(request, response, target, owner)) return
     const collection = parts[0]
     const id = parts[1]
-    if (method === 'POST' && /^\/mock\/workflows\/[^/]+\/(rename|archive)$/.test(target)) {
+    if (!connectedParity && method === 'POST' && /^\/mock\/workflows\/[^/]+\/(rename|archive)$/.test(target)) {
       const [, , workflowId, command] = parts
       const body = await bodyJson(request, response)
       if (!body) return
@@ -220,7 +234,7 @@ export function createMockMiddleware() {
     }
     if (method === 'POST' && (target === '/workflows' || /^\/workflows\/[^/]+\/versions$/.test(target))) {
       const existing = id ? owned(workflows, id, owner) : undefined
-      if (id && !existing) return unavailable(response)
+      if (id && (!existing || (connectedParity && existing.workflow.archived_at !== null))) return unavailable(response)
       const body = await bodyJson(request, response)
       if (!body) return
       if (!isKey(body.request_key)) return problem(response, 400, 'INVALID_REQUEST', 'A request key is required.')
@@ -228,6 +242,7 @@ export function createMockMiddleware() {
       const signature = JSON.stringify([target, body])
       const previous = saves.get(key)
       if (previous) return previous.signature === signature ? json(response, 201, previous.result) : conflict(response)
+      if (parityWorkflows && target === '/workflows' && Object.hasOwn(body, 'source_version_id')) return parityWorkflows.copy(response,owner,body,signature,body.request_key)
       if (existing && existing.latest.version.id !== body.base_version_id) {
         return problem(response, 409, 'VERSION_CONFLICT', 'A newer version is available.', {
           current_version_id: existing.latest.version.id,
@@ -240,7 +255,7 @@ export function createMockMiddleware() {
       }
       const invalid = validateGraph(body.graph, fixtures.operations.items)
       if (invalid.length) return problem(response, 422, 'GRAPH_INVALID', 'Review the workflow before saving.', { field_errors: invalid })
-      const workflow = existing?.workflow ?? { id: randomUUID(), name: body.name.trim(), created_at: now(), archived_at: null }
+      const workflow = existing?.workflow ?? { id: randomUUID(), name: body.name.trim(), created_at: now(), archived_at: null, ...(connectedParity ? {is_pinned:false} : {}) }
       const saved = saveGraph(workflow, (existing?.latest.version.version ?? 0) + 1, body.graph)
       workflows.set(workflow.id, { owner, workflow, latest: saved })
       versions.set(saved.version.id, { owner, saved })
@@ -292,7 +307,8 @@ export function createMockMiddleware() {
     }
 
     if (method === 'POST' && collection === 'workflow-versions' && parts[2] === 'forecasts' && parts.length === 3) {
-      if (!owned(versions, id, owner)) return unavailable(response)
+      const version = owned(versions,id,owner)
+      if (!version || (connectedParity && owned(workflows,version.saved.version.workflow_id,owner)?.workflow.archived_at !== null)) return unavailable(response)
       const body = await bodyJson(request, response)
       if (!body) return
       if (!owned(files, body.input_upload_id, owner)) return unavailable(response)
@@ -306,7 +322,7 @@ export function createMockMiddleware() {
       if (!body) return
       const version = owned(versions, body.workflow_version_id, owner)
       const input = owned(files, body.input_upload_id, owner)
-      if (!version || !input) return unavailable(response)
+      if (!version || !input || (connectedParity && owned(workflows,version.saved.version.workflow_id,owner)?.workflow.archived_at !== null)) return unavailable(response)
       if (!isKey(body.request_key)) return problem(response, 400, 'INVALID_REQUEST', 'A request key is required.')
       const key = qualifiedId(owner, body.workflow_version_id + ':' + body.request_key)
       const signature = JSON.stringify(body)
@@ -329,14 +345,14 @@ export function createMockMiddleware() {
       const entry = runKeys.get(qualifiedId(owner, id + ':' + parts[4]))
       return entry ? json(response, 200, entry.accepted) : unavailable(response)
     }
-    if (method === 'POST' && target === '/mock/runs/' + controlRunId + '/cancel') {
+    if (!connectedParity && method === 'POST' && target === '/mock/runs/' + controlRunId + '/cancel') {
       const demo = sessions.get(sessionToken(request))?.controlDemo
       if (!demo) return unavailable(response)
       demo.cancel()
       return json(response, 204)
     }
     if (method === 'GET' && collection === 'runs') {
-      if (id === controlRunId && owner === historyFixtureOwner) {
+      if (!connectedParity && id === controlRunId && owner === historyFixtureOwner) {
         const session = sessions.get(sessionToken(request))
         session.controlDemo ??= createControlDemo()
         const demo = session.controlDemo
@@ -351,7 +367,7 @@ export function createMockMiddleware() {
         return unavailable(response)
       }
       const run = owned(runs, id, owner)
-      if (!run && owner === historyFixtureOwner && parts.length === 2) {
+      if (!connectedParity && !run && owner === historyFixtureOwner && parts.length === 2) {
         const snapshot = historySnapshots.get(id)
         if (snapshot) return json(response, 200, snapshot)
       }

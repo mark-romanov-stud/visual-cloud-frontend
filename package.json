@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "dev:mock": "vite --mode mock --host 127.0.0.1",
+    "dev:mock": "vite --mode mock-parity --host 127.0.0.1",
+    "dev:mock:legacy": "vite --mode mock --host 127.0.0.1",
     "check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",

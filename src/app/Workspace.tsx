@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ApiError, isMock } from '../api'
+import { ApiError, isLocalMock } from '../api'
 import type { Session } from '../auth/session'
 import type { ProfileUpdater } from '../profile/api'
 import { Feedback, ModeBadge } from '../shared/ui'
@@ -57,7 +57,7 @@ export function Workspace({ session, path, signOut, updateProfile }: {
     <a className="skip" href="#main-content">Skip to content</a>
     {!integratedMenu && navigation(false)}
     <div className="workspace-main">
-      {isMock && !integratedMenu && <div className="workspace-demo-indicator"><ModeBadge /></div>}
+      {isLocalMock && !integratedMenu && <div className="workspace-demo-indicator"><ModeBadge /></div>}
       {error && <Feedback className="session-error error" kind="alert">{error}</Feedback>}
       <main id="main-content" tabIndex={-1} key={path}>
         <FocusedWorkspaceContext.Provider value={integratedMenu ? navigation(true) : null}>

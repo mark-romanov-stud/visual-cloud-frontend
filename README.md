@@ -29,13 +29,13 @@ cp .env.example .env.local
 npm run dev -- --port 5173 --strictPort
 ```
 
-For frontend development independently of backend services, start the local HTTP mock:
+For frontend development independently of backend services, start the connected-contract local HTTP mock. It renders the same capability-gated screens as the connected frontend:
 
 ```sh
 npm run dev:mock -- --port 5174 --strictPort
 ```
 
-Open the URL printed by Vite. The local mock accepts the synthetic test account described in [local API setup](docs/LOCAL-STACK.md); no actual credentials or cloud services are required.
+Open the URL printed by Vite. The local mock accepts the synthetic test account described in [local API setup](docs/LOCAL-STACK.md); no actual credentials or cloud services are required. Registration, account management and workflow actions use local simulated data only. Published Research uses the same verified aggregate export as the connected application. For legacy synthetic Research/history and older regression scenarios, use `npm run dev:mock:legacy`.
 
 The separately published **demo** branch provides the self-contained Interactive Demo, including the static browser sandbox and Netlify deployment configuration. It builds on the same frontend and contracts.
 
@@ -47,7 +47,8 @@ For the connected HTTPS test environment, run `npm run dev:staging` and follow t
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev:mock -- --port 5174 --strictPort` | Development server with local HTTP mock |
+| `npm run dev:mock -- --port 5174 --strictPort` | Connected UI backed by the local HTTP mock |
+| `npm run dev:mock:legacy -- --port 5174 --strictPort` | Legacy synthetic routes for historical test compatibility |
 | `npm run dev -- --port 5173 --strictPort` | Frontend connected to the HTTP API |
 | `npm run lint` | ESLint: TypeScript, React Hooks and layer boundaries |
 | `npm run check` | TypeScript verification |
