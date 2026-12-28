@@ -1,3 +1,4 @@
+import { ArrowLeft, Pencil } from 'lucide-react';
 import { Feedback, PageHeader, Panel } from '../shared/ui';
 import { useLaunchController, type LaunchOptions } from './hooks/useLaunchController';
 import { ErrorMessage } from './components/ErrorMessage';
@@ -7,26 +8,26 @@ import { RunSettingsPanel } from './components/RunSettingsPanel';
 import './launch.css';
 
 export function Launch(props: LaunchOptions) {
-  return <LaunchScreen key={`${props.workflowId}/${props.versionId}`} {...props} />;
+  return <LaunchScreen key={`${props.ownerId}/${props.workflowId}/${props.versionId}`} {...props} />;
 }
 
 function LaunchScreen(props: LaunchOptions) {
   const { workflowId, navigate, capabilities } = props;
-  const { workflow, retryWorkflow, upload, chooseFile, transfer, stopWaiting, isRunInFlight,
+  const { workflow, retryWorkflow, upload, chooseFile, removeFile, transfer, stopWaiting, isRunInFlight,
     readyFile, forecast, forecastResult, currentForecast, alternative, refreshForecast,
     priority, setPriority, locked, canRun, confirmRun, notice, run, launch } = useLaunchController(props);
 
   return (
     <section className="page launch-page" aria-label="Prepare a new run">
       <PageHeader className="launch-header">
-        <div>
-          <button type="button" className="launch-link launch-breadcrumb" onClick={() => navigate('/workflows')}>Workflows</button>
-          <h1>Prepare a new run</h1>
-          <p className="muted">Reuse a saved workflow with a new input file.</p>
-        </div>
+        <h1 className="launch-sr-only">Prepare a new run</h1>
+        <button type="button" className="launch-link launch-breadcrumb" disabled={locked}
+          onClick={() => navigate('/workflows')}><ArrowLeft size={18} aria-hidden="true" />Workflows</button>
         {workflow.kind === 'loaded' && (
-          <button type="button" className="launch-button" disabled={locked}
-            onClick={() => navigate(`/workflows/${encodeURIComponent(workflowId)}/edit`)}>Edit workflow</button>
+          <button type="button" className="launch-button launch-edit" disabled={locked}
+            onClick={() => navigate(`/workflows/${encodeURIComponent(workflowId)}/edit`)}>
+            <Pencil size={15} aria-hidden="true" /> Edit workflow
+          </button>
         )}
       </PageHeader>
       {workflow.kind === 'loading' && <Feedback className="panel launch-panel" kind="status">Opening saved workflow…</Feedback>}
@@ -37,13 +38,11 @@ function LaunchScreen(props: LaunchOptions) {
         </Panel>
       )}
       {workflow.kind === 'loaded' && (
-        <div className="launch-grid">
-          <div className="launch-inputs">
-            <SavedWorkflowPanel workflow={workflow} />
-            <InputPanel inputKind={workflow.inputKind}
-              {...{ capabilities, upload, readyFile, locked, isRunInFlight, chooseFile, stopWaiting, transfer }} />
-          </div>
-          <RunSettingsPanel version={workflow.version.version}
+        <div className="launch-core">
+          <SavedWorkflowPanel workflow={workflow} />
+          <InputPanel inputKind={workflow.inputKind}
+            {...{ capabilities, upload, readyFile, locked, isRunInFlight, chooseFile, removeFile, stopWaiting, transfer }} />
+          <RunSettingsPanel
             {...{ priority, setPriority, currentForecast, locked, canRun, confirmRun,
               readyFile, forecast, forecastResult, alternative, refreshForecast, notice, run, launch }} />
         </div>

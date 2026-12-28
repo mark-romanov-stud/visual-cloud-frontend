@@ -9,6 +9,7 @@ import { useUploadRecovery } from './useUploadRecovery';
 import { useRunRecovery } from './useRunRecovery';
 
 export interface LaunchOptions {
+  ownerId: string;
   workflowId: string;
   versionId: string;
   navigate: (path: string) => void;
@@ -16,14 +17,14 @@ export interface LaunchOptions {
   capabilities: InputCapabilities;
 }
 
-export function useLaunchController({ workflowId, versionId, navigate, openAcceptedRun, capabilities }: LaunchOptions) {
+export function useLaunchController({ ownerId, workflowId, versionId, navigate, openAcceptedRun, capabilities }: LaunchOptions) {
   const { workflow, retryWorkflow } = useSavedWorkflow(workflowId, versionId, capabilities);
   const [priority, setPriority] = useState<Priority>('BALANCED');
   const [clock, setClock] = useState(Date.now);
   const { forecast, refreshForecast, resetForecast } = useLaunchForecast(versionId, setClock);
   const { upload, abortUpload, chooseUpload, transfer, stopWaiting, clearUpload } = useUploadRecovery(setClock, refreshForecast);
   const { run, notice, setNotice, launch, resetRun, isRunInFlight } = useRunRecovery({
-    upload, navigate, openAcceptedRun, refreshForecast, clearUpload, resetForecast,
+    ownerId, versionId, upload, navigate, openAcceptedRun, refreshForecast, clearUpload, resetForecast,
   });
 
   const fileExpiry = upload.kind === 'ready' ? upload.file.expiresAt : null;
@@ -40,11 +41,21 @@ export function useLaunchController({ workflowId, versionId, navigate, openAccep
   }, [clock, fileExpiry, forecastExpiry]);
 
   function chooseFile(file: File) {
-    if (workflow.kind !== 'loaded') return;
+    if (workflow.kind !== 'loaded' || locked || isRunInFlight()) return;
     abortUpload();
     resetForecast();
     resetRun();
     chooseUpload(file, workflow.inputKind, capabilities);
+  }
+
+  function removeFile() {
+    // Removing a file only detaches it from this launch: server retention still
+    // governs any already-accepted upload. Abort pending UI work before reset.
+    if (locked || isRunInFlight()) return;
+    abortUpload();
+    resetForecast();
+    resetRun();
+    clearUpload();
   }
 
   // Consume the retained file only when this saved version opens. The event reads
@@ -62,7 +73,7 @@ export function useLaunchController({ workflowId, versionId, navigate, openAccep
     && forecastResult.versionId === versionId && forecastResult.inputId === readyFile.id
     && eligibleAfter(forecastResult.expiresAt, clock) ? forecastResult : null;
   const alternative = currentForecast?.alternatives.find((item) => item.priority === priority);
-  const locked = run.kind === 'sending' || run.kind === 'looking-up' || run.kind === 'uncertain';
+  const locked = run.kind === 'claiming' || run.kind === 'sending' || run.kind === 'looking-up' || run.kind === 'uncertain' || run.kind === 'blocked';
   const canRun = workflow.kind === 'loaded' && Boolean(alternative?.allowed) && !locked;
 
   function confirmRun() {
@@ -82,11 +93,11 @@ export function useLaunchController({ workflowId, versionId, navigate, openAccep
       priority,
       forecast_id: currentForecast.id,
       request_key: crypto.randomUUID(),
-    }, 'send');
+    }, 'new');
   }
 
   return {
-    workflow, retryWorkflow, upload, chooseFile, transfer, stopWaiting, isRunInFlight,
+    workflow, retryWorkflow, upload, chooseFile, removeFile, transfer, stopWaiting, isRunInFlight,
     readyFile, forecast, forecastResult, currentForecast, alternative, refreshForecast,
     priority, setPriority, locked, canRun, confirmRun, notice, run, launch,
   };

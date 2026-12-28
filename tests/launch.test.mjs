@@ -21,8 +21,9 @@ after(async () => {
 })
 
 async function openLaunch(t) {
-  const page = await browser.newPage()
-  t.after(() => page.close())
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  t.after(() => context.close())
   page.setDefaultTimeout(8000)
   const request = page.request
   const login = await request.post(apiPath('/auth/login'), {
@@ -193,9 +194,9 @@ test('A05 · late forecast, explicit confirmation after stale, accepted response
   const options = page.getByRole('menuitemradio')
   await options.last().waitFor()
   assert.deepEqual((await options.allTextContents()).map((text) => text.split('≈')[0]), [
-    'Balanced · Recommended', 'Fastest predicted', 'Cheapest predicted',
+    'Balanced', 'Fastest', 'Cheapest',
   ])
-  await page.getByRole('menuitemradio', { name: /Fastest predicted/ }).click()
+  await page.getByRole('menuitemradio', { name: /Fastest/ }).click()
   assert.equal(submissions.length, 0)
 
   await run.click()
@@ -219,4 +220,528 @@ test('A05 · late forecast, explicit confirmation after stale, accepted response
   assert.deepEqual(runLookups, [submissions[1].request_key])
   assert.ok(acceptedId)
   assert.equal(new URL(page.url()).pathname, '/runs/' + acceptedId)
+})
+
+
+test('FE-2.6a · step overlay, unavailable modes, remove during forecast and responsive launch', { timeout: 35_000 }, async (t) => {
+  const { page, fileInput, run } = await openLaunch(t)
+  const step = page.getByRole('button', { name: 'Step 1: Export' })
+  await step.click()
+  const overlay = page.getByRole('dialog', { name: 'Export', exact: true })
+  await overlay.waitFor()
+  await overlay.getByText('Delimiter', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await overlay.waitFor({ state: 'hidden' })
+  assert.ok(await step.evaluate(button => button === document.activeElement))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await step.click()
+  await overlay.waitFor()
+  await overlay.getByRole('button', { name: 'Close step details' }).click()
+  await overlay.waitFor({ state: 'hidden' })
+
+  const requests = []
+  const pending = deferred()
+  const release = deferred()
+  const finished = deferred()
+  t.after(() => release.resolve())
+  let forecastNumber = 0
+  await page.route('**/api/v1/workflow-versions/*/forecasts', async (route) => {
+    const number = ++forecastNumber
+    const response = await route.fetch()
+    const data = await response.json()
+    if (number === 2) {
+      pending.resolve()
+      await release.promise
+    }
+    try {
+      await route.fulfill({ response, json: {
+        ...data,
+        alternatives: data.alternatives.map(option => option.priority === 'FASTEST'
+          ? { ...option, launch_allowed: false, blocking_reason: 'NO_ELIGIBLE_RUNTIME' }
+          : option),
+      } })
+    } catch (error) {
+      if (number !== 2) throw error
+    } finally {
+      if (number === 2) finished.resolve()
+    }
+  })
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/v1/runs') requests.push(request)
+  })
+
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await page.getByRole('button', { name: /Priority Balanced/ }).click()
+  assert.equal(await page.getByRole('menuitemradio', { name: /Fastest/ }).getAttribute('aria-disabled'), 'true')
+  assert.equal(await page.getByText('Recommended').count(), 0)
+  await page.getByRole('menuitemradio', { name: /Cheapest/ }).click()
+  assert.ok(await page.getByRole('button', { name: /Priority Cheapest/ }).isVisible())
+  await fileInput.setInputFiles(empty)
+  await pending.promise
+  assert.ok(await run.isDisabled())
+  await page.getByRole('button', { name: 'Remove file' }).click()
+  await page.getByRole('button', { name: 'Choose CSV', exact: true }).waitFor()
+  release.resolve()
+  await finished.promise
+  assert.ok(await run.isDisabled())
+  assert.equal(await page.getByText('Approximate whole-workflow estimate').count(), 0)
+  assert.ok(await page.getByRole('button', { name: 'Priority Cheapest', exact: true }).isVisible())
+  assert.equal(requests.length, 0)
+  for (const width of [320, 390, 689, 690, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `Launch overflow at ${width}px`)
+    assert.ok(await run.isDisabled())
+  }
+})
+
+test('REV-03 · lost accepted response survives navigation, reload and account switch', { timeout: 45_000 }, async (t) => {
+  const { page, version, fileInput, run } = await openLaunch(t)
+  const launchUrl = page.url()
+  const workflowPath = apiPath('/workflows/' + version.workflow_id)
+  const versionPath = apiPath('/workflow-versions/' + version.id)
+  const workflowFixture = await (await page.request.get(workflowPath)).json()
+  const versionFixture = await (await page.request.get(versionPath)).json()
+  const submissions = []
+  const lookups = []
+  let acceptedId
+  let lookupAvailable = false
+  await page.route('**/api/v1/runs', async route => {
+    submissions.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    assert.equal(response.status(), 201)
+    acceptedId = (await response.json()).run_id
+    if (submissions.length === 1) await route.abort()
+    else await route.fulfill({ response })
+  })
+  await page.route('**/api/v1/workflow-versions/*/runs/by-request/*', async route => {
+    lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
+    if (lookupAvailable) await route.continue()
+    else await route.fulfill({ status: 503, json: { error: { code: 'SERVICE_UNAVAILABLE',
+      message: 'Unavailable', field_errors: [], retryable: true } } })
+  })
+
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await run.click()
+  await page.getByRole('button', { name: 'Check run status' }).waitFor()
+  assert.equal(submissions.length, 1)
+  const first = submissions[0]
+  const receipt = await page.evaluate(() => Object.entries(localStorage).find(([key]) => key.includes(':run-start:')))
+  assert.ok(receipt)
+  assert.deepEqual(JSON.parse(receipt[1]), first)
+  assert.ok(await run.isDisabled())
+
+  await page.getByRole('link', { name: 'My workflows' }).click()
+  await page.waitForURL(/\/workflows$/)
+  await page.goBack()
+  await page.getByRole('button', { name: 'Check run status' }).waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: 'Check run status' }).waitFor()
+  assert.ok(await run.isDisabled())
+  assert.equal(submissions.length, 1)
+
+  // Switch real mock account cookies. Expose the same version fixture only to
+  // isolate owner-scoping; in real API ownership checks deny the foreign version.
+  const second = await page.request.post(apiPath('/auth/login'), {
+    headers: { origin }, data: { email: 'second@example.test', password: 'demo-password' },
+  })
+  assert.equal(second.status(), 200)
+  await page.route(workflowPath, route => route.fulfill({ json: workflowFixture }))
+  await page.route(versionPath, route => route.fulfill({ json: versionFixture }))
+  await page.reload()
+  await page.getByRole('button', { name: 'Choose CSV' }).waitFor()
+  assert.ok(await page.getByRole('button', { name: 'Choose CSV' }).isEnabled())
+  assert.equal(await page.getByRole('button', { name: 'Check run status' }).count(), 0)
+  assert.equal(submissions.length, 1)
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), receipt[0]), receipt[1])
+
+  await page.unroute(workflowPath)
+  await page.unroute(versionPath)
+  const login = await page.request.post(apiPath('/auth/login'), {
+    headers: { origin }, data: { email: 'demo@example.test', password: 'demo-password' },
+  })
+  assert.equal(login.status(), 200)
+  await page.reload()
+  await page.getByRole('button', { name: 'Check run status' }).waitFor()
+  lookupAvailable = true
+  const firstAcceptedId = acceptedId
+  await page.getByRole('button', { name: 'Check run status' }).click()
+  await page.waitForURL('**/runs/' + firstAcceptedId)
+  assert.equal(submissions.length, 1)
+  assert.deepEqual(lookups, [first.request_key, first.request_key])
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), receipt[0]), null)
+
+  // An intentional subsequent run is a new intent, not blocked forever.
+  await page.goto(launchUrl)
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await run.click()
+  await page.waitForURL(/\/runs\/[a-f\d-]+$/)
+  assert.equal(submissions.length, 2)
+  assert.notEqual(submissions[1].request_key, first.request_key)
+})
+
+test('REV-03 · missing receipt lookup retries the immutable payload with the same key', { timeout: 35_000 }, async (t) => {
+  const { page, fileInput, run } = await openLaunch(t)
+  const submissions = []
+  const lookups = []
+  const order = []
+  await page.route('**/api/v1/runs', async route => {
+    submissions.push(route.request().postDataJSON())
+    order.push('post')
+    if (submissions.length === 1) await route.abort()
+    else await route.continue()
+  })
+  await page.route('**/api/v1/workflow-versions/*/runs/by-request/*', async route => {
+    lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
+    order.push('lookup')
+    await route.continue()
+  })
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await page.getByRole('button', { name: /Priority Balanced/ }).click()
+  await page.getByRole('menuitemradio', { name: /Cheapest/ }).click()
+  await run.click()
+  await page.getByRole('button', { name: 'Retry the same request' }).waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: 'Check run status' }).click()
+  await page.getByRole('button', { name: 'Retry the same request' }).waitFor()
+  assert.ok(await run.isDisabled())
+  await page.getByRole('button', { name: 'Retry the same request' }).click()
+  await page.waitForURL(/\/runs\/[a-f\d-]+$/)
+  assert.equal(submissions.length, 2)
+  assert.deepEqual(submissions[0], submissions[1])
+  assert.equal(submissions[0].priority, 'CHEAPEST')
+  assert.deepEqual(lookups, Array(3).fill(submissions[0].request_key))
+  assert.deepEqual(order, ['post', 'lookup', 'lookup', 'lookup', 'post'])
+})
+
+test('REV-03 · corrupt or unwritable journal fails closed before any run POST', { timeout: 35_000 }, async t => {
+  const { page, fileInput, run, version } = await openLaunch(t)
+  let posts = 0
+  await page.route('**/api/v1/runs', route => { posts++; return route.abort() })
+  const { user } = await (await page.request.get(apiPath('/auth/session'))).json()
+  const key = ['vcp', 'mutation-recovery', 'v1', user.id, 'run-start', version.id].map(encodeURIComponent).join(':')
+  await page.evaluate(key => localStorage.setItem(key, 'not JSON'), key)
+  await page.reload()
+  await page.getByRole('alert').filter({ hasText: 'Run recovery storage is unavailable or invalid' }).waitFor()
+  assert.ok(await run.isDisabled())
+  assert.equal(posts, 0)
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), 'not JSON')
+
+  // Remove only test corruption. Fail storage writes after a forecast is ready.
+  await page.evaluate(key => localStorage.removeItem(key), key)
+  await page.reload()
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function(key, value) {
+      if (key.includes(':run-start:')) throw new DOMException('Storage unavailable', 'QuotaExceededError')
+      return original.call(this, key, value)
+    }
+  })
+  await run.click()
+  await page.getByRole('alert').filter({ hasText: 'Run recovery storage is unavailable or invalid' }).waitFor()
+  assert.ok(await run.isDisabled())
+  assert.equal(posts, 0)
+})
+
+test('REV-03 · authentication failure after POST retains owner receipt through sign-in', { timeout: 35_000 }, async t => {
+  const { page, fileInput, run } = await openLaunch(t)
+  const submissions = []
+  const lookups = []
+  const authError = { status: 401, json: { error: { code: 'AUTH_REQUIRED',
+    message: 'Sign in to continue.', field_errors: [], retryable: false } } }
+  let acceptedId, signedIn = false
+  await page.route('**/api/v1/runs', async route => {
+    submissions.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    assert.equal(response.status(), 201)
+    acceptedId = (await response.json()).run_id
+    await route.fulfill(authError)
+  })
+  await page.route('**/api/v1/workflow-versions/*/runs/by-request/*', async route => {
+    lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
+    if (signedIn) await route.continue()
+    else await route.fulfill(authError)
+  })
+  const launchUrl = page.url()
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await run.click()
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
+  assert.equal(page.url(), launchUrl)
+  assert.equal(submissions.length, 1)
+  const receipt = await page.evaluate(() => Object.entries(localStorage).find(([key]) => key.includes(':run-start:')))
+  assert.ok(receipt)
+  assert.deepEqual(JSON.parse(receipt[1]), submissions[0])
+  signedIn = true
+  await page.getByLabel('Email').fill('demo@example.test')
+  await page.getByLabel('Password').fill('demo-password')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Check run status' }).waitFor()
+  assert.ok(await run.isDisabled())
+  await page.getByRole('button', { name: 'Check run status' }).click()
+  await page.waitForURL('**/runs/' + acceptedId)
+  assert.equal(submissions.length, 1)
+  assert.ok(lookups.length >= 1)
+  assert.ok(lookups.every(key => key === submissions[0].request_key))
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), receipt[0]), null)
+})
+
+for (const rejection of [
+  { status: 410, code: 'UPLOAD_EXPIRED', message: 'Upload expired' },
+  { status: 409, code: 'FORECAST_STALE', message: 'Forecast expired' },
+]) {
+  test(`REV-03 · recovery ${rejection.status} cannot retire an original uncommitted request`, { timeout: 35_000 }, async t => {
+    const { page, fileInput, run } = await openLaunch(t)
+    const submissions = [], lookups = []
+    let acceptedId, originalCommitted = false
+    const responseError = (status, code, message) => ({ status, json: {
+      error: { code, message, field_errors: [], retryable: false },
+    } })
+    await page.route('**/api/v1/runs', async route => {
+      submissions.push(route.request().postDataJSON())
+      if (submissions.length === 1) {
+        // Simulate a lost original receipt with its accepted record temporarily
+        // invisible to lookup while validation on the retry independently fails.
+        const response = await route.fetch()
+        assert.equal(response.status(), 201)
+        acceptedId = (await response.json()).run_id
+        await route.abort()
+      } else {
+        await route.fulfill(responseError(rejection.status, rejection.code, rejection.message))
+      }
+    })
+    await page.route('**/api/v1/workflow-versions/*/runs/by-request/*', async route => {
+      lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
+      if (originalCommitted) await route.continue()
+      else await route.fulfill(responseError(404, 'RESOURCE_UNAVAILABLE', 'Run not found'))
+    })
+    await fileInput.setInputFiles(valid)
+    await page.getByText('Approximate whole-workflow estimate').waitFor()
+    await run.click()
+    await page.getByRole('button', { name: 'Retry the same request' }).click()
+    await page.getByRole('alert').filter({ hasText: 'The retry was rejected, but the original request may still succeed.' }).waitFor()
+    assert.ok(await run.isDisabled())
+    assert.equal(await page.getByRole('button', { name: 'Retry the same request' }).count(), 0)
+    assert.equal(submissions.length, 2)
+    assert.deepEqual(submissions[1], submissions[0])
+    const receipt = await page.evaluate(() => Object.entries(localStorage).find(([key]) => key.includes(':run-start:')))
+    assert.ok(receipt)
+    assert.deepEqual(JSON.parse(receipt[1]), submissions[0])
+    // Even another 404 after clicking Check must not create another POST.
+    await page.getByRole('button', { name: 'Check run status' }).click()
+    await page.getByRole('alert').filter({ hasText: 'The retry was rejected, but the original request may still succeed.' }).waitFor()
+    assert.equal(submissions.length, 2)
+    assert.ok(await run.isDisabled())
+    originalCommitted = true
+    await page.reload()
+    await page.getByRole('button', { name: 'Check run status' }).click()
+    await page.waitForURL('**/runs/' + acceptedId)
+    assert.equal(submissions.length, 2)
+    assert.deepEqual(lookups, Array(5).fill(submissions[0].request_key))
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), receipt[0]), null)
+  })
+}
+
+for (const staleMirror of [false, true]) test(`REV-03 · competing tabs cannot claim distinct keys for one unresolved run${staleMirror ? ' with stale renderer storage' : ''}`, { timeout: 35_000 }, async t => {
+  const { page, version, fileInput, run } = await openLaunch(t)
+  const other = await page.context().newPage()
+  other.setDefaultTimeout(8000)
+  await other.goto(page.url())
+  const otherInput = other.getByRole('region', { name: 'Input file' }).locator('input[type=file]')
+  const otherRun = other.getByRole('button', { name: 'Run workflow' })
+  await fileInput.setInputFiles(valid)
+  await otherInput.setInputFiles(empty)
+  await Promise.all([page, other].map(tab => tab.getByText('Approximate whole-workflow estimate').waitFor()))
+  const { user } = await (await page.request.get(apiPath('/auth/session'))).json()
+  const key = ['vcp', 'mutation-recovery', 'v1', user.id, 'run-start', version.id].map(encodeURIComponent).join(':')
+
+  if (staleMirror) {
+    // Simulate renderer-local snapshots that stay stale through lock handoff.
+    // Both tabs see an empty mirror until their own mirror write succeeds.
+    await Promise.all([page, other].map(tab => tab.evaluate(key => {
+      const get = Storage.prototype.getItem
+      const set = Storage.prototype.setItem
+      let stale = true
+      Storage.prototype.getItem = function(name) {
+        return stale && name === key ? null : get.call(this, name)
+      }
+      Storage.prototype.setItem = function(name, value) {
+        set.call(this, name, value)
+        if (name === key) stale = false
+      }
+    }, key)))
+  }
+
+  // Queue both UI confirmations behind a real same-origin Web Lock, so both
+  // have read the empty receipt before either lock-protected write can occur.
+  await page.evaluate(key => {
+    window.releaseClaimGate = null
+    const gate = new Promise(resolve => { window.releaseClaimGate = resolve })
+    void navigator.locks.request(key, async () => {
+      window.claimGateHeld = true
+      await gate
+    })
+  }, key)
+  await page.waitForFunction(() => window.claimGateHeld === true)
+  t.after(() => page.evaluate(() => window.releaseClaimGate?.()).catch(() => {}))
+  const submitted = deferred(), release = deferred()
+  t.after(() => release.resolve())
+  const submissions = []
+  await page.context().route('**/api/v1/runs', async route => {
+    submissions.push(route.request().postDataJSON())
+    submitted.resolve()
+    await release.promise
+    await route.continue()
+  })
+  await Promise.all([run.click(), otherRun.click()])
+  await page.waitForFunction(async key =>
+    (await navigator.locks.query()).pending.filter(lock => lock.name === key).length === 2, key)
+  assert.equal(submissions.length, 0)
+  // Confirmation freezes mode and Run while the journal claim is queued.
+  for (const tab of [page, other]) {
+    await tab.getByRole('status').filter({ hasText: 'Preparing run submission' }).waitFor()
+    assert.ok(await tab.getByRole('button', { name: /Priority Balanced/ }).isDisabled())
+    assert.ok(await tab.getByRole('button', { name: 'Run workflow' }).isDisabled())
+  }
+  await page.evaluate(() => window.releaseClaimGate())
+  await submitted.promise
+  await Promise.race([page, other].map(tab => tab.getByRole('button', { name: 'Check run status' }).waitFor()))
+  const loser = await page.getByRole('button', { name: 'Check run status' }).count() ? page : other
+  const winner = loser === page ? other : page
+  assert.ok(await loser.getByRole('button', { name: 'Run workflow' }).isDisabled())
+  assert.equal(submissions.length, 1)
+  assert.equal(submissions[0].priority, 'BALANCED')
+  assert.deepEqual(JSON.parse(await page.evaluate(key => localStorage.getItem(key), key)), submissions[0])
+  release.resolve()
+  await winner.waitForURL(/\/runs\/[a-f\d-]+$/)
+  assert.equal(await winner.evaluate(key => localStorage.getItem(key), key), null)
+  // Already-reconciled controls in another tab must not resurrect the receipt.
+  await loser.getByRole('button', { name: 'Check run status' }).click()
+  await loser.getByText('The previous run is no longer pending.', { exact: false }).waitFor()
+  assert.equal(submissions.length, 1)
+})
+
+test('REV-03 · leaving launch while a receipt claim waits never sends after unmount', { timeout: 35_000 }, async t => {
+  const { page, version, fileInput, run } = await openLaunch(t)
+  const { user } = await (await page.request.get(apiPath('/auth/session'))).json()
+  const key = ['vcp', 'mutation-recovery', 'v1', user.id, 'run-start', version.id].map(encodeURIComponent).join(':')
+  let posts = 0
+  await page.route('**/api/v1/runs', route => { posts++; return route.abort() })
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await page.evaluate(key => {
+    const gate = new Promise(resolve => { window.releaseClaimGate = resolve })
+    void navigator.locks.request(key, async () => {
+      window.claimGateHeld = true
+      await gate
+    })
+  }, key)
+  await page.waitForFunction(() => window.claimGateHeld === true)
+  t.after(() => page.evaluate(() => window.releaseClaimGate?.()).catch(() => {}))
+  await run.click()
+  await page.waitForFunction(async key =>
+    (await navigator.locks.query()).pending.some(lock => lock.name === key), key)
+  await page.getByRole('link', { name: 'My workflows' }).click()
+  await page.waitForURL(/\/workflows$/)
+  await page.getByRole('heading', { name: 'Input file' }).waitFor({ state: 'detached' })
+  await page.evaluate(() => window.releaseClaimGate())
+  await page.waitForFunction(key => localStorage.getItem(key) !== null, key)
+  await page.goBack()
+  await page.getByRole('button', { name: 'Check run status' }).waitFor()
+  assert.ok(await run.isDisabled())
+  assert.equal(posts, 0)
+})
+
+
+test('REV-03 · stale recovery control requires explicit reconciliation of a replacement receipt', { timeout: 45_000 }, async t => {
+  const { page, version, fileInput, run } = await openLaunch(t)
+  const launchUrl = page.url()
+  const submissions = [], lookups = [], otherSubmissions = []
+  let firstAcceptedId
+  let allowLookups = false
+
+  await page.route('**/api/v1/runs', async route => {
+    const intent = route.request().postDataJSON()
+    submissions.push(intent)
+    if (submissions.length === 1) {
+      // The original run commits, but the client loses the response.
+      const response = await route.fetch()
+      assert.equal(response.status(), 201)
+      firstAcceptedId = (await response.json()).run_id
+      await route.abort()
+    } else if (submissions.length === 2) {
+      // The client's retry is rejected before resolving that accepted intent.
+      await route.fulfill({ status: 410, json: { error: {
+        code: 'UPLOAD_EXPIRED', message: 'Expired input', field_errors: [], retryable: false,
+      } } })
+    } else {
+      await route.continue()
+    }
+  })
+  await page.route('**/api/v1/workflow-versions/*/runs/by-request/*', async route => {
+    lookups.push(new URL(route.request().url()).pathname.split('/').at(-1))
+    if (allowLookups) await route.continue()
+    else await route.fulfill({ status: 404, json: { error: {
+      code: 'RESOURCE_UNAVAILABLE', message: 'Unavailable', field_errors: [], retryable: false,
+    } } })
+  })
+
+  await fileInput.setInputFiles(valid)
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await run.click()
+  await page.getByRole('button', { name: 'Retry the same request' }).click()
+  await page.getByText('The retry was rejected, but the original request may still succeed.', { exact: false }).waitFor()
+  const staleControl = page.getByRole('button', { name: 'Check run status' })
+  await staleControl.waitFor()
+  const oldIntent = submissions[0]
+  assert.deepEqual(submissions[1], oldIntent)
+
+  // A second tab reconciles the old receipt, then starts a different intent.
+  const other = await page.context().newPage()
+  other.setDefaultTimeout(8000)
+  await other.goto(launchUrl)
+  await other.getByRole('button', { name: 'Check run status' }).click()
+  await other.waitForURL('**/runs/' + firstAcceptedId)
+  await other.goto(launchUrl)
+  await other.route('**/api/v1/runs', async route => {
+    otherSubmissions.push(route.request().postDataJSON())
+    // This second intent has not committed; it must remain retryable.
+    await route.abort()
+  })
+  await other.getByRole('region', { name: 'Input file' }).locator('input[type=file]').setInputFiles(empty)
+  await other.getByText('Approximate whole-workflow estimate').waitFor()
+  await other.getByRole('button', { name: /Priority Balanced/ }).click()
+  await other.getByRole('menuitemradio', { name: /Cheapest/ }).click()
+  await other.getByRole('button', { name: 'Run workflow' }).click()
+  await other.getByRole('button', { name: 'Retry the same request' }).waitFor()
+  const replacement = otherSubmissions[0]
+  assert.notEqual(replacement.request_key, oldIntent.request_key)
+  assert.notEqual(replacement.input_upload_id, oldIntent.input_upload_id)
+  assert.equal(replacement.priority, 'CHEAPEST')
+  assert.equal(replacement.workflow_version_id, version.id)
+
+  // Clicking the stale control for A must not lookup or submit B implicitly.
+  const previousLookups = [...lookups]
+  allowLookups = true
+  await staleControl.click()
+  await page.getByText('A different run request is now pending.', { exact: false }).waitFor()
+  assert.deepEqual(lookups, previousLookups)
+  assert.equal(submissions.length, 2)
+  assert.equal(page.url(), launchUrl)
+  assert.ok(await run.isDisabled())
+
+  // The explicitly confirmed replacement is not subject to A's check-only state.
+  await page.getByRole('button', { name: 'Check run status' }).click()
+  await page.getByRole('button', { name: 'Retry the same request' }).waitFor()
+  assert.equal(lookups.at(-1), replacement.request_key)
+  await page.getByRole('button', { name: 'Retry the same request' }).click()
+  await page.waitForURL(/\/runs\/[a-f\d-]+$/)
+  assert.equal(submissions.length, 3)
+  assert.deepEqual(submissions[2], replacement)
+  assert.equal(otherSubmissions.length, 1)
 })

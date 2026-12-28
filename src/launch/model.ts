@@ -29,9 +29,9 @@ export type ForecastState =
 
 export type RunState =
   | { kind: 'idle' }
-  | { kind: 'sending' | 'looking-up' }
+  | { kind: 'claiming' | 'sending' | 'looking-up' }
   | { kind: 'uncertain'; intent: RunIntent; recovery: Recovery; problem: Problem }
-  | { kind: 'failed'; problem: Problem };
+  | { kind: 'failed' | 'blocked'; problem: Problem };
 
 export function fileLimitLabel(bytes: number) {
   const mib = bytes / (1024 * 1024);
@@ -48,9 +48,9 @@ const imageErrors: Record<string, string> = {
 };
 
 export const priorityLabels: Record<Priority, string> = {
-  BALANCED: 'Balanced · Recommended',
-  FASTEST: 'Fastest predicted',
-  CHEAPEST: 'Cheapest predicted',
+  BALANCED: 'Balanced',
+  FASTEST: 'Fastest',
+  CHEAPEST: 'Cheapest',
 };
 
 export function apiProblem(error: unknown, fallback: string): Problem {
@@ -88,7 +88,7 @@ export function versionSteps(version: WorkflowVersion) {
 export function estimates(alternative: Alternative, currency: string): string {
   const duration = alternative.duration === null ? 'Time unavailable' : `≈ ${alternative.duration / 1000} s`;
   const cost = alternative.cost === null ? 'Cost unavailable' : `≈ ${forecastCost(alternative.cost, currency)}`;
-  return `${duration} · ${cost}`;
+  return `${cost} · ${duration}`;
 }
 
 export function blockingMessage(alternative: Alternative): string {

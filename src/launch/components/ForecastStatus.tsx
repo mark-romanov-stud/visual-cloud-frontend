@@ -1,6 +1,6 @@
 import { Feedback } from '../../shared/ui';
 import type { Alternative, Forecast, UploadedFile } from '../api';
-import { blockingMessage, estimates, type ForecastState } from '../model';
+import { blockingMessage, type ForecastState } from '../model';
 import { ErrorMessage } from './ErrorMessage';
 
 interface ForecastStatusProps {
@@ -34,7 +34,6 @@ export function ForecastStatus({ readyFile, forecast, forecastResult, currentFor
       )}
       {currentForecast && alternative && (
         <div className="launch-estimate" aria-live="polite">
-          <strong>{estimates(alternative, currentForecast.currency)}</strong>
           <span className="muted">Approximate whole-workflow estimate</span>
           {currentForecast.accountingScope && <span className="muted">{currentForecast.accountingScope}</span>}
           {alternative.evidence === 'LIMITED' && (
