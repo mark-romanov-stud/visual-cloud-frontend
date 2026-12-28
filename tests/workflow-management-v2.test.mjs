@@ -156,6 +156,9 @@ test('Connected pins: separate 50+1 sidebar pages, optimistic rollback, revalida
   await page.setViewportSize({width:390,height:844})
   await page.locator('aside').getByRole('link',{name:'Pinned',exact:true}).click()
   await page.getByRole('heading',{name:'Pinned workflows'}).waitFor()
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Grid view"]')?.tabIndex===-1)
+  assert.equal(await page.getByRole('button',{name:'Grid view',exact:true}).getAttribute('aria-pressed'),'true')
+  await page.getByRole('button',{name:'List view',exact:true}).click()
   await page.getByRole('searchbox',{name:'Search workflows'}).fill('Pinned 0')
   await row(page,'Pinned 01').waitFor()
   const sorted = page.waitForResponse(response => {
@@ -169,8 +172,9 @@ test('Connected pins: separate 50+1 sidebar pages, optimistic rollback, revalida
   assert.equal(await row(page,'Orders').count(),0)
   switchOwner('other-owner',[makeCard('Other pin',true)])
   await page.reload()
-  await row(page,'Other pin').waitFor()
-  assert.equal(await row(page,'Pinned 01').count(),0)
+  await page.getByRole('article',{name:'Other pin',exact:true}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Grid view',exact:true}).getAttribute('aria-pressed'),'true')
+  assert.equal(await page.getByRole('article',{name:'Pinned 01',exact:true}).count(),0)
 })
 
 test('Connected management: rename retains saved version, copy retries original receipt, archive/restore remove pin', async t => {

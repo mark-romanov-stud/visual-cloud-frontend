@@ -20,7 +20,10 @@ function systemMode(): ThemeMode {
 export function ThemeRoot({ children }: { children: ReactNode }) {
   const [preference, setPreference] = useState(initialPreference)
   const [system, setSystem] = useState(systemMode)
-  const mode = preference === 'system' ? system : preference
+  // Preview is transient: only committed preferences are written to storage.
+  const [previewPreference, setPreviewPreference] = useState<ThemePreference | null>(null)
+  const effectivePreference = previewPreference ?? preference
+  const mode = effectivePreference === 'system' ? system : effectivePreference
   useEffect(() => {
     const query = window.matchMedia(colorSchemeQuery)
     const update = () => setSystem(query.matches ? 'light' : 'dark')
@@ -35,7 +38,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   useEffect(() => {
     try { localStorage.setItem(storageKey, preference) } catch { /* Optional preference. */ }
   }, [preference])
-  return <ThemeModeContext.Provider value={{ mode, preference, setPreference, toggle: () => setPreference(mode === 'dark' ? 'light' : 'dark') }}>
+  return <ThemeModeContext.Provider value={{ mode, preference, setPreference, setPreviewPreference, toggle: () => setPreference(mode === 'dark' ? 'light' : 'dark') }}>
     <ThemeProvider theme={themes[mode]}><CssBaseline />{children}</ThemeProvider>
   </ThemeModeContext.Provider>
 }

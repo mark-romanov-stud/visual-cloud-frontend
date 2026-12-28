@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, Dialog, DialogActions, DialogContent, IconButton } from '@mui/material'
 import { Check, Monitor, Moon, RotateCcw, Sun, X } from 'lucide-react'
 import { ApiError } from '../api'
@@ -18,7 +18,7 @@ const appearances = [
 export function ProfileDialog({ session, updateProfile, onClose, logout }: {
   session: Session; updateProfile: ProfileUpdater; onClose: () => void; logout?: () => void
 }) {
-  const { mode, preference, setPreference } = useThemeMode()
+  const { mode, preference, setPreference, setPreviewPreference } = useThemeMode()
   const [appearance, setAppearance] = useState<ThemePreference>(preference)
   const [base, setBase] = useState(() => profileDraft(session.user))
   const [draft, setDraft] = useState(base)
@@ -32,6 +32,14 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
   const preview = { ...session.user, display_name: draft.displayName?.trim() || undefined, avatar_color: draft.avatarColor ?? undefined }
 
   useEffect(() => () => request.current?.abort(), [])
+  // The dialog owns the preview; route/owner changes and every close path
+  // remove it without writing the committed appearance preference.
+  useLayoutEffect(() => () => setPreviewPreference(null), [setPreviewPreference])
+
+  function previewAppearance(value: ThemePreference) {
+    setAppearance(value)
+    setPreviewPreference(value)
+  }
 
   function close() {
     if (!request.current) onClose()
@@ -117,7 +125,7 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
           <legend>Appearance</legend>
           <div className="profile-appearance-options">
             {appearances.map(({value,title,Icon}) => <label key={value} className="profile-appearance-option">
-              <input type="radio" name="profile-appearance" value={value} checked={appearance === value} onChange={() => setAppearance(value)} />
+              <input type="radio" name="profile-appearance" value={value} checked={appearance === value} onChange={() => previewAppearance(value)} />
               <Icon size={16} aria-hidden="true" /><span>{title}</span>
             </label>)}
           </div>

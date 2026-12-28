@@ -29,7 +29,7 @@ interface Props {
 
 type Layout = 'grid' | 'list'
 function storedLayout(userId: string, key: string): Layout {
-  const fallback = key === 'phone' ? 'list' : 'grid'
+  const fallback = 'grid'
   try {
     const stored = localStorage.getItem('vcp.library.' + userId + '.' + key)
     return stored === 'grid' || stored === 'list' ? stored : fallback

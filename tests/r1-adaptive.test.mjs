@@ -81,10 +81,23 @@ test('R1 adaptive matrix: both themes, 9 viewport/orientation pairs, auth/librar
         assert.equal(dock.length,4,description+' four dock controls')
         assert.ok(dock.every(box=>Math.abs(box.width-dock[0].width)<1 && box.width>=44 && box.height>=44),description+' equal touch targets')
       }
-      await page.getByRole('button',{name:'Grid view'}).click()
+      const grid=page.getByRole('button',{name:'Grid view',exact:true})
+      const list=page.getByRole('button',{name:'List view',exact:true})
+      // On phones only the alternate view is a visible 44px action. Exercise both
+      // transitions even when a fresh/persisted library is already in Grid.
+      if(await grid.getAttribute('aria-pressed')==='true'){
+        await target(list,description+' list toggle')
+        await list.click()
+        await page.waitForFunction(()=>document.querySelector('[aria-label="List view"]')?.getAttribute('aria-pressed')==='true')
+      }
+      await target(grid,description+' grid toggle')
+      await grid.click()
       await page.getByRole('article',{name:cards[0].name,exact:true}).waitFor()
+      assert.equal(await grid.getAttribute('aria-pressed'),'true')
       await noOverflow(page,description+' grid')
-      await page.getByRole('button',{name:'List view'}).click()
+      await target(list,description+' list toggle')
+      await list.click()
+      await page.waitForFunction(()=>document.querySelector('[aria-label="List view"]')?.getAttribute('aria-pressed')==='true')
       await page.goto(origin+'/research')
       await page.getByRole('heading',{name:'Final B1 result'}).waitFor()
       await noOverflow(page,description+' Research')

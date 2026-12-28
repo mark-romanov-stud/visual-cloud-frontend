@@ -121,9 +121,8 @@ export const states = [
     const {page}=context
     const activeTab=page.getByRole('navigation',{name:'Workflow library sections',exact:true}).getByRole('button',{name:'Active',exact:true})
     assert.equal(await activeTab.getAttribute('aria-current'),'page')
-    const view=page.viewportSize().width<690?'List':'Grid'
-    assert.equal(await button(page,view+' view').getAttribute('aria-pressed'),'true')
-  }),
+    assert.equal(await button(page,'Grid view').getAttribute('aria-pressed'),'true')
+  },{mappingIdentity:'andrey-live-2026-12-28:06:workflow-library:v2',mappingNote:'User-approved fresh Grid default across devices; M06 originally depicted List. State 07 explicitly selects List for matching list/search reference.'}),
   row(7,'workflow-list-search',async context=>{
     await library(context);await mode(context.page,'List')
     await context.page.getByLabel('Search workflows').fill('Monthly')
@@ -218,7 +217,8 @@ export const states = [
     if(page.viewportSize().width<690)await page.evaluate(()=>window.scrollTo({top:176,behavior:'instant'}))
     else await details.scrollIntoViewIfNeeded()
   },{mappingNote:'Verified native Figma M28: B1 CSV Small / Grouped workload detail expanded inline; phone scroll offset 176 CSS px, measured against M26 heading pixels; actual evidence.'}),
-  row(29,'archived-library',archive),
+  row(29,'archived-library',async context=>{await archive(context);assert.equal(await button(context.page,'Grid view').getAttribute('aria-pressed'),'true')},
+    {mappingIdentity:'andrey-live-2026-12-28:29:archived-library:v2',mappingNote:'User-approved fresh Grid default in Active and Archived; M29 originally depicted List. Do not equate this deliberate preference difference with pixel parity.'}),
   row(30,'archived-actions',async context=>{await archive(context);await menu(context.page,'Archived workflow');await context.page.getByRole('menuitem',{name:'Restore',exact:true}).waitFor()}),
   row(31,'archive-confirmation',async context=>{await library(context);await menu(context.page);await selectMenu(context.page,'Archive');await button(context.page,'Archive workflow').waitFor()}),
   row(32,'restore-confirmation',async context=>{await archive(context);await menu(context.page,'Archived workflow');await selectMenu(context.page,'Restore');await button(context.page,'Restore workflow').waitFor()}),
