@@ -19,10 +19,9 @@ function ordered(graph) {
   return result.length===nodes.length?result:nodes
 }
 
-/** Modern catalogue routes over the same in-memory store as the real local CSV executor.
- * Nothing is loaded from or sent to staging; all sample graphs are runnable CSV graphs. */
-export function createParityWorkflows({workflows,versions,saves,fixtures,owned,qualifiedId,json,problem,unavailable,bodyJson,versionSummary}) {
-  const operations=fixtures.operations.items
+/** Modern catalogue routes over the same in-memory store as the actual local executor.
+ * Nothing is loaded from or sent to staging; all seeded graphs are runnable in the advertised local codec. */
+export function createParityWorkflows({workflows,versions,saves,fixtures,operations,owned,qualifiedId,json,problem,unavailable,bodyJson,versionSummary}) {
   const operationById=new Map(operations.map(operation=>[operation.id,operation]))
   function insert(owner, workflow, requestGraph) {
     const invalid=validateGraph(requestGraph,operations)
@@ -38,6 +37,16 @@ export function createParityWorkflows({workflows,versions,saves,fixtures,owned,q
     original.workflow.is_pinned=true
     workflows.set(original.workflow.id,{owner,workflow:original.workflow,latest:original})
     versions.set(original.version.id,{owner,saved:original})
+    const resize=operations.find(operation=>operation.code==='resize'&&operation.input_kind==='IMAGE')
+    const exportImage=operations.find(operation=>operation.code==='export'&&operation.input_kind==='IMAGE')
+    if(resize&&exportImage) {
+      const created_at=new Date(Date.parse(canonical.workflow.created_at)-43_200_000).toISOString()
+      insert(owner,{id:randomUUID(),name:'Image resize',is_pinned:false,created_at,archived_at:null},{
+        nodes:[{client_id:'resize',operation_version_id:resize.id,title:resize.title,position_x:100,position_y:180,parameters:{max_width:800,max_height:600}},
+          {client_id:'export',operation_version_id:exportImage.id,title:exportImage.title,position_x:340,position_y:180,parameters:{format:'PNG'}}],
+        edges:[{source_client_id:'resize',target_client_id:'export'}],
+      })
+    }
     const seeds=[['Monthly revenue',true,false,['validate','filter','export']],['Customer cleanup',false,false,['validate','transform','export']],['Orders export',false,false,['validate','export']],['Archived workflow',false,true,['validate','transform','export']],['Archived price analysis',false,true,['validate','filter','export']]]
     for(const [index,[name,is_pinned,archived,codes]] of seeds.entries()) {
       const chain=canonical.graph.nodes.filter(node=>codes.includes(operationById.get(node.operation_version_id)?.code))

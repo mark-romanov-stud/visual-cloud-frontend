@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { applyOperation, readCsv, writeCsv } from './csv.mjs'
 import { now } from './workflows.mjs'
+import { executeImageOperation, imageFileFromVerified, ImageMockError } from './parity-image.mjs'
 
 export function fileRecord(owner, bytes, name) {
   const dto = {
@@ -70,7 +71,8 @@ export function createRun({ owner, version, input, forecast, priority, operation
     run.status = 'RUNNING'
     run.started_at = now()
     let activeFile = input
-    let data = readCsv(input.bytes)
+    const imageInput = input.dto.media_kind === 'IMAGE'
+    let data = imageInput ? null : readCsv(input.bytes)
     for (const [index, graphNode] of ordered.entries()) {
       const node = nodes.find(candidate => candidate.node_id === graphNode.id)
       const operation = operations.find(candidate => candidate.id === graphNode.operation_version_id)
@@ -94,22 +96,29 @@ export function createRun({ owner, version, input, forecast, priority, operation
       publish()
       await new Promise(resolve => setTimeout(resolve, 260))
 
+      let imageResult
       try {
-        data = applyOperation(operation.code, graphNode.parameters, data)
+        if (imageInput) imageResult = await executeImageOperation(activeFile.bytes, operation.code, graphNode.parameters)
+        else data = applyOperation(operation.code, graphNode.parameters, data)
       } catch (error) {
         const message = error instanceof Error ? error.message : 'The operation failed.'
+        const failureCode = imageInput && error instanceof ImageMockError ? error.code : 'INPUT_INVALID'
         Object.assign(node, { status: 'FAILED', status_reason: message })
-        Object.assign(attempt, { status: 'FAILED', finished_at: now(), error_code: 'INPUT_INVALID', safe_error_message: message })
+        Object.assign(attempt, { status: 'FAILED', finished_at: now(), error_code: failureCode, safe_error_message: message })
         for (const downstream of nodes.filter(candidate => candidate.status === 'PENDING')) {
           Object.assign(downstream, { status: 'SKIPPED', status_reason: 'An upstream block failed.' })
         }
-        Object.assign(run, { status: 'FAILED', finished_at: now(), error_code: 'INPUT_INVALID', safe_error_message: message })
+        Object.assign(run, { status: 'FAILED', finished_at: now(), error_code: failureCode, safe_error_message: message })
         publish()
         return
       }
 
       const isFinal = index === ordered.length - 1
-      activeFile = fileRecord(owner, writeCsv(data), isFinal ? 'result.csv' : 'step-' + (index + 1) + '.csv')
+      if (imageResult) {
+        const {bytes,...metadata}=imageResult
+        const extension=metadata.image_format==='PNG'?'.png':'.jpg'
+        activeFile=imageFileFromVerified(owner,bytes,(isFinal?'result':'step-'+(index+1))+extension,metadata)
+      } else activeFile = fileRecord(owner, writeCsv(data), isFinal ? 'result.csv' : 'step-' + (index + 1) + '.csv')
       storeFile(activeFile)
       const artifact = { upload: activeFile.dto, source_attempt_id: attempt.id }
       Object.assign(attempt, { status: 'SUCCEEDED', output: activeFile.dto, finished_at: now() })

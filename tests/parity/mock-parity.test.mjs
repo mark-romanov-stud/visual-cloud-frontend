@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { chromium } from 'playwright'
+import { randomUUID } from 'node:crypto'
 
 // Deliberately opt-in; this targets the actual local dev:mock HTTP server,
 // never a browser-intercepted fixture, a deployment, or a staging account.
@@ -178,4 +179,64 @@ test('Mock-parity · registration, local mailbox verification and password recov
   await page.goto(origin+'/login');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(replacement)
   const login=reply(page,'POST','/api/v1/auth/login');await button(page,'Sign in').click();assert.equal((await login).status(),200)
   await button(page,'New workflow').waitFor();assert.equal(await button(page,'Open '+seed).count(),0,'New account must not inherit demo workflows')
+})
+
+
+test('Mock-parity · switch input format, publish immutable IMAGE editor graph and execute a real local JPEG export', {skip:!origin,timeout:120_000},async t=>{
+  const page=await open(t);await signIn(page)
+  const session=await (await page.request.get(origin+'/api/v1/auth/session')).json()
+  if(!session.capabilities.supported_input_kinds.includes('IMAGE')) {
+    assert.equal(await button(page,'Open Image resize').count(),0)
+    t.skip('No local Chromium image codec is available; truthful CSV-only fallback')
+    return
+  }
+  assert.deepEqual(session.capabilities.supported_image_formats,['PNG','JPEG'])
+  assert.equal(session.capabilities.max_image_pixels,20_000_000)
+  await button(page,'Edit Image resize').click()
+  await heading(page,'Image resize').waitFor()
+  assert.equal(await page.getByRole('combobox',{name:'Input format',exact:true}).textContent(),'IMAGE')
+  await page.getByRole('button',{name:'Configure Resize',exact:true}).waitFor()
+  const catalogue=reply(page,'GET','/api/v1/operations',u=>u.searchParams.get('input_kind')==='IMAGE')
+  await page.goto(origin+'/workflows/new')
+  const name='IMAGE parity '+randomUUID().slice(0,8)
+  await page.getByLabel('Workflow name').fill(name)
+  await button(page,'Add first node').click();await page.getByRole('menuitem',{name:'Add Validate block',exact:true}).click();await button(page,'Done').click()
+  const format=page.getByRole('combobox',{name:'Input format',exact:true})
+  await format.click();await page.getByRole('option',{name:'IMAGE',exact:true}).click()
+  const confirm=page.getByRole('dialog',{name:'Change input format?',exact:true})
+  await confirm.getByRole('button',{name:'Keep current format'}).click();await confirm.waitFor({state:'hidden'})
+  assert.equal(await format.textContent(),'CSV')
+  await button(page,'Configure Validate').waitFor()
+  await format.click();await page.getByRole('option',{name:'IMAGE',exact:true}).click()
+  await confirm.getByRole('button',{name:'Change format',exact:true}).click()
+  const response=await catalogue;assert.equal(response.status(),200)
+  assert.deepEqual((await response.json()).items.map(item=>item.id),['98c39e4e-aa98-45e2-b1d2-baa2d7403d13','7e36fa68-73e4-4d05-b0e6-587e53dd8ffe'])
+  await button(page,'Add first node').click();await page.getByRole('menuitem',{name:'Add Resize block',exact:true}).click();await button(page,'Done').click()
+  await button(page,'Add node').click();await page.getByRole('menuitem',{name:'Add Export image block',exact:true}).click()
+  await page.getByRole('combobox',{name:'Output format',exact:true}).click();await page.getByRole('option',{name:'PNG',exact:true}).click()
+  assert.equal(await page.getByLabel('Quality',{exact:true}).count(),0)
+  await page.getByRole('combobox',{name:'Output format',exact:true}).click();await page.getByRole('option',{name:'JPEG',exact:true}).click()
+  await page.getByLabel('Quality',{exact:true}).fill('85');await button(page,'Done').click()
+  const published=reply(page,'POST','/api/v1/workflows');await button(page,'Create').click()
+  const saved=await published;assert.equal(saved.status(),201)
+  assert.deepEqual(saved.request().postDataJSON().graph.nodes.map(n=>n.parameters),[{max_width:800,max_height:600},{format:'JPEG',quality:85}])
+  const version=(await saved.json()).version
+  await button(page,'Open '+name).waitFor();await button(page,'Open '+name).click();await heading(page,'Input file').waitFor()
+  await page.getByRole('region',{name:'Input file',exact:true}).locator('input[type=file]').setInputFiles({name:'landscape.png',mimeType:'image/png',buffer:await readFile(new URL('../../fixtures/image/landscape.png',import.meta.url))})
+  await page.getByText('Approximate whole-workflow estimate').waitFor()
+  await button(page,'Run workflow').click()
+  await page.getByRole('status',{name:'Run status'}).getByText('Completed',{exact:true}).waitFor({timeout:60_000})
+  const snapshot=await (await page.request.get(origin+'/api/v1/runs/'+new URL(page.url()).pathname.split('/').at(-1))).json()
+  assert.equal(snapshot.run.workflow_version_id,version.id)
+  assert.deepEqual(snapshot.nodes.map(n=>n.status),['SUCCEEDED','SUCCEEDED'])
+  const result=snapshot.results[0].upload,intermediate=snapshot.intermediate_files[0].upload
+  assert.deepEqual([result.image_format,result.width,result.height,result.decoded_pixels],['JPEG',800,600,480000])
+  assert.deepEqual([intermediate.image_format,intermediate.width,intermediate.height],['PNG',800,600])
+  for(const file of [result,intermediate]){
+    const download=await page.request.get(origin+'/api/v1/uploads/'+file.id+'/download')
+    assert.equal(download.status(),200);assert.equal(download.headers()['content-type'],file.image_format==='JPEG'?'image/jpeg':'image/png')
+    const bytes=await download.body();assert.equal(bytes.length,file.size_bytes)
+    const decoded=await page.evaluate(async ({bytes,type})=>{const bitmap=await createImageBitmap(new Blob([Uint8Array.from(bytes)],{type}));const dimensions=[bitmap.width,bitmap.height];bitmap.close();return dimensions},{bytes:[...bytes],type:download.headers()['content-type']})
+    assert.deepEqual(decoded,[800,600])
+  }
 })
