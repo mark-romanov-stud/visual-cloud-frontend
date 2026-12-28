@@ -1,6 +1,7 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { readCsv } from './csv.mjs'
+import { importedCsvName, jsonToCsv, JsonImportError } from './json-to-csv.mjs'
 import { validateGraph, saveGraph, now } from './workflows.mjs'
 import { createRun, fileRecord, streamRun } from './runs.mjs'
 import { createParityWorkflows } from './parity-workflows.mjs'
@@ -122,7 +123,7 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
   const accounts = structuredClone(legacyAccounts)
   const imageEnabled = connectedParity && imageMockAvailable()
   const operations = imageEnabled ? [...fixtures.operations.items,...imageOperations] : fixtures.operations.items
-  const capabilities = connectedParity ? { ...legacyCapabilities, registration: true, workflow_management: true, profile_editing: true,
+  const capabilities = connectedParity ? { ...legacyCapabilities, registration: true, workflow_management: true, profile_editing: true, json_to_csv: true,
     ...(imageEnabled ? {supported_input_kinds:['CSV','IMAGE'],supported_image_formats:['PNG','JPEG'],max_image_pixels:maxImagePixels} : {}) } : legacyCapabilities
   const sessions = new Map()
   const workflows = new Map()
@@ -304,18 +305,27 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       }
       if (file.size > capabilities.max_upload_bytes) return problem(response, 413, 'UPLOAD_TOO_LARGE', 'Choose a file up to 10 MiB.')
       const csv = /\.csv$/i.test(file.name)
+      const jsonInput = capabilities.json_to_csv === true && /\.json$/i.test(file.name)
       const image = imageEnabled && /\.(?:png|jpe?g)$/i.test(file.name)
-      if (!csv && !image) return problem(response, 415, 'UNSUPPORTED_FILE_TYPE', imageEnabled ? 'Choose a CSV, PNG or JPEG file.' : 'Choose a CSV file.')
+      if (!csv && !image && !jsonInput) return problem(response, 415, 'UNSUPPORTED_FILE_TYPE', imageEnabled ? 'Choose a CSV, JSON, PNG or JPEG file.' : connectedParity ? 'Choose a CSV or JSON file.' : 'Choose a CSV file.')
       const bytes = Buffer.from(await file.arrayBuffer())
       const key = qualifiedId(owner, requestKey)
+      // Private source digest survives conversion; raw JSON is never retained.
+      const requestDigest = createHash('sha256').update(JSON.stringify(file.name)).update('\0').update(bytes).digest('hex')
       const previous = uploadKeys.get(key)
-      if (previous) return previous.dto.original_name === file.name && previous.bytes.equals(bytes)
+      if (previous) return previous.requestDigest === requestDigest
         ? json(response, 201, previous.dto) : conflict(response)
       let saved
       if (image) {
         try { saved = await imageFileRecord(owner, bytes, file.name) }
         catch (error) {
           if (error instanceof ImageMockError) return problem(response,error.status,error.code,error.message)
+          throw error
+        }
+      } else if (jsonInput) {
+        try { saved = fileRecord(owner, jsonToCsv(bytes), importedCsvName(file.name)) }
+        catch (error) {
+          if (error instanceof JsonImportError) return problem(response,error.status,error.code,error.message)
           throw error
         }
       } else {
@@ -327,8 +337,9 @@ export function createMockMiddleware({ connectedParity = false } = {}) {
       }
       // IMAGE decoding is asynchronous; a concurrent retry may have won while it ran.
       const winner = uploadKeys.get(key)
-      if (winner) return winner.dto.original_name === file.name && winner.bytes.equals(bytes)
+      if (winner) return winner.requestDigest === requestDigest
         ? json(response,201,winner.dto) : conflict(response)
+      saved.requestDigest = requestDigest
       files.set(saved.dto.id, saved)
       uploadKeys.set(key, saved)
       return json(response, 201, saved.dto)

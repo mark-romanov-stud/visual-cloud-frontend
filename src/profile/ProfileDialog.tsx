@@ -31,6 +31,7 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
   const editable = session.capabilities.profileEditing
   const invalidName = displayNameError(draft.displayName)
   const changes = profileChanges(base, draft)
+  const writeCooldown = editable && changes !== null && remaining > 0
   const appearanceChanged = appearance !== preference
   const preview = { ...session.user, display_name: draft.displayName?.trim() || undefined, avatar_color: draft.avatarColor ?? undefined }
 
@@ -50,7 +51,7 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (request.current || remaining > 0 || (editable && invalidName)) return
+    if (request.current || writeCooldown || (editable && invalidName)) return
     if (!editable || !changes) {
       if (appearanceChanged) {setPreference(appearance); onClose()}
       return
@@ -80,7 +81,9 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
       setMessage(error instanceof ApiError && error.status === 429
         ? 'Too many attempts. Please wait before saving again. Your edits are preserved.'
         : error instanceof ApiError && error.status === 403
-        ? 'Profile changes are not allowed in this session. Your edits are preserved.'
+        ? error.code === 'ORIGIN_FORBIDDEN'
+          ? 'The service does not allow this origin. Your edits are preserved.'
+          : 'Profile changes are not allowed in this session. Your edits are preserved.'
         : error instanceof ApiError && error.status === 404
         ? 'Profile editing is currently unavailable. Your edits are preserved.'
         : error instanceof Error ? error.message : 'Could not save your profile. Your changes are still here.')
@@ -148,7 +151,7 @@ export function ProfileDialog({ session, updateProfile, onClose, logout }: {
     <DialogActions className="profile-actions">
       {logout && <Button className="profile-logout" disabled={saving} onClick={() => {if (!request.current) {onClose(); logout()}}}>Log out</Button>}
       <Button variant="outlined" onClick={close} disabled={saving}>{editable || appearanceChanged ? 'Cancel' : 'Close'}</Button>
-      {(editable || appearanceChanged) && <Button variant="contained" type="submit" form="profile-edit-form" aria-label="Save changes" aria-busy={saving} disabled={saving || remaining > 0 || (editable && Boolean(invalidName)) || (!appearanceChanged && changes === null)}>{saving && <span className="profile-save-indicator"><PendingIndicator /></span>}{remaining > 0 ? `Try again in ${remaining}s` : 'Save'}</Button>}
+      {(editable || appearanceChanged) && <Button variant="contained" type="submit" form="profile-edit-form" aria-label="Save changes" aria-busy={saving} disabled={saving || writeCooldown || (editable && Boolean(invalidName)) || (!appearanceChanged && changes === null)}>{saving && <span className="profile-save-indicator"><PendingIndicator /></span>}{writeCooldown ? `Try again in ${remaining}s` : 'Save'}</Button>}
     </DialogActions>
   </Dialog>
 }

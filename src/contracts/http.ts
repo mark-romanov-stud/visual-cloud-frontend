@@ -60,6 +60,7 @@ export interface SessionResponse {
     supported_input_kinds: InputKind[];
     supported_image_formats?: ImageFormat[];
     max_image_pixels?: number;
+    json_to_csv?: boolean;
     max_upload_bytes: number;
     max_graph_nodes: number;
   };

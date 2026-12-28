@@ -11,7 +11,7 @@ let chosen: ChosenFile | null = null;
 export function pickFileAndOpenLaunch(workflowId: string, versionId: string, navigate: (path: string) => void, capabilities: InputCapabilities) {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = capabilities.kinds.map(kind => fileAccept(kind, capabilities.imageFormats)).filter(Boolean).join(',');
+  input.accept = capabilities.kinds.map(kind => fileAccept(kind, capabilities.imageFormats, capabilities.jsonToCsv)).filter(Boolean).join(',');
   input.hidden = true;
   input.addEventListener('cancel', () => input.remove(), { once: true });
   input.addEventListener('change', () => {

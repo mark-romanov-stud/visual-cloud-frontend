@@ -75,18 +75,18 @@ export function useUploadRecovery(updateClock: (time: number) => void, refreshFo
         return;
       }
       if (ambiguous(error)) await lookup();
-      else setUpload({ kind: 'failed', intent, problem: apiProblem(error, intent.kind === 'IMAGE' ? 'The image could not be uploaded.' : 'The CSV could not be uploaded.') });
+      else setUpload({ kind: 'failed', intent, problem: apiProblem(error, intent.kind === 'IMAGE' ? 'The image could not be uploaded.' : /\.json$/i.test(intent.file.name) ? 'The JSON could not be converted to CSV.' : 'The CSV could not be uploaded.') });
     }
   }
 
   function chooseUpload(file: File, kind: InputKind, capabilities: InputCapabilities) {
     const intent = { key: crypto.randomUUID(), file, kind };
-    if (!validFileExtension(file.name, kind, capabilities.imageFormats) || file.size > capabilities.maxUploadBytes) {
+    if (!validFileExtension(file.name, kind, capabilities.imageFormats, capabilities.jsonToCsv) || file.size > capabilities.maxUploadBytes) {
       setUpload({
         kind: 'failed', intent,
         problem: { message: file.size > capabilities.maxUploadBytes
-          ? `Choose ${kind === 'CSV' ? 'a CSV' : 'an image'} up to ${fileLimitLabel(capabilities.maxUploadBytes)}, inclusive.`
-          : kind === 'CSV' ? 'Choose a file with the .csv extension.'
+          ? `Choose ${kind === 'CSV' ? capabilities.jsonToCsv ? 'a CSV or JSON file' : 'a CSV' : 'an image'} up to ${fileLimitLabel(capabilities.maxUploadBytes)}, inclusive.`
+          : kind === 'CSV' ? capabilities.jsonToCsv ? 'Choose a file with the .csv or .json extension.' : 'Choose a file with the .csv extension.'
             : `This workflow requires a ${capabilities.imageFormats.join(' or ')} image.` },
       });
       return;

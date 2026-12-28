@@ -31,11 +31,13 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
   const displayedName = upload.kind === 'ready' ? upload.file.name : selected ? upload.intent.file.name : '';
   const displayedSize = upload.kind === 'ready' ? upload.file.size : selected ? upload.intent.file.size : 0;
   const imageInput = inputKind === 'IMAGE';
+  const jsonEnabled = !imageInput && capabilities.jsonToCsv;
+  const sourceJson = selected && upload.kind !== 'ready' && /\.json$/i.test(upload.intent.file.name);
   const FileIcon = imageInput ? FileImage : FileSpreadsheet;
-  const format = imageInput ? capabilities.imageFormats.join(' / ') : 'CSV';
+  const format = imageInput ? capabilities.imageFormats.join(' / ') : sourceJson ? 'JSON' : 'CSV';
   const inputStatus = upload.kind === 'ready' ? readyFile ? 'Ready' : 'Expired'
     : upload.kind === 'uploading' ? upload.percent === null ? 'Uploading…' : `Uploading · ${upload.percent}%`
-    : upload.kind === 'checking' ? `Checking ${imageInput ? 'image' : 'CSV'}…`
+    : upload.kind === 'checking' ? `Checking ${imageInput ? 'image' : sourceJson ? 'JSON for CSV conversion' : 'CSV'}…`
     : upload.kind === 'looking-up' ? 'Checking upload receipt…' : 'Unavailable';
 
   function openPicker() {
@@ -52,7 +54,7 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
     <>
       <section className="launch-input" aria-labelledby={inputId}>
         <h3 className="launch-sr-only" id={inputId}>Input file</h3>
-        <input ref={inputRef} type="file" accept={fileAccept(inputKind, capabilities.imageFormats)} hidden onChange={(event) => {
+        <input ref={inputRef} type="file" accept={fileAccept(inputKind, capabilities.imageFormats, capabilities.jsonToCsv)} hidden onChange={(event) => {
           const file = event.currentTarget.files?.item(0);
           event.currentTarget.value = '';
           if (file) chooseFile(file);
@@ -65,11 +67,12 @@ export function InputPanel({ capabilities, inputKind, upload, readyFile, locked,
         }}>
           {!selected ? (
             <button type="button" ref={dropRef} className="launch-button launch-drop" disabled={locked}
-              aria-label={imageInput ? 'Choose image' : 'Choose CSV'} onClick={openPicker}>
-              <span className="launch-drop-art" aria-hidden="true"><FileText size={42} strokeWidth={1.35} /><small>{inputKind}</small></span>
-              <span className="launch-drop-desktop">Drop {imageInput ? 'an image' : 'a CSV'} here or <u>choose a file</u></span>
-              <span className="launch-drop-phone">Choose {imageInput ? 'an image' : 'a CSV file'}</span>
+              aria-label={imageInput ? 'Choose image' : jsonEnabled ? 'Choose CSV or JSON' : 'Choose CSV'} onClick={openPicker}>
+              <span className="launch-drop-art" aria-hidden="true"><FileText size={42} strokeWidth={1.35} /><small>{jsonEnabled ? 'CSV/JSON' : inputKind}</small></span>
+              <span className="launch-drop-desktop">Drop {imageInput ? 'an image' : jsonEnabled ? 'a CSV or JSON file' : 'a CSV'} here or <u>choose a file</u></span>
+              <span className="launch-drop-phone">Choose {imageInput ? 'an image' : jsonEnabled ? 'a CSV or JSON file' : 'a CSV file'}</span>
               <span className="muted">Up to {fileLimitLabel(capabilities.maxUploadBytes)}, inclusive</span>
+              {jsonEnabled && <span className="muted">JSON is converted to CSV before processing. Both source and converted file must fit the limit.</span>}
               {imageInput && capabilities.maxImagePixels && <span className="muted">Static images · up to {capabilities.maxImagePixels.toLocaleString('en-US')} decoded pixels</span>}
             </button>
           ) : (
