@@ -1,0 +1,122 @@
+{
+  "CSV-SMALL-ISOLATED": {
+    "sourceGroup": "CSV S1",
+    "observationsPerMode": 5,
+    "policyVersion": 3,
+    "plannedSeriesUtc": "2026-12-22 16:55",
+    "fastestFixed": "Worker",
+    "fixedMedianMs": 8736,
+    "balancedMedianMs": 8678,
+    "balancedRangeMs": [
+      8650,
+      8771
+    ],
+    "lambdaLowerMicroUsd": null,
+    "balancedUpperMicroUsd": null
+  },
+  "CSV-SMALL-GROUPED": {
+    "sourceGroup": "CSV S3",
+    "observationsPerMode": 15,
+    "policyVersion": 4,
+    "plannedSeriesUtc": "2026-12-24 04:00",
+    "fastestFixed": "Lambda",
+    "fixedMedianMs": 9434,
+    "balancedMedianMs": 9524,
+    "balancedRangeMs": [
+      9275,
+      9634
+    ],
+    "lambdaLowerMicroUsd": "3007.44630",
+    "balancedUpperMicroUsd": "3561.75195"
+  },
+  "CSV-LARGE-ISOLATED": {
+    "sourceGroup": "CSV L1",
+    "observationsPerMode": 5,
+    "policyVersion": 3,
+    "plannedSeriesUtc": "2026-12-15",
+    "fastestFixed": "Worker",
+    "fixedMedianMs": 8743,
+    "balancedMedianMs": 10772,
+    "balancedRangeMs": [
+      8653,
+      11292
+    ],
+    "lambdaLowerMicroUsd": null,
+    "balancedUpperMicroUsd": null
+  },
+  "CSV-LARGE-GROUPED": {
+    "sourceGroup": "CSV L3",
+    "observationsPerMode": 15,
+    "policyVersion": 3,
+    "plannedSeriesUtc": "2026-12-24 18:52",
+    "fastestFixed": "Lambda",
+    "fixedMedianMs": 14091,
+    "balancedMedianMs": 14096,
+    "balancedRangeMs": [
+      11823,
+      18964
+    ],
+    "lambdaLowerMicroUsd": "2238.91392",
+    "balancedUpperMicroUsd": "2581.04125"
+  },
+  "IMAGE-SMALL-ISOLATED": {
+    "sourceGroup": "IMAGE S1",
+    "observationsPerMode": 5,
+    "policyVersion": 6,
+    "plannedSeriesUtc": "2026-12-24 18:52",
+    "fastestFixed": "Lambda",
+    "fixedMedianMs": 4466,
+    "balancedMedianMs": 4509,
+    "balancedRangeMs": [
+      4438,
+      4593
+    ],
+    "lambdaLowerMicroUsd": "4119.32567",
+    "balancedUpperMicroUsd": "4864.86286"
+  },
+  "IMAGE-SMALL-GROUPED": {
+    "sourceGroup": "IMAGE S3",
+    "observationsPerMode": 15,
+    "policyVersion": 6,
+    "plannedSeriesUtc": "2026-12-23 22:54",
+    "fastestFixed": "Worker",
+    "fixedMedianMs": 4795,
+    "balancedMedianMs": 4922,
+    "balancedRangeMs": [
+      4370,
+      7282
+    ],
+    "lambdaLowerMicroUsd": "1581.89044",
+    "balancedUpperMicroUsd": "1897.85364"
+  },
+  "IMAGE-LARGE-ISOLATED": {
+    "sourceGroup": "IMAGE L1",
+    "observationsPerMode": 5,
+    "policyVersion": 6,
+    "plannedSeriesUtc": "2026-12-24 18:52",
+    "fastestFixed": "Lambda",
+    "fixedMedianMs": 4513,
+    "balancedMedianMs": 4580,
+    "balancedRangeMs": [
+      4429,
+      6577
+    ],
+    "lambdaLowerMicroUsd": "4141.36246",
+    "balancedUpperMicroUsd": "4915.96197"
+  },
+  "IMAGE-LARGE-GROUPED": {
+    "sourceGroup": "IMAGE L3",
+    "observationsPerMode": 15,
+    "policyVersion": 6,
+    "plannedSeriesUtc": "2026-12-23 22:54",
+    "fastestFixed": "Lambda",
+    "fixedMedianMs": 4828,
+    "balancedMedianMs": 4701,
+    "balancedRangeMs": [
+      4364,
+      4796
+    ],
+    "lambdaLowerMicroUsd": "1592.73949",
+    "balancedUpperMicroUsd": "1909.03540"
+  }
+}
