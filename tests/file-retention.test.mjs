@@ -26,6 +26,35 @@ test('file deadline clock is monotonic, discards old request generations and sta
   t=300
   assert.equal(clock.now(),200050)
 })
+test('a later server timestamp arriving late cannot roll back the estimate or revive a deadline',()=>{
+  let t=100
+  const clock=new ServerClock(()=>t)
+  assert.equal(clock.observe(clock.begin(),'100000'),true)
+  const delayed=clock.begin()
+  t=250
+  const deadline=100125
+  assert.ok(clock.now()>=deadline)
+  assert.equal(clock.observe(delayed,'100050'),true)
+  assert.equal(clock.now(),100150)
+  assert.ok(clock.now()>=deadline)
+  // Retain raw timestamps for ordering, rather than mistakenly rejecting
+  // every fresh observation below the elapsed projection.
+  t=300
+  assert.equal(clock.observe(clock.begin(),'100100'),true)
+  assert.equal(clock.now(),100200)
+  t=325
+  assert.equal(clock.observe(clock.begin(),'100300'),true)
+  assert.equal(clock.now(),100300)
+  t=350
+  assert.equal(clock.now(),100325)
+  const priorGeneration=clock.begin()
+  clock.invalidate()
+  assert.equal(clock.now(),null)
+  assert.equal(clock.observe(priorGeneration,'100500'),false)
+  assert.equal(clock.observe(clock.begin(),'100320'),true)
+  assert.equal(clock.now(),100320)
+})
+
 test('modern file publication has immutable exclusive 720h deadline; read-time projection preserves run',()=>{
   const created=Date.parse('2026-12-28T00:00:00Z')
   const file={dto:{id:'f',media_kind:'CSV',state:'COMPLETE',created_at:new Date(created).toISOString(),expires_at:null,availability:{can_download:true,reason:null}}}

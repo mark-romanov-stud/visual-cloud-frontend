@@ -14,7 +14,19 @@ import './history.css'
 
 const filterKey = (query: HistoryQuery) => historySearch({ ...query, cursor: '' })
 const shortId = (id: string) => id.length > 12 ? id.slice(0, 8) + '…' + id.slice(-4) : id
-const initialQuery = () => readHistoryQuery(location.search)
+function initialPaging(userId: string, workflowId: string) {
+  const saved = history.state?.historyPaging
+  const query = readHistoryQuery(location.search)
+  // Cursors originate from an owner-scoped API and must not cross sessions,
+  // even when a session-sync remount retains the same browser history entry.
+  const sameScope = saved?.ownerId === userId && saved?.workflowId === workflowId
+  if (saved && !sameScope) query.cursor = ''
+  const samePage = sameScope && saved.filterKey === filterKey(query)
+  const trail: string[] = samePage && Array.isArray(saved.trail) &&
+    saved.trail.every((item: unknown) => typeof item === 'string') ? saved.trail : []
+  const focusRunId = samePage && typeof saved.focusRunId === 'string' ? saved.focusRunId : undefined
+  return { query, trail, focusRunId }
+}
 type HistoryItem = RunHistoryItem
 
 function Time({ value }: { value: string | null }) {
@@ -29,18 +41,24 @@ export default function History({ userId, workflowId, navigate }: {
   userId: string; workflowId: string
   navigate: (path: string, replace?: boolean, state?: unknown) => void
 }) {
-  const [query, setQuery] = useState(initialQuery)
-  const [fields, setFields] = useState(initialQuery)
-  const [trail, setTrail] = useState<string[]>(() => {
-    const saved = history.state?.historyPaging
-    return saved?.ownerId === userId && saved?.workflowId === workflowId && saved?.filterKey === filterKey(initialQuery()) &&
-      Array.isArray(saved.trail) && saved.trail.every((item: unknown) => typeof item === 'string') ? saved.trail : []
-  })
+  const [initial] = useState(() => initialPaging(userId, workflowId))
+  const [query, setQuery] = useState(initial.query)
+  const [fields, setFields] = useState(initial.query)
+  const [trail, setTrail] = useState(initial.trail)
   const [attempt, setAttempt] = useState(0)
   const [read, setRead] = useState<{ phase: 'loading' | 'error' | 'retry' | 'ready' | 'unavailable'; workflow?: Workflow; page?: RunHistoryPage; cursor?: string }>({ phase: 'loading' })
   const [message, setMessage] = useState('')
   const invalidQuery = historyQueryError(query)
   const invalidFields = historyQueryError(fields)
+
+  useEffect(() => {
+    // Stamp even a direct-link cursor before requesting data so a subsequent
+    // account switch can identify and discard that cursor. Keep valid filters.
+    history.replaceState({ ...history.state, historyPaging: {
+      ownerId: userId, workflowId, filterKey: filterKey(initial.query),
+      trail: initial.trail, focusRunId: initial.focusRunId,
+    } }, '', workflowHistoryPath(workflowId) + historySearch(initial.query))
+  }, [initial, userId, workflowId])
 
   useEffect(() => {
     const controller = new AbortController()

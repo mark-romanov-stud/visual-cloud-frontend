@@ -5,7 +5,7 @@ export class ServerClock {
   private sequence = 0;
   private accepted = 0;
   private generation = 0;
-  private sample: { server: number; received: number } | null = null;
+  private sample: { server: number; received: number; estimate: number } | null = null;
   private revision = 0;
   private listeners = new Set<() => void>();
 
@@ -22,14 +22,19 @@ export class ServerClock {
     if (!Number.isSafeInteger(server) || server < 0 || !Number.isFinite(received)) return false;
     // A lower server timestamp must not undo newer evidence, even when the
     // request was dispatched later (server clocks are UTC on both services).
-    if (this.sample && server < this.sample.server) return false;
-    this.sample = { server, received };
+    if (this.sample && (server < this.sample.server || received < this.sample.received)) return false;
+    // The header was generated before receipt. A newer raw server timestamp
+    // can still trail our existing estimate because of response latency.
+    // Carry the elapsed estimate forward, while retaining the raw sample
+    // separately for ordering subsequent observations.
+    const previousEstimate = this.sample ? this.sample.estimate + received - this.sample.received : server;
+    this.sample = { server, received, estimate: Math.max(server, previousEstimate) };
     this.changed();
     return true;
   }
 
   now() {
-    return this.sample ? this.sample.server + Math.max(0, this.monotonic() - this.sample.received) : null;
+    return this.sample ? this.sample.estimate + Math.max(0, this.monotonic() - this.sample.received) : null;
   }
 
   invalidate() {
