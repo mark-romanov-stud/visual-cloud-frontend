@@ -88,9 +88,9 @@ export function ConfirmMailLink({ kind, token, discardToken, back, signIn, reque
       {reset && <>
         <PasswordField label="New password" id="reset-password" name="password" autoComplete="new-password" required placeholder="At least 15 characters"
           disabled={busy} maxLength={1024} onChange={() => setPasswordError(undefined)}
-          aria-invalid={Boolean(passwordError)} aria-describedby={passwordError ? 'reset-password-error' : undefined} />
+          aria-invalid={Boolean(passwordError)} aria-describedby={passwordError ? 'reset-password-error' : 'reset-password-hint'} />
         {passwordError && <Feedback id="reset-password-error" kind="alert" className="error">{passwordError}</Feedback>}
-        <p className="muted auth-field-hint">Use at least 15 characters.</p>
+        {!passwordError && <p id="reset-password-hint" className="muted auth-field-hint">Use at least 15 characters.</p>}
         <PasswordField label="Confirm password" id="reset-password-repeat" name="repeat" autoComplete="new-password" required placeholder="Re-enter your password"
           disabled={busy} maxLength={1024} onChange={() => setRepeatError(undefined)}
           aria-invalid={Boolean(repeatError)} aria-describedby={repeatError ? 'reset-password-repeat-error' : undefined} />

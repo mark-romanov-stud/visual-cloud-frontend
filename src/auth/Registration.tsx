@@ -30,7 +30,7 @@ export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSucce
       id: `register-${field}`,
       name: field,
       'aria-invalid': Boolean(errors[field]),
-      'aria-describedby': errors[field] ? `register-${field}-error` : undefined,
+      'aria-describedby': errors[field] ? `register-${field}-error` : field === 'password' ? 'register-password-hint' : undefined,
       onChange: () => clearField(field),
       disabled: submitting,
       required: true,
@@ -102,7 +102,7 @@ export function Registration({ signIn, onSuccess }: { signIn: ReactNode; onSucce
       {fieldError('email')}
       <PasswordField label="Password" {...field('password')} autoComplete="new-password" maxLength={1024} placeholder="At least 15 characters" />
       {fieldError('password')}
-      <p className="muted auth-field-hint">Use at least 15 characters.</p>
+      {!errors.password && <p id="register-password-hint" className="muted auth-field-hint">Use at least 15 characters.</p>}
       <PasswordField label="Confirm password" {...field('confirmPassword')} autoComplete="new-password" maxLength={1024} placeholder="Re-enter your password" />
       {fieldError('confirmPassword')}
       {failure && <Feedback className="error" kind="alert">{failure}</Feedback>}

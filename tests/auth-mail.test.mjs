@@ -258,3 +258,39 @@ test('FVA auth · connected sign-in never offers local sample credentials', asyn
   assert.ok(input && Math.abs(input.width - 346) < 1 && input.height >= 48)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
 })
+
+test('Registration and password reset announce one password hint or error at each viewport', { timeout: 45_000 }, async t => {
+  for (const viewport of [{ width: 320, height: 740 }, { width: 1440, height: 900 }]) for (const colorScheme of ['dark', 'light']) {
+    const { page, context, calls } = await open(t, { '/api/v1/auth/registration': () => ({ json: { enabled: true } }) }, { viewport, colorScheme, hasTouch: viewport.width === 320 })
+    try {
+      for (const kind of ['register', 'reset']) {
+        await page.goto(origin + (kind === 'register' ? '/register' : '/reset-password#token=' + token))
+        const password = page.getByLabel(kind === 'register' ? 'Password' : 'New password', { exact: true })
+        await password.waitFor()
+        const repeat = page.getByLabel('Confirm password', { exact: true })
+        const hint = page.getByText('Use at least 15 characters.', { exact: true })
+        const describe = () => password.evaluate(input => document.getElementById(input.getAttribute('aria-describedby'))?.textContent?.trim())
+        assert.equal(await hint.count(), 1)
+        assert.equal(await describe(), 'Use at least 15 characters.')
+        if (kind === 'register') {
+          await page.getByLabel('Email',{exact:true}).fill('valid@example.invalid')
+          await page.getByLabel('Username',{exact:true}).fill('valid_user')
+        }
+        await password.fill('short')
+        await repeat.fill('different')
+        await page.getByRole('button',{name:kind === 'register' ? 'Create account' : 'Save password',exact:true}).click()
+        await page.getByRole('alert').getByText('Use at least 15 characters.', { exact:true }).waitFor()
+        assert.equal(await hint.count(),1)
+        assert.equal(await password.getAttribute('aria-invalid'),'true')
+        assert.match(await password.getAttribute('aria-describedby'), /-error$/)
+        assert.equal(await describe(), 'Use at least 15 characters.')
+        assert.equal(posts(calls,kind === 'register' ? '/register' : '/confirm').length,0)
+        await password.fill('valid-password-123')
+        assert.equal(await password.getAttribute('aria-invalid'),'false')
+        assert.match(await password.getAttribute('aria-describedby'), /-hint$/)
+        assert.equal(await hint.count(),1)
+        assert.equal(await describe(),'Use at least 15 characters.')
+      }
+    } finally { await context.close() }
+  }
+})
