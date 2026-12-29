@@ -73,3 +73,86 @@ test('Focused routes: touch toolbar, contrasting filled-button focus and narrow/
     } finally {await page.close()}
   }
 })
+
+// A visible graph is not enough: fixed Add/zoom controls can intercept touch
+// after rotating an already-initialized canvas, even when nothing overflows.
+async function openFirstBlockByTouch(page) {
+  const block = page.getByRole('button', { name: 'Configure Check columns', exact: true })
+  await until(() => block.evaluate(element => {
+    const rect = element.getBoundingClientRect()
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    return { reachable: element.contains(hit), target: hit?.closest('button')?.getAttribute('aria-label') }
+  }), result => result.reachable, 'First node center after resize')
+  const box = await block.boundingBox()
+  assert.ok(box)
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+  const settings = page.getByRole('dialog', { name: 'Block settings' })
+  await settings.waitFor()
+  assert.equal(await settings.getByLabel('Display name').inputValue(), 'Check columns')
+  await settings.getByRole('button', { name: 'Done', exact: true }).tap()
+  await settings.waitFor({ state: 'hidden' })
+}
+
+function viewportTransform(page) {
+  return page.locator('.react-flow__viewport').evaluate(element => {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform)
+    return { x: matrix.e, y: matrix.f, zoom: matrix.a }
+  })
+}
+
+async function settleResize(page) {
+  await page.evaluate(() => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  }))
+}
+
+test('QA-05: rotated editor opens covered node settings by touch in both themes and preserves unobstructed views', { timeout: 120_000 }, async t => {
+  const browser = await chromium.launch({ executablePath: process.env.VCP_CHROMIUM_EXECUTABLE })
+  t.after(() => browser.close())
+  const editorState = states.find(state => state.id === '14')
+  for (const colorScheme of ['dark', 'light']) {
+    for (const [width, portraitHeight, landscapeHeight] of [[690, 900, 320], [768, 1024, 390]]) {
+      const page = await browser.newPage({ hasTouch: true, colorScheme, reducedMotion: 'reduce', viewport: { width, height: portraitHeight } })
+      try {
+        const fixtures = await installVisualFixtures(page, origin, { editorDesign: true })
+        const writes = []
+        page.on('request', request => {
+          if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/api/v1/workflows')) writes.push(request.url())
+        })
+        await editorState.setup({ page, go: path => page.goto(origin + path), ...fixtures })
+        await until(() => viewportTransform(page), transform => transform.zoom < 0.99, 'Graph initial fit')
+        await settleResize(page)
+        const portrait = await viewportTransform(page)
+        await page.setViewportSize({ width, height: landscapeHeight })
+        await openFirstBlockByTouch(page)
+        const landscape = await viewportTransform(page)
+        assert.ok(Math.abs(landscape.x - portrait.x) < 0.01, 'Recovery must preserve horizontal pan when room permits')
+        assert.ok(Math.abs(landscape.zoom - portrait.zoom) < 0.00001, 'Recovery must preserve zoom when room permits')
+
+        // Direct landscape entry must also remain usable.
+        await editorState.setup({ page, go: path => page.goto(origin + path), ...fixtures })
+        await until(() => viewportTransform(page), transform => transform.zoom < 0.99, 'Landscape initial fit')
+        await openFirstBlockByTouch(page)
+
+        // User-selected zoom and pan must not be reset on a harmless resize.
+        await page.setViewportSize({ width, height: portraitHeight })
+        await page.getByRole('button', { name: 'Fit view', exact: true }).tap()
+        const fitted = await viewportTransform(page)
+        await page.getByRole('button', { name: 'Zoom in', exact: true }).tap()
+        await until(() => viewportTransform(page), transform => transform.zoom > fitted.zoom + 0.01, 'User zoom')
+        const zoomed = await viewportTransform(page)
+        await page.mouse.move(width / 2, portraitHeight - 240)
+        await page.mouse.down()
+        await page.mouse.move(width / 2 + 25, portraitHeight - 260, { steps: 4 })
+        await page.mouse.up()
+        await until(() => viewportTransform(page), transform => Math.abs(transform.x - zoomed.x) > 10, 'User pan')
+        const userView = await viewportTransform(page)
+        await page.setViewportSize({ width, height: portraitHeight - 30 })
+        await settleResize(page)
+        assert.deepEqual(await viewportTransform(page), userView, 'Unobstructed user view must remain unchanged')
+        assert.deepEqual(writes, [], 'Resizing and opening settings never save the graph')
+        assert.deepEqual(fixtures.unexpected, [], 'No unexpected API routes')
+      } finally { await page.close() }
+    }
+  }
+})
