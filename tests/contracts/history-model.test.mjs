@@ -23,10 +23,12 @@ test('real wire fields only; status and UTC date filters on loaded page',()=>{
   assert.deepEqual(filterHistoryPage([item],{...query,status:'SUCCEEDED'}),[])
   for(const change of [{cursor:'bad'},{status:'bad'},{from:'2026-11-25'},{to:'2026-02-30'}])assert.ok(historyQueryError({...query,...change}))
 })
-test('return context bound to exact owner, UUIDs, internal route and valid query',()=>{
-  const value={ownerId:'owner',workflowId,runId,returnTo:'/workflows/'+workflowId+'/history'+historySearch(query),index:3}
-  assert.deepEqual(readHistoryReturn(value,'owner',runId),value)
-  assert.equal(readHistoryReturn(value,'other',runId),null)
-  assert.equal(readHistoryReturn(value,'owner',randomUUID()),null)
-  for(const change of [{returnTo:'https://example.test/workflows/'+workflowId+'/history'},{returnTo:'/workflows/'+randomUUID()+'/history'},{returnTo:'/workflows/'+workflowId+'/history?from=bad'},{index:3.5}])assert.equal(readHistoryReturn({...value,...change},'owner',runId),null)
+test('return context bound to exact owner, session generation, UUIDs, internal route and valid query',()=>{
+  const value={ownerId:'owner',sessionGeneration:'current',workflowId,runId,returnTo:'/workflows/'+workflowId+'/history'+historySearch(query),index:3}
+  assert.deepEqual(readHistoryReturn(value,'owner',runId,'current'),value)
+  assert.equal(readHistoryReturn(value,'other',runId,'current'),null)
+  assert.equal(readHistoryReturn(value,'owner',randomUUID(),'current'),null)
+  assert.equal(readHistoryReturn(value,'owner',runId,'new-session'),null)
+  assert.equal(readHistoryReturn({...value,sessionGeneration:undefined},'owner',runId,'current'),null)
+  for(const change of [{returnTo:'https://example.test/workflows/'+workflowId+'/history'},{returnTo:'/workflows/'+randomUUID()+'/history'},{returnTo:'/workflows/'+workflowId+'/history?from=bad'},{index:3.5}])assert.equal(readHistoryReturn({...value,...change},'owner',runId,'current'),null)
 })

@@ -123,3 +123,48 @@ test('Expanded Pinned shares one hover surface while link and disclosure remain 
     } finally {await page.close()}
   }
 })
+
+test('Workflow search clear control is themed, keyboard accessible and does not change toolbar geometry', {timeout:45_000}, async t=>{
+  const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE})
+  t.after(()=>browser.close())
+  for(const viewport of [{width:320,height:740},{width:1440,height:900}]) for(const colorScheme of ['dark','light']){
+    const page=await browser.newPage({viewport,colorScheme,reducedMotion:'reduce',hasTouch:viewport.width===320})
+    try{
+      await installVisualFixtures(page,origin)
+      await page.goto(origin+'/workflows')
+      const search=page.getByRole('searchbox',{name:'Search workflows',exact:true})
+      const clear=page.getByRole('button',{name:'Clear search',exact:true})
+      const all=page.getByRole('button',{name:'Open CSV price processing',exact:true})
+      await all.waitFor()
+      assert.equal(await clear.count(),0)
+      const field=page.locator('.wf-search-control')
+      const before=await field.boundingBox()
+      await search.fill('Monthly')
+      await page.getByRole('button',{name:'Open Monthly revenue',exact:true}).waitFor()
+      await all.waitFor({state:'hidden'})
+      await clear.waitFor()
+      assert.deepEqual(await field.boundingBox(),before)
+      const size=await clear.boundingBox()
+      assert.ok(size.width>=44&&size.height>=44,JSON.stringify(size))
+      const themed=await clear.evaluate(el=>{const sample=document.createElement('span');sample.style.color='var(--muted)';el.append(sample);const same=getComputedStyle(el).color===getComputedStyle(sample).color;sample.remove();return same})
+      assert.equal(themed,true)
+      await search.focus()
+      await page.keyboard.press('Tab')
+      assert.equal(await clear.evaluate(el=>document.activeElement===el),true)
+      await page.keyboard.press('Enter')
+      await all.waitFor()
+      assert.equal(await search.inputValue(),'')
+      assert.equal(await clear.count(),0)
+      assert.equal(await search.evaluate(el=>document.activeElement===el),true)
+      assert.deepEqual(await field.boundingBox(),before)
+      await search.fill('Monthly')
+      await clear.click()
+      assert.equal(await search.inputValue(),'')
+      assert.equal(await search.evaluate(el=>document.activeElement===el),true)
+      await search.fill('Monthly');await search.press('Escape')
+      assert.equal(await search.inputValue(),'')
+      assert.equal(await clear.count(),0)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    }finally{await page.close()}
+  }
+})

@@ -146,3 +146,49 @@ test('FE-2.1 / FE-2.3a: light and dark auth, mobile touch targets, theme survive
   await page.getByRole('button', { name: 'Switch to dark theme' }).click()
   await check('dark')
 })
+
+test('Authentication: password visibility is aligned inside its field at every viewport', { timeout: 45_000 }, async t => {
+  const issues = []
+  for (const [device, viewport] of [['desktop', { width: 1440, height: 900 }], ['tablet', { width: 834, height: 1112 }], ['phone', { width: 320, height: 740 }]]) {
+    for (const mode of ['dark', 'light']) {
+      const page = await browser.newPage({ viewport, colorScheme: mode, hasTouch: device !== 'desktop' })
+      try {
+        await mockApi(page)
+        await page.goto(origin + '/login')
+        await page.getByRole('heading', { name: 'Welcome back' }).waitFor()
+        for (const route of ['login', 'register']) {
+          if (route === 'register') await openForm(page)
+          const layout = await page.locator('.auth-password-field').evaluateAll(fields => fields.map(field => {
+            const input = field.querySelector('input'), button = field.querySelector('button'), icon = button.querySelector('svg')
+            const a = input.getBoundingClientRect(), b = button.getBoundingClientRect(), c = icon.getBoundingClientRect()
+            return { id: input.id, width: b.width, height: b.height, centerOffset: Math.abs((a.top + a.bottom - b.top - b.bottom) / 2),
+              iconOffset: Math.abs((b.top + b.bottom - c.top - c.bottom) / 2), inset: a.right - b.right,
+              within: b.top >= a.top && b.bottom <= a.bottom, padding: parseFloat(getComputedStyle(input).paddingInlineEnd) }
+          }))
+          for (const field of layout) {
+            if (!(field.within && field.centerOffset <= 1 && field.iconOffset <= 1 && field.inset >= 1 && field.inset <= 5 && field.width >= 44 && field.height >= 44 && field.padding >= field.width + field.inset + 2)) {
+              issues.push({ device, mode, route, ...field })
+            }
+          }
+          assert.equal(await page.locator('html').getAttribute('data-theme'), mode)
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+          if (process.env.VCP_AUTH_TOGGLE_SCREENSHOTS) await page.screenshot({ path: `${process.env.VCP_AUTH_TOGGLE_SCREENSHOTS}/${device}-${mode}-${route}.png`, fullPage: true })
+          const fields = page.locator('.auth-password-field')
+          for (let i = 0; i < await fields.count(); i++) {
+            const input = fields.nth(i).locator('input'), toggle = fields.nth(i).getByRole('button')
+            await input.fill('Sample-password-123')
+            await toggle.focus(); await page.keyboard.press('Space')
+            assert.equal(await input.getAttribute('type'), 'text')
+            assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
+            assert.equal(await input.inputValue(), 'Sample-password-123')
+            await toggle.click()
+            assert.equal(await input.getAttribute('type'), 'password')
+            assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+            assert.equal(await input.inputValue(), 'Sample-password-123')
+          }
+        }
+      } finally { await page.close() }
+    }
+  }
+  assert.deepEqual(issues, [], 'Password visibility controls must remain centered, inside the input and clear of typed text')
+})

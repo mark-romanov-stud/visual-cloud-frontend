@@ -47,20 +47,24 @@
 .auth-layout .auth-account-prompt a:hover,
 .auth-layout .auth-field-action a:hover { text-decoration: underline; }
 .auth-layout .auth-password-field {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
-  gap: 8px; min-width: 0; padding-bottom: 6px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 8px; min-width: 0; padding-bottom: 12px; /* Preserve the original spacing below the field. */
 }
 .auth-layout .auth-password-field label { grid-column: 1; grid-row: 1; align-self: center; }
-.auth-layout .auth-password-field input { grid-column: 1 / -1; grid-row: 2; padding-right: 50px; margin: 0; }
+.auth-layout .login-form .auth-password-field input:not([type="hidden"]) {
+  grid-column: 1 / -1; grid-row: 2; padding-inline-end: 50px; margin: 0;
+}
 .auth-layout .auth-field-action { grid-row: 1; grid-column: 2; }
 .auth-layout .auth-field-action a {
   min-height: 44px; display: inline-flex; align-items: center; color: var(--primary);
   font-size: 13px; font-weight: 500; text-decoration: none;
 }
 .auth-layout button.auth-password-toggle:not(.MuiButtonBase-root) {
-  position: absolute; bottom: 8px; right: 2px; min-width: 44px; min-height: 44px;
+  grid-column: 1 / -1; grid-row: 2; align-self: center; justify-self: end;
+  margin-inline-end: 2px; width: 44px; height: 44px; min-width: 44px; min-height: 44px;
   display: grid; place-items: center; background: transparent; padding: 0; border: 0; border-radius: 10px; color: var(--muted);
 }
+.auth-layout button.auth-password-toggle:not(.MuiButtonBase-root):focus-visible { outline-offset: -2px; }
 .auth-layout button.auth-password-toggle:not(.MuiButtonBase-root):hover:enabled { color: var(--text); background: var(--hover); }
 .auth-layout .auth-field-hint { font-size: 12px; line-height: 1.4; margin-top: -6px; }
 .auth-layout .auth-account-prompt {

@@ -69,9 +69,16 @@ async function login(page, owner, origin) {
   await page.getByRole('heading', { name: 'My workflows' }).waitFor()
 }
 
+function workflowEvidenceScope(page, actions) {
+  // Grid cards and list rows expose the same exact action button. Scope the
+  // image to that workflow in either layout, without changing user view state.
+  return page.getByRole('article').filter({ has: actions })
+    .or(page.getByRole('row').filter({ has: actions }))
+}
+
 async function optionalShot(locator, filename, directory) {
   try {
-    // Capture only the scoped workflow row/run badge, not login fields, account header,
+    // Capture only the scoped workflow card/row/run badge, not login fields, account header,
     // browser chrome, network details, cookies, or any unrelated workflow data.
     await locator.screenshot({ path: join(directory, filename), timeout: 5000, animations: 'disabled' })
     return filename
@@ -154,8 +161,8 @@ async function trial(browser, owner, origin, pinnedVersion, number, directory, s
       return entries.length === 1 ? entries[0].latest_version?.id ?? null : null
     }, workflowName)
     assert.ok(listedVersion === pinnedVersion, 'The saved CSV workflow does not match the authorized pinned version.')
-    // This captures only the target synthetic row before measurement starts.
-    listShot = await optionalShot(page.getByRole('row').filter({ has: actions }), `trial-${number}-list.png`, directory)
+    // This captures only the target synthetic card or row before measurement starts.
+    listShot = await optionalShot(workflowEvidenceScope(page, actions), `trial-${number}-list.png`, directory)
     setupMs = ms(performance.now() - setupStarted)
     phase = 'saved list / file picker'
     started = performance.now()
@@ -274,6 +281,24 @@ async function trial(browser, owner, origin, pinnedVersion, number, directory, s
     return { accepted, A_P, versionId, runId, terminal, failure }
   }
 }
+
+test('B2 screenshot scope is unique and captures the selected card or row', async () => {
+  const browser = await chromium.launch({ executablePath: process.env.VCP_CHROMIUM_EXECUTABLE })
+  try {
+    const page = await browser.newPage({ viewport })
+    const actions = page.getByRole('button', { name: 'Actions for Target CSV', exact: true })
+    for (const html of [
+      '<ul><li><article aria-label="Target CSV"><button>Actions for Target CSV</button></article></li><li><article><button>Actions for Other</button></article></li></ul>',
+      '<table><tbody><tr><td><button>Actions for Target CSV</button></td></tr><tr><td><button>Actions for Other</button></td></tr></tbody></table>',
+    ]) {
+      await page.setContent(html)
+      const scope = workflowEvidenceScope(page, actions)
+      assert.equal(await scope.count(), 1)
+      assert.equal(await scope.getByRole('button').count(), 1)
+      assert.ok((await scope.screenshot({ animations: 'disabled' })).length > 8)
+    }
+  } finally { await browser.close() }
+})
 
 test('B2 report format counts emulated picker selection and confirmation separately, leaves baseline open', () => {
   const rows = [0, 1, 1, 1, 0, 1, 0].map((counted, index) => ({ trial: 1, tool: 'VCP', step_no: index + 1,

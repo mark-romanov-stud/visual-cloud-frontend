@@ -13,7 +13,7 @@ demo mode; no new connected actions are simulated.
   archive/restore use confirmed metadata and retain existing version summaries.
   Archiving removes the pin, and restoration does not reinstate it.
 - Connected management is enabled only by the session's workflow_management
-  capability. Archived rows expose restoration, not edit, launch, pin or copy.
+  capability. Archived items expose Restore and Duplicate (when a published version exists), not edit, launch or pin. Run history is available for owned active and archived workflows when the history capability is enabled.
   Direct saved editor and launch URLs check active metadata before loading a graph.
   Direct existing run links keep their original routing.
 - Copy requires a saved immutable version. The original source version, name
@@ -22,7 +22,7 @@ demo mode; no new connected actions are simulated.
   endpoint; neither an early 404 nor a generic 400 can mint a new key, even
   on the first request while another tab may be retrying it. A conflicting retry retains its
   original intention; a stale dialog cannot silently adopt another receipt.
-  Confirmed copies are version 1 and do not inherit files, runs, or pins.
+  Confirmed copies are active version 1 and do not inherit files, runs, or pins. The archived original remains archived with its existing history; no restore/rearchive is needed.
 
 Local pure regression scenarios exercise strict wire pin metadata, independent
 section/cursor parameters, cross-view metadata reconciliation, archival pin

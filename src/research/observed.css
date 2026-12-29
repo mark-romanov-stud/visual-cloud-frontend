@@ -54,7 +54,7 @@
 .observed-review-row.expanded > * { border-bottom-color:transparent; }
 .observed-b1-table thead th:nth-child(1) { width:15%; }
 .observed-b1-table thead th:nth-child(2) { width:auto; }
-.observed-b1-table thead th:nth-child(3) { width:12%; }
+.observed-b1-table thead th:nth-child(3) { width:15%; }
 .observed-b1-table thead th:nth-child(4) { width:20%; }
 .observed-b1-table thead th:nth-child(5) { width:22%; }
 .observed-b1-table thead th:nth-child(6) { width:44px; }
@@ -69,6 +69,7 @@
 .observed-result.warning { color:var(--warning); }
 .observed-result.danger,.observed-number.danger { color:var(--danger); }
 .observed-number { font-weight:400; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.observed-b1-table .observed-number { white-space:nowrap; overflow-wrap:normal; }
 .observed-table .observed-detail-row > td { height:auto; padding:0 14px 14px; background:var(--panel); border-radius:0 0 12px 12px; }
 .observed-inline-detail { display:grid; gap:10px; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--raised); min-width:0; }
 .observed-inline-detail h3 { font-weight:650; }
@@ -188,3 +189,31 @@
   .observed-note,.observed-provenance { font-size:12px; }
 }
 @media (max-width:365px) { .observed-research { padding-inline:14px; } .observed-header-actions .observed-method-toggle.MuiButton-root { padding-inline:8px; } }
+
+/* B1 adapts to its own content width, not just device width. An expanded rail
+ * on a narrow tablet should use the existing cards rather than squeeze ratios. */
+.observed-b1 { container-type:inline-size; }
+@media (min-width: 690px) {
+@container (max-width: 540px) {
+  .observed-b1-table,.observed-b1-table tbody { display:block; width:100%; }
+  .observed-b1-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .observed-b1-table tbody tr { display:grid; gap:3px 6px; align-items:center; border-bottom:1px solid var(--line); min-width:0; }
+  .observed-b1-table td,.observed-b1-table th { padding:0; border:0; min-width:0; }
+  .observed-b1-table tbody tr:not(.observed-detail-row) > * { height:auto; min-height:0; }
+  .observed-b1-table .observed-workload-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 24px; padding:8px 2px; }
+  .observed-b1-table .observed-format-cell { grid-column:1; grid-row:1; }
+  .observed-b1-table .observed-workload-cell { grid-column:1/3; grid-row:2; }
+  .observed-b1-table .observed-row-status { grid-column:2/4; grid-row:1; justify-self:end; padding:0 18px 0 0; }
+  .observed-b1-table .observed-row-status .observed-result { font-size:12px; gap:5px; }
+  .observed-b1-table .observed-result svg { width:14px; height:14px; }
+  .observed-b1-table td[data-label] { grid-row:3; display:flex; gap:3px; align-items:baseline; flex-wrap:wrap; font-size:12px; }
+  .observed-b1-table td[data-label]::before { content:attr(data-label); color:var(--muted); }
+  .observed-b1-table td[data-label]:nth-child(4) { justify-content:flex-end; }
+  .observed-b1-table .observed-row-action { grid-column:3; grid-row:2/4; width:24px; padding:0; align-self:center; }
+  .observed-b1-table .observed-row-action .MuiIconButton-root { width:44px; height:44px; margin-inline-start:-10px; padding:10px; }
+  .observed-b1-table .observed-format { font-size:13px; gap:5px; }
+  .observed-b1-table .observed-format svg { width:15px; height:15px; }
+  .observed-b1-table .observed-detail-row { display:block; }
+  .observed-b1-table .observed-detail-row > td { display:block; padding:0 12px 10px; }
+}
+}

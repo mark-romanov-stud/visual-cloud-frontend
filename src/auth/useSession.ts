@@ -6,7 +6,7 @@ import { readProfileSession, saveProfile, type ProfileUpdater } from '../profile
 import { clearEditorDraftsExcept } from '../workflows/editor/draft-recovery'
 
 /** One session lifecycle for API restore, explicit sign-in/out and unauthorized responses. */
-export function useSession(onRestored: () => void) {
+export function useSession(onRestored: () => void, onSessionBoundary: () => void) {
   const [state, setState] = useState<SessionState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const restoreRequest = useRef<AbortController | null>(null)
@@ -26,6 +26,7 @@ export function useSession(onRestored: () => void) {
 
   useEffect(() => {
     function invalidate() {
+      onSessionBoundary()
       changeOwner(null)
       restoreRequest.current?.abort()
       api.reset()
@@ -36,6 +37,7 @@ export function useSession(onRestored: () => void) {
     }
     const connection = connectSessionSync(change => {
       if (change === 'logout') clearEditorDraftsExcept(null)
+      if (change === 'logout' || change === 'login') onSessionBoundary()
       changeOwner(null)
       restoreRequest.current?.abort()
       api.reset()
@@ -49,7 +51,7 @@ export function useSession(onRestored: () => void) {
       connection.close()
       sync.current = null
     }
-  }, [])
+  }, [onSessionBoundary])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -75,6 +77,7 @@ export function useSession(onRestored: () => void) {
 
   async function signOut() {
     await api.requestNoContent('auth', '/auth/logout', { method: 'POST' })
+    onSessionBoundary()
     clearEditorDraftsExcept(null)
     changeOwner(null)
     api.reset()
@@ -83,6 +86,7 @@ export function useSession(onRestored: () => void) {
   }
 
   function signedIn(session: Session) {
+    onSessionBoundary()
     clearEditorDraftsExcept(session.user.id)
     changeOwner(session.user.id)
     api.reset()

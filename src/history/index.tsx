@@ -10,11 +10,24 @@ import { dateLabel, readableEnvironment, readablePriority, RunStatus, statusName
 import { getWorkflow, type Workflow } from '../workflows/api'
 import { listWorkflowRuns } from './api'
 import { filterHistoryPage, historyQueryError, historySearch, readHistoryQuery, workflowHistoryPath, type HistoryQuery } from './model'
+import { historySessionGeneration } from './paging-state'
 import './history.css'
 
 const filterKey = (query: HistoryQuery) => historySearch({ ...query, cursor: '' })
 const shortId = (id: string) => id.length > 12 ? id.slice(0, 8) + '…' + id.slice(-4) : id
-const initialQuery = () => readHistoryQuery(location.search)
+function initialPaging(userId: string, workflowId: string, sessionGeneration: string) {
+  const saved = history.state?.historyPaging
+  const query = readHistoryQuery(location.search)
+  // Cursors originate from an owner-scoped API and must not cross sessions,
+  // even when a session-sync remount retains the same browser history entry.
+  const sameScope = saved?.ownerId === userId && saved?.workflowId === workflowId && saved?.sessionGeneration === sessionGeneration
+  if (saved && !sameScope) query.cursor = ''
+  const samePage = sameScope && saved.filterKey === filterKey(query)
+  const trail: string[] = samePage && Array.isArray(saved.trail) &&
+    saved.trail.every((item: unknown) => typeof item === 'string') ? saved.trail : []
+  const focusRunId = samePage && typeof saved.focusRunId === 'string' ? saved.focusRunId : undefined
+  return { query, trail, focusRunId }
+}
 type HistoryItem = RunHistoryItem
 
 function Time({ value }: { value: string | null }) {
@@ -29,18 +42,25 @@ export default function History({ userId, workflowId, navigate }: {
   userId: string; workflowId: string
   navigate: (path: string, replace?: boolean, state?: unknown) => void
 }) {
-  const [query, setQuery] = useState(initialQuery)
-  const [fields, setFields] = useState(initialQuery)
-  const [trail, setTrail] = useState<string[]>(() => {
-    const saved = history.state?.historyPaging
-    return saved?.ownerId === userId && saved?.workflowId === workflowId && saved?.filterKey === filterKey(initialQuery()) &&
-      Array.isArray(saved.trail) && saved.trail.every((item: unknown) => typeof item === 'string') ? saved.trail : []
-  })
+  const [sessionGeneration] = useState(historySessionGeneration)
+  const [initial] = useState(() => initialPaging(userId, workflowId, sessionGeneration))
+  const [query, setQuery] = useState(initial.query)
+  const [fields, setFields] = useState(initial.query)
+  const [trail, setTrail] = useState(initial.trail)
   const [attempt, setAttempt] = useState(0)
   const [read, setRead] = useState<{ phase: 'loading' | 'error' | 'retry' | 'ready' | 'unavailable'; workflow?: Workflow; page?: RunHistoryPage; cursor?: string }>({ phase: 'loading' })
   const [message, setMessage] = useState('')
   const invalidQuery = historyQueryError(query)
   const invalidFields = historyQueryError(fields)
+
+  useEffect(() => {
+    // Stamp even a direct-link cursor before requesting data so a subsequent
+    // account switch can identify and discard that cursor. Keep valid filters.
+    history.replaceState({ ...history.state, historyPaging: {
+      ownerId: userId, workflowId, sessionGeneration, filterKey: filterKey(initial.query),
+      trail: initial.trail, focusRunId: initial.focusRunId,
+    } }, '', workflowHistoryPath(workflowId) + historySearch(initial.query))
+  }, [initial, userId, workflowId, sessionGeneration])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -67,7 +87,7 @@ export default function History({ userId, workflowId, navigate }: {
 
   useEffect(() => {
     const saved = history.state?.historyPaging
-    if (read.phase !== 'ready' || saved?.ownerId !== userId || saved?.workflowId !== workflowId || typeof saved.focusRunId !== 'string') return
+    if (read.phase !== 'ready' || saved?.ownerId !== userId || saved?.workflowId !== workflowId || saved?.sessionGeneration !== sessionGeneration || typeof saved.focusRunId !== 'string') return
     const id = saved.focusRunId
     const timer = window.requestAnimationFrame(() => {
       const links = document.querySelectorAll<HTMLAnchorElement>('.history-results a')
@@ -76,10 +96,10 @@ export default function History({ userId, workflowId, navigate }: {
       history.replaceState({ ...history.state, historyPaging: { ...saved, focusRunId: undefined } }, '')
     })
     return () => window.cancelAnimationFrame(timer)
-  }, [read.phase, userId, workflowId])
+  }, [read.phase, userId, workflowId, sessionGeneration])
 
   function updateQuery(next: HistoryQuery, nextTrail: string[]) {
-    history.replaceState({ ...history.state, historyPaging: { ownerId: userId, workflowId, filterKey: filterKey(next), trail: nextTrail } }, '', workflowHistoryPath(workflowId) + historySearch(next))
+    history.replaceState({ ...history.state, historyPaging: { ownerId: userId, workflowId, sessionGeneration, filterKey: filterKey(next), trail: nextTrail } }, '', workflowHistoryPath(workflowId) + historySearch(next))
     setTrail(nextTrail)
     setQuery(next)
     setFields(next)
@@ -99,9 +119,9 @@ export default function History({ userId, workflowId, navigate }: {
     const displayedQuery = {...query, cursor: displayedCursor}
     const displayedTrail = displayedCursor === query.cursor ? trail : trail.at(-1) === displayedCursor ? trail.slice(0,-1) : []
     const returnTo = workflowHistoryPath(workflowId) + historySearch(displayedQuery)
-    history.replaceState({ ...history.state, historyPaging: { ownerId: userId, workflowId, filterKey: filterKey(displayedQuery), trail:displayedTrail, focusRunId: item.run_id } }, '', returnTo)
+    history.replaceState({ ...history.state, historyPaging: { ownerId: userId, workflowId, sessionGeneration, filterKey: filterKey(displayedQuery), trail:displayedTrail, focusRunId: item.run_id } }, '', returnTo)
     navigate('/runs/' + encodeURIComponent(item.run_id), false, { workflowHistory: {
-      ownerId: userId, workflowId, runId: item.run_id, returnTo,
+      ownerId: userId, workflowId, sessionGeneration, runId: item.run_id, returnTo,
       index: history.state?.vcpNavigationIndex ?? 0,
     } })
   }

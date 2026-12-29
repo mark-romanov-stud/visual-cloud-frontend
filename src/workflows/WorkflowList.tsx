@@ -1,7 +1,7 @@
 import { Feedback, PageHeader, Panel, StructuralSkeleton, PendingIndicator } from '../shared/ui'
 import { Button, IconButton, Tooltip, useMediaQuery } from '@mui/material'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { Archive, LayoutGrid, List, Plus, Search } from 'lucide-react'
+import { Archive, LayoutGrid, List, Plus, Search, X } from 'lucide-react'
 import { historyAvailable } from '../history/availability'
 import { workflowHistoryPath } from '../history/model'
 import { ApiError, isMock } from '../api'
@@ -108,11 +108,21 @@ export function WorkflowList({ navigate, capabilities, createDraft, userId, sect
       {available && <>
         <div className="wf-list-controls">
           {(isMock || supportsServerQuery || section !== 'active') && <>
-            <label className="wf-field wf-search-control">
-              <span className="wf-sr">{isMock ? 'Search loaded workflows' : section === 'archive' ? 'Search archive' : 'Search workflows'}</span>
+            <div className="wf-field wf-search-control" data-has-search={Boolean(search)}>
+              <label className="wf-sr" htmlFor="workflow-library-search">{isMock ? 'Search loaded workflows' : section === 'archive' ? 'Search archive' : 'Search workflows'}</label>
               <Search size={18} strokeWidth={1.7} aria-hidden="true" />
-              <input ref={searchField} type="search" placeholder={section === 'archive' ? 'Search archive' : 'Search workflows'} maxLength={isMock ? undefined : 120} value={search} onChange={(event) => setSearch(event.target.value)} />
-            </label>
+              <input ref={searchField} id="workflow-library-search" type="search" placeholder={section === 'archive' ? 'Search archive' : 'Search workflows'} maxLength={isMock ? undefined : 120} value={search} onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === 'Escape' && search) {
+                    event.preventDefault()
+                    setSearch('')
+                  }
+                }} />
+              {search && <IconButton className="wf-search-clear" aria-label="Clear search" onClick={() => {
+                setSearch('')
+                searchField.current?.focus({ preventScroll: true })
+              }}><X size={18} strokeWidth={1.7} aria-hidden="true" /></IconButton>}
+            </div>
             <WorkflowSortControl value={sort} local={isMock} change={setSort} />
           </>}
           <div className="wf-view-controls" role="group" aria-label="View">

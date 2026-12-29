@@ -18,6 +18,23 @@ function parameterValue(value: unknown): string {
   return JSON.stringify(value) ?? 'Unavailable';
 }
 
+const filterSymbols = new Map([['GT', '>'], ['LT', '<'], ['EQ', '=']]);
+
+function displayParameters(operationCode: string | undefined, parameters: Record<string, unknown>) {
+  const { column, operator, value } = parameters;
+  const symbol = typeof operator === 'string' ? filterSymbols.get(operator) : undefined;
+  // Render the editor’s known CSV filter predicates as a readable condition.
+  // Preserve all other parameters, including unknown future operators.
+  if (operationCode === 'filter' && typeof column === 'string' && column && symbol &&
+      (typeof value === 'string' || typeof value === 'number')) {
+    const condition = `${column} ${symbol} ${typeof value === 'string' ? JSON.stringify(value) : value}`;
+    return [['Condition', condition], ...Object.entries(parameters)
+      .filter(([name]) => !['column', 'operator', 'value'].includes(name))
+      .map(([name, parameter]) => [parameterLabel(name), parameterValue(parameter)])];
+  }
+  return Object.entries(parameters).map(([name, parameter]) => [parameterLabel(name), parameterValue(parameter)]);
+}
+
 /** Saved-version step icons inspect immutable parameters, not the editor draft. */
 export function SavedWorkflowPanel({ workflow }: Props) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -58,12 +75,12 @@ export function SavedWorkflowPanel({ workflow }: Props) {
       {selectedNode && selection && (
         <Popover open transitionDuration={reducedMotion ? 0 : 'auto'} onClose={() => setSelection(null)}
           anchorEl={selection.anchor}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+          anchorOrigin={{ vertical: selection.anchor.offsetHeight + 16, horizontal: 'center' }}
           transformOrigin={{ vertical: 'top', horizontal: 'center' }}
           marginThreshold={14}
           slotProps={{ paper: { className: 'launch-step-popover', role: 'dialog', 'aria-modal': true,
             'aria-labelledby': titleId, sx: { width: 'min(392px, calc(100vw - 28px))', maxHeight: 'calc(100dvh - 28px)',
-              borderRadius: '16px', marginTop: '16px' } } }}>
+              borderRadius: '16px' } } }}>
 
           <div className="launch-step-detail" id={panelId}>
             <header>
@@ -77,10 +94,10 @@ export function SavedWorkflowPanel({ workflow }: Props) {
             </header>
             {Object.keys(selectedNode.parameters).length > 0 ? (
               <dl className="launch-parameters">
-                {Object.entries(selectedNode.parameters).map(([name, value]) => (
-                  <div key={name}>
-                    <dt>{parameterLabel(name)}</dt>
-                    <dd><code>{parameterValue(value)}</code></dd>
+                {displayParameters(selectedOperation?.code, selectedNode.parameters).map(([label, value], index) => (
+                  <div key={`${index}:${label}`}>
+                    <dt>{label}</dt>
+                    <dd><code>{value}</code></dd>
                   </div>
                 ))}
               </dl>

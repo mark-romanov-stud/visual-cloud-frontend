@@ -85,11 +85,11 @@ export function filterHistoryPage(items:readonly RunHistoryItem[],query:HistoryQ
 }
 export const workflowHistoryPath = (id: string) => '/workflows/' + encodeURIComponent(id) + '/history'
 
-export interface HistoryReturn { ownerId: string; workflowId: string; runId: string; returnTo: string; index: number }
-export function readHistoryReturn(value: unknown, ownerId: string, runId: string): HistoryReturn | null {
+export interface HistoryReturn { ownerId: string; sessionGeneration: string; workflowId: string; runId: string; returnTo: string; index: number }
+export function readHistoryReturn(value: unknown, ownerId: string, runId: string, sessionGeneration: string): HistoryReturn | null {
   if (!value || typeof value !== 'object') return null
   const data = value as Record<string, unknown>
-  if (data.ownerId !== ownerId || data.runId !== runId || typeof data.workflowId !== 'string' ||
+  if (data.ownerId !== ownerId || data.sessionGeneration !== sessionGeneration || data.runId !== runId || typeof data.workflowId !== 'string' ||
     !uuidPattern.test(data.workflowId) || !uuidPattern.test(runId) || typeof data.returnTo !== 'string' || !Number.isSafeInteger(data.index)) return null
   const [path, search = ''] = data.returnTo.split('?')
   if (path !== workflowHistoryPath(data.workflowId) || historyQueryError(readHistoryQuery(search))) return null

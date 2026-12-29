@@ -37,7 +37,7 @@ flowchart TD
 | `src/workflows/` | Workflow list, graph editing, validation, version selection and workflow API. Editor presentation components and state/save/navigation hooks live in `editor/`. |
 | `src/launch/` | Composes launch panels; feature hooks own saved workflow, uploads, forecast, recovery and execution intent. |
 | `src/runs/` | Snapshot reconciliation, live status, graph, activity, render measurement, details and artifacts. |
-| `src/history/`, `src/research/`, `src/registration/` | Workflow-scoped History preview with a separate typed draft HTTP boundary (see [history integration gate](WORKFLOW-HISTORY.md)), and registration demo views; connected registration is in `src/auth/` with guest route composition in `src/app/GuestAuth.tsx`; observed Research uses published aggregate exports. |
+| `src/history/`, `src/research/`, `src/registration/` | Workflow-scoped History using the published typed owner-scoped HTTP contract (see [workflow history](WORKFLOW-HISTORY.md)), and registration demo views; connected registration is in `src/auth/` with guest route composition in `src/app/GuestAuth.tsx`; observed Research uses published aggregate exports. |
 | `src/api.ts`, `src/api/` | API facade, response decoding, errors and transport contracts. |
 | `src/contracts/` | Public wire types; proposed demo extensions remain separate. |
 | `mock/` | Development-only HTTP middleware and deterministic test fixtures. |
