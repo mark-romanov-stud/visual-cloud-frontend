@@ -87,3 +87,20 @@ test('Landscape editor: Add node and canvas tools fit before scrolling, with rea
   }finally{await page.close()}
  }
 })
+
+test('Editor breadcrumb keeps a real 44px touch target across the adaptive boundary',{timeout:60000},async t=>{
+ const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE});t.after(()=>browser.close())
+ for(const theme of ['dark','light'])for(const [width,height] of [[390,844],[689,844],[690,844],[700,320],[834,1194]]){
+  const {page,fx}=await open(browser,theme,'14',{width,height},true)
+  try {
+   const back=btn(page,'Workflows');await back.waitFor()
+   const b=await back.boundingBox()
+   assert.ok(b&&b.width>=44&&b.height>=44,`${theme} ${width}×${height}: ${JSON.stringify(b)}`)
+   assert.ok(b.y>=0&&b.y+b.height<=height)
+   assert.ok(await back.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),'Back control is not covered')
+   await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2)
+   await page.getByRole('heading',{name:'My workflows'}).waitFor()
+   assert.deepEqual(fx.unexpected,[])
+  }finally{await page.close()}
+ }
+})

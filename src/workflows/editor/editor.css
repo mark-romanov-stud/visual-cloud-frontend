@@ -91,7 +91,8 @@ button.wf-editor-crumb:not(.MuiButtonBase-root):hover { background: transparent;
 .wf-desktop-settings-actions .wf-desktop-done.MuiButton-root { background: var(--text); color: var(--canvas); }
 .wf-desktop-settings-actions .wf-desktop-done.MuiButton-root:hover { background: color-mix(in srgb,var(--text) 88%,var(--canvas)); }
 @media (pointer:coarse), (any-pointer:coarse) {
-  .wf-editor-path, button.wf-editor-crumb:not(.MuiButtonBase-root) { min-height: 44px; }
+  .wf-editor-full .wf-editor-path { min-height: 44px; }
+  .wf-editor-full button.wf-editor-crumb:not(.MuiButtonBase-root) { min-width: 44px; min-height: 44px; }
   .wf-format-control .shared-field-select, .wf-editor-save.MuiButton-root { min-height: 44px; }
   .wf-format-control { min-height: 44px; }
   .wf-zoom-controls button:not(.MuiButtonBase-root), .wf-desktop-settings-title .MuiIconButton-root, .wf-desktop-step-actions.MuiIconButton-root { min-width: 44px; min-height: 44px; }

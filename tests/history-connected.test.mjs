@@ -137,3 +137,54 @@ test('M12-05: account switch discards foreign history cursor and pending respons
   assert.equal(new URL(page.url()).searchParams.has('cursor'),false)
   assert.equal(await link(page,last).count(),0)
 })
+
+test('M12-05: confirmed cross-tab logout or expired session clears current paging before same-owner sign-in', {skip:!origin,timeout:60000}, async t=>{
+  const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE});t.after(()=>browser.close())
+  const context=await browser.newContext(), page=await context.newPage()
+  page.setDefaultTimeout(10000)
+  let guest=false
+  const requests=[]
+  await page.route('**/api/v1/**',r=>{
+    const url=new URL(r.request().url()),headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'Content-Type'}
+    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers})
+    const json=data=>r.fulfill({headers,json:data})
+    const sessionResponse=()=>json({...session,capabilities:{...session.capabilities,workflow_management:true,history:true}})
+    if(url.pathname==='/api/v1/auth/session')return guest?r.fulfill({status:401,headers,json:{error:{code:'AUTH_REQUIRED',message:'Sign in',field_errors:[]}}}):sessionResponse()
+    if(url.pathname==='/api/v1/auth/login'){guest=false;return sessionResponse()}
+    if(url.pathname==='/api/v1/workflows')return json({items:[workflow],next_cursor:null})
+    if(url.pathname==='/api/v1/workflows/'+workflow.id)return json(workflow)
+    if(url.pathname==='/api/v1/runs'){
+      requests.push({guest,cursor:url.searchParams.get('cursor')})
+      return json(url.searchParams.has('cursor')?{items:[last],next_cursor:null}:{items,next_cursor:cursor})
+    }
+    return r.fulfill({status:404,headers,json:{error:{code:'RESOURCE_UNAVAILABLE',message:'Not available',field_errors:[]}}})
+  })
+  const other=await context.newPage()
+  await other.route('**/sender',route=>route.fulfill({contentType:'text/html',body:'<p>Session test</p>'}))
+  await other.goto(origin+'/sender')
+  const path='/workflows/'+workflow.id+'/history?status=SUCCEEDED'
+  await page.goto(origin+path);await link(page,items[0]).waitFor()
+  for(const signal of ['logout','revalidate']){
+    await button(page,'Next page').click();await link(page,last).waitFor()
+    await page.reload();await link(page,last).waitFor()
+    assert.equal(new URL(page.url()).searchParams.get('cursor'),cursor)
+    const navIndex=await page.evaluate(()=>history.state.vcpNavigationIndex)
+    const before=requests.length
+    guest=true
+    const observed=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1/auth/session'&&r.status()===401)
+    await other.evaluate(change=>{const channel=new BroadcastChannel('vcp:session-changed');channel.postMessage(change);channel.close()},signal)
+    await observed
+    await page.getByRole('heading',{name:'Welcome back'}).waitFor()
+    assert.equal(new URL(page.url()).searchParams.has('cursor'),false)
+    assert.equal(new URL(page.url()).searchParams.get('status'),'SUCCEEDED')
+    assert.deepEqual(await page.evaluate(()=>({index:history.state.vcpNavigationIndex,hasPaging:Object.hasOwn(history.state,'historyPaging')})),{index:navIndex,hasPaging:false})
+    assert.equal(await link(page,last).count(),0)
+    assert.equal(requests.length,before)
+    await page.getByLabel('Email',{exact:true}).fill('first@example.test')
+    await page.getByLabel('Password',{exact:true}).fill('test-password')
+    await button(page,'Sign in').click();await link(page,items[0]).waitFor()
+    assert.deepEqual(requests.slice(before),[{guest:false,cursor:null}])
+    assert.equal(await button(page,'Previous page').count(),0)
+    assert.equal(await link(page,last).count(),0)
+  }
+})
