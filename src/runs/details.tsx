@@ -8,7 +8,7 @@ import { retryAfterSeconds } from '../auth/mail-validation';
 import { RunFreshness, type RunFreshnessState } from './RunFreshness';
 import { FileDownload } from './artifacts';
 import { decodeNodeDetails, isTerminal, type NodeDetails, type RunSnapshot } from './model';
-import { costLabel, dateLabel, durationLabel, readableEnvironment, readablePriority, RunStatus, sizeLabel, orderedRunNodeIds, statusName } from './presentation';
+import { costLabel, dateLabel, durationLabel, readableEnvironment, readablePriority, RunReason, RunStatus, sizeLabel, orderedRunNodeIds, statusName } from './presentation';
 
 type Decision = NodeDetails['decisions'][number];
 type Attempt = NodeDetails['attempts'][number];
@@ -140,7 +140,7 @@ function ExecutionAttempt({ attempt, decision, onArtifactUnavailable, showFile =
       <div><dt>Billed duration</dt><dd>{durationLabel(metrics?.billedMs ?? null)}</dd></div>
       <div><dt>Modeled attempt cost</dt><dd>{costLabel(metrics?.modeledCost ?? null, metrics?.costModel?.currency)}</dd></div>
     </dl>}
-    {metrics?.unavailableReason && <p className="muted">{metrics.unavailableReason}</p>}
+    {metrics?.unavailableReason && <p className="muted"><RunReason value={metrics.unavailableReason} /></p>}
     {showFile && attempt.output && <FileDownload key={attempt.output.id} file={attempt.output} onUnavailable={onArtifactUnavailable} />}
   </section>;
 }
@@ -239,9 +239,9 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
     </PageHeader>
     <RunFreshness state={freshness} observedAt={snapshot.observedAt} />
     <section className="run-inspector-primary" data-attempt-id={currentAttempt?.id} aria-label={currentAttempt ? `Execution attempt ${currentAttempt.number}` : "Step details"}>
-      {(details ? details.reason : state?.reason) && <p className="run-warning">{details ? details.reason : state?.reason}</p>}
+      {(details ? details.reason : state?.reason) && <p className="run-warning"><RunReason value={details ? details.reason : state?.reason} /></p>}
       {currentAttempt?.safeMessage && currentAttempt.safeMessage !== (details ? details.reason : state?.reason) && <p className="run-warning">{currentAttempt.safeMessage}</p>}
-      {currentAttempt?.errorCode && !currentAttempt.safeMessage && <p className="run-warning">{currentAttempt.errorCode}</p>}
+      {currentAttempt?.errorCode && !currentAttempt.safeMessage && <p className="run-warning"><RunReason value={currentAttempt.errorCode} /></p>}
       {details && state?.status !== detailStatus && <p className="muted">Latest step details differ from the displayed graph revision.</p>}
       {updating && details && <p className="muted" role="status">Updating details…</p>}
 
@@ -265,7 +265,7 @@ export function RunNodeDetails({ snapshot, nodeId, close, refresh, freshness, re
       <Panel as="section" className="run-panel" aria-label="Block summary">
         <h2>{node?.title ?? 'Workflow block'}</h2>
         <RunStatus value={detailStatus} />
-        {(details ? details.reason : state?.reason) && <p className="run-warning">{details ? details.reason : state?.reason}</p>}
+        {(details ? details.reason : state?.reason) && <p className="run-warning"><RunReason value={details ? details.reason : state?.reason} /></p>}
         {details && loaded && <p className="muted" data-detail-source="live">
           Latest execution details fetched <time dateTime={loaded.fetchedAt}>{dateLabel(loaded.fetchedAt)}</time> independently of run replay (requested at graph revision {loaded.revision}).
           {state?.status !== detailStatus && ` Graph revision ${snapshot.revision}: ${state?.status ?? 'unknown'}.`}

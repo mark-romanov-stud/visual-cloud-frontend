@@ -7,7 +7,7 @@ import { fileDeadlineLabel } from '../retention/deadline-label';
 import { useFileRetention } from '../retention/use-file-retention';
 import { RunArtifacts } from './artifacts';
 import { isTerminal, type RunSnapshot } from './model';
-import { costLabel, dateLabel, durationLabel, readablePriority, RunStatus, sizeLabel, orderedRunNodeIds, statusName } from './presentation';
+import { costLabel, dateLabel, durationLabel, readablePriority, RunReason, RunStatus, sizeLabel, orderedRunNodeIds, statusName } from './presentation';
 
 export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayStatus, cancelAction, detailsOpen, onDetailsToggle, refresh, refreshing, retryBlocked }: {
   snapshot: RunSnapshot; inspect: (nodeId: string, trigger: HTMLElement) => void; onArtifactUnavailable?: () => void; displayStatus: string; cancelAction?: ReactNode; refresh?: () => void; refreshing?: boolean; retryBlocked?: boolean; detailsOpen:boolean; onDetailsToggle:(open:boolean)=>void;
@@ -52,21 +52,21 @@ export function RunActivity({ snapshot, inspect, onArtifactUnavailable, displayS
     {snapshot.run.failureMessage && <Feedback kind="alert" className="run-warning">
       {snapshot.run.failureMessage}{snapshot.run.failureCode && <small> · {snapshot.run.failureCode}</small>}
     </Feedback>}
-    {!snapshot.run.failureMessage && snapshot.run.failureCode && <p className="run-warning">{snapshot.run.failureCode}</p>}
+    {!snapshot.run.failureMessage && snapshot.run.failureCode && <p className="run-warning"><RunReason value={snapshot.run.failureCode} /></p>}
     {terminal && (snapshot.run.status === 'FAILED' || snapshot.run.status === 'CANCELLED') && attention && attentionTitle &&
       <div className="run-section-title run-failure-summary">
         <div className="run-activity-line"><strong>{attentionTitle}</strong><RunStatus value={attention.status} /></div>
         <Button data-run-inspect={attention.nodeId} size="small" variant="outlined"
           onClick={event => inspect(attention.nodeId, event.currentTarget)}>Inspect block</Button>
       </div>}
-    {attention?.reason && <p className="muted">{attention.reason}</p>}
+    {attention?.reason && <p className="muted"><RunReason value={attention.reason} /></p>}
     {explanations.length > 0 && <ul className="run-reasons">
       {explanations.map(node => <li key={node.nodeId}>
-        {snapshot.workflow.nodes.find(item => item.id === node.nodeId)?.title}: {node.reason}
+        {snapshot.workflow.nodes.find(item => item.id === node.nodeId)?.title}: <RunReason value={node.reason} />
       </li>)}
     </ul>}
     {(terminal || snapshot.results.length > 0) && <RunArtifacts snapshot={snapshot} onUnavailable={onArtifactUnavailable} />}
-    {metrics?.unavailableReason && <p className="muted">{metrics.unavailableReason}</p>}
+    {metrics?.unavailableReason && <p className="muted"><RunReason value={metrics.unavailableReason} /></p>}
     {(terminal || snapshot.results.length > 0 || ordered?.some(id => !operationIcons.has(snapshot.workflow.nodes.find(node => node.id === id)!.title.toLowerCase()))) && <details className="run-summary-details" open={detailsOpen}>
       <summary onClick={event => { event.preventDefault(); onDetailsToggle(!detailsOpen); }}><Info size={16} aria-hidden="true" />Run details<ChevronDown size={16} aria-hidden="true" /></summary>
       {!terminal && snapshot.results.length === 0 && <RunArtifacts snapshot={snapshot} onUnavailable={onArtifactUnavailable} />}
