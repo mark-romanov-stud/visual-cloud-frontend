@@ -4,12 +4,12 @@
   width: 100%; min-width: 0; min-height: 100dvh; padding: 0; gap: 0; background: var(--canvas);
 }
 .wf-editor-toolbar { gap: 12px; align-items: flex-start; }
-.wf-editor-path {
+.wf-editor-full .wf-editor-path {
   flex: 0 1 auto; min-height: 40px; max-width: min(100%, 560px); padding: 0 14px; gap: 10px;
   border: 1px solid var(--line); background: var(--panel); border-radius: 12px;
 }
 .wf-editor-path h1 { font-size: 13px; font-weight: 600; margin: 0; }
-button.wf-editor-crumb:not(.MuiButtonBase-root) { display: inline-flex; align-items: center; flex-shrink: 0; gap: 7px; padding: 0; border: 0; min-height: 38px; background: transparent; font-size: 13px; }
+.wf-editor-full button.wf-editor-crumb:not(.MuiButtonBase-root) { display: inline-flex; align-items: center; flex-shrink: 0; gap: 7px; padding: 0; border: 0; min-height: 38px; background: transparent; font-size: 13px; }
 button.wf-editor-crumb:not(.MuiButtonBase-root):hover { background: transparent; color: var(--text); }
 .wf-editor-name input { min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 7px; background: transparent; font-size: 13px; }
 .wf-editor-toolbar-actions { gap: 9px; }
@@ -28,13 +28,19 @@ button.wf-editor-crumb:not(.MuiButtonBase-root):hover { background: transparent;
   .wf-editor-full:has(.wf-desktop-editor, .wf-editor-loading) .wf-editor-feedback:not(:empty) { padding: 82px 18px 0; }
   .wf-desktop-editor { min-height: 480px; width: 100%; }
   .wf-desktop-editor .wf-canvas-full { min-height: 100%; border: 0; border-radius: 0; background: var(--canvas); }
-  .wf-canvas-add { top: 82px; left: 18px; }
-  .wf-canvas-add--first { top: 50%; left: 50%; }
+  /* Keep the touch/keyboard Add action away from the overlay toolbar, even
+     when it wraps. The zoom controls and Add form a stable canvas tool stack. */
+  .wf-editor-full .wf-canvas-add:not(.wf-canvas-add--first) { top: auto; bottom: 76px; left: 18px; z-index: 6; }
+  .wf-editor-full .wf-canvas-add--first { top: 50%; left: 50%; }
+}
+/* A short landscape viewport still needs its canvas tools in the first
+   screen. Keep the existing tool stack and graph area, but release the
+   desktop height floor; exceptionally short windows may still scroll. */
+@media (min-width: 690px) and (max-height: 479px) and (orientation: landscape) {
+  .wf-editor-full .wf-desktop-editor, .wf-editor-full .wf-desktop-editor .wf-canvas-full { min-height: max(260px, 100dvh); }
 }
 @media (min-width: 690px) and (max-width: 1050px) {
-  .wf-editor-path { max-width: 45%; }
-  .wf-canvas-add { top: 112px; }
-  .wf-canvas-add--first { top: 50%; }
+  .wf-editor-full .wf-editor-path { max-width: 45%; }
 }
 /* Keep decorative graph tones separate from actual status/invalid state. */
 .wf-editor-full { --editor-wire: color-mix(in srgb, var(--line), var(--muted) 32%); --editor-dot: color-mix(in srgb, var(--canvas), var(--muted) 20%); }
@@ -95,7 +101,7 @@ button.wf-editor-crumb:not(.MuiButtonBase-root):hover { background: transparent;
 @media (max-width: 689px) {
   .page.wf-editor-full { height: 100dvh; min-height: 300px; }
   .wf-editor-full .wf-editor-toolbar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0,1fr); align-content: start; padding: 12px 16px 14px; gap: 8px; border-bottom: 1px solid var(--line); background: var(--canvas); }
-  .wf-editor-path { width: 100%; max-width: 100%; border: 0; padding: 0; border-radius: 0; background: transparent; gap: 8px; }
+  .wf-editor-full .wf-editor-path { width: 100%; max-width: 100%; border: 0; padding: 0; border-radius: 0; background: transparent; gap: 8px; }
   .wf-editor-path h1,.wf-editor-name input { font-size: 15px; }
   .wf-editor-path h1,.wf-editor-name { flex: 1; min-width: 0; }
   .wf-editor-name input { max-width: 100%; padding-inline: 4px; }

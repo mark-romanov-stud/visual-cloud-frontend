@@ -237,7 +237,7 @@ button.launch-priority-button:not(.MuiButtonBase-root) {
   max-width: calc(100% - 56px);
   min-width: 0;
   min-height: 44px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-start;
   align-items: center;
   background: transparent;
@@ -246,9 +246,10 @@ button.launch-priority-button:not(.MuiButtonBase-root) {
   gap: 8px;
   padding: 8px 14px;
 }
+.launch-priority-copy { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
 .launch-mode-name { font-weight: 650; }
 .launch-mode-estimate { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 400; overflow-wrap: anywhere; }
-.launch-priority-button svg { color: var(--muted); margin-left: 2px; flex: none; }
+.launch-priority-button > svg { color: var(--muted); margin-left: auto; flex: none; }
 button.launch-play:not(.MuiButtonBase-root) {
   flex: 0 0 44px;
   align-self: flex-start;
@@ -447,4 +448,14 @@ button.launch-priority-button:not(.MuiButtonBase-root) { max-width: calc(100% - 
 .launch-priority-options .MuiMenuItem-root.Mui-selected,
 .launch-priority-options .MuiMenuItem-root.Mui-selected:hover {
   background: var(--menu-selected);
+}
+
+/* Keep the submission status mounted and reserve its line before clicking Run. */
+.launch-submission-status {
+  min-block-size: 1.5em;
+  line-height: 1.5;
+}
+/* Standalone icon buttons do not need the shared text-leading spinner gap. */
+button.launch-play .shared-pending-indicator {
+  margin-inline-end: 0;
 }

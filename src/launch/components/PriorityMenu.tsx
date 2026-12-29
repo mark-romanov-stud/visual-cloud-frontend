@@ -29,9 +29,11 @@ export function PriorityMenu({ priority, setPriority, currentForecast, locked, c
         id={`${priorityId}-button`} aria-label={`Priority ${priorityLabels[priority]}${selectedIsRecommended ? ' · Recommended' : ''}${summary ? ` · ${summary}` : ''}`}
         aria-haspopup="menu" aria-controls={anchor ? `${priorityId}-menu` : undefined}
         aria-expanded={Boolean(anchor)} onClick={(event) => setAnchor(event.currentTarget)}>
-        <span className="launch-mode-name">{priorityLabels[priority]}</span>
-        {selectedIsRecommended && <span className="launch-recommendation-badge" aria-hidden="true">Recommended</span>}
-        {summary && <span className="launch-mode-estimate">{summary}</span>}
+        <span className="launch-priority-copy">
+          <span className="launch-mode-name">{priorityLabels[priority]}</span>
+          {selectedIsRecommended && <span className="launch-recommendation-badge" aria-hidden="true">Recommended</span>}
+          {summary && <span className="launch-mode-estimate">{summary}</span>}
+        </span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       <button type="button" className="launch-button primary launch-play" disabled={!canRun}

@@ -10,12 +10,14 @@ export function RunFeedback({ notice, run, launch }: {
   launch: (intent: RunIntent, mode: Recovery) => Promise<void>;
 }) {
   const retryBlocked = useRetryDeadline(run.kind === 'uncertain' || run.kind === 'failed' || run.kind === 'blocked' ? run.problem.retryAt : undefined);
+  const submissionStatus = run.kind === 'claiming' ? 'Preparing run submission…'
+    : run.kind === 'sending' ? 'Submitting the run…'
+    : run.kind === 'looking-up' ? 'Checking whether the run started…' : '';
   return (
     <>
       {notice && <Feedback className="launch-caution" kind="status">{notice}</Feedback>}
-      {run.kind === 'claiming' && <Feedback kind="status">Preparing run submission…</Feedback>}
-      {run.kind === 'sending' && <Feedback kind="status">Submitting the run…</Feedback>}
-      {run.kind === 'looking-up' && <Feedback kind="status">Checking whether the run started…</Feedback>}
+      <Feedback className="launch-submission-status" kind="status"
+        hidden={!submissionStatus && (run.kind !== 'idle' || Boolean(notice))}>{submissionStatus}</Feedback>
       {(run.kind === 'uncertain' || run.kind === 'failed' || run.kind === 'blocked') && <ErrorMessage problem={run.problem} />}
       {run.kind === 'uncertain' && (
         <button type="button" className="launch-button" disabled={retryBlocked} onClick={() => void launch(run.intent, run.recovery)}>

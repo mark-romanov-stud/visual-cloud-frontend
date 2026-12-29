@@ -1038,3 +1038,43 @@ test('retention · expired request-key upload recovery requires replacement rath
   assert.equal(await page.getByRole('button',{name:'Retry upload'}).count(),0)
   assert.ok(await run.isDisabled())
 })
+
+test('Launch confirmation preserves geometry and centers its pending indicator', { timeout: 45_000 }, async (t) => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 320, height: 700 }]) {
+    const { page, fileInput, run } = await openLaunch(t)
+    await page.setViewportSize(viewport)
+    const reducedMotion = viewport.width < 400 ? 'reduce' : 'no-preference'
+    await page.emulateMedia({ reducedMotion })
+    const submitted = deferred(), release = deferred()
+    t.after(() => release.resolve())
+    await page.route('**/api/v1/runs', async route => {
+      if (route.request().method() !== 'POST') return route.continue()
+      submitted.resolve()
+      await release.promise
+      await route.continue()
+    })
+    await fileInput.setInputFiles(valid)
+    await page.getByText('Approximate whole-workflow estimate').waitFor()
+    const geometry = () => page.evaluate(() => {
+      const button = document.querySelector('.launch-play')
+      const settings = document.querySelector('.launch-settings')
+      const marker = button.querySelector('svg, .shared-pending-indicator')
+      const b = button.getBoundingClientRect(), m = marker.getBoundingClientRect(), s = settings.getBoundingClientRect()
+      return { button: [b.width, b.height, b.x, b.y + window.scrollY], settings: s.height,
+        center: [m.x + m.width/2 - b.x - b.width/2, m.y + m.height/2 - b.y - b.height/2],
+        animation: getComputedStyle(marker).animationName, scrollWidth: document.documentElement.scrollWidth }
+    })
+    const idle = await geometry()
+    await run.click()
+    await submitted.promise
+    await page.getByRole('status').filter({ hasText: 'Submitting the run' }).waitFor()
+    const pending = await geometry()
+    assert.deepEqual(pending.button, idle.button, 'Run button must stay fixed ' + JSON.stringify({idle,pending}))
+    assert.equal(pending.settings, idle.settings, 'Feedback must not move surrounding content ' + JSON.stringify({idle,pending}))
+    assert.ok(pending.center.every(value => Math.abs(value) <= 1), 'Spinner is centered ' + JSON.stringify(pending))
+    assert.equal(pending.animation, reducedMotion === 'reduce' ? 'none' : 'shared-pending-turn')
+    assert.ok(pending.scrollWidth <= viewport.width)
+    release.resolve()
+    await page.waitForURL(/\/runs\/[a-f\d-]+$/)
+  }
+})

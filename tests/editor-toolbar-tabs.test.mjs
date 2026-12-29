@@ -28,9 +28,62 @@ test('Native editor has no workspace overflow; populated fine-pointer Add node r
  const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE});t.after(()=>browser.close())
  for(const theme of ['dark','light'])for(const [width,height,touch] of [[1440,900,false],[834,1194,true],[390,844,true]]){const {page,fx}=await open(browser,theme,'14',{width,height},touch);try{
   assert.equal(await btn(page,'Workspace menu').count(),0);await btn(page,'Workflows').waitFor();const add=btn(page,'Add node');await add.waitFor()
-  if(width>=690){const wrapper=page.locator('.wf-canvas-add'),opacity=()=>wrapper.evaluate(el=>getComputedStyle(el).opacity);assert.equal(await opacity(),touch?'1':'0');if(!touch){assert.equal(await wrapper.evaluate(el=>getComputedStyle(el).pointerEvents),'none');await add.focus();assert.equal(await opacity(),'1');assert.equal(await add.evaluate(el=>document.activeElement===el),true);await page.keyboard.press('Enter');await page.getByRole('menuitem',{name:'Add Filter block',exact:true}).waitFor();await page.keyboard.press('Escape')}}else{const box=await add.boundingBox();assert.ok(box.width>=44&&box.height>=44)}
+  if(width>=690){const wrapper=page.locator('.wf-canvas-add'),opacity=()=>wrapper.evaluate(el=>getComputedStyle(el).opacity);assert.equal(await opacity(),touch?'1':'0');if(!touch){assert.equal(await wrapper.evaluate(el=>getComputedStyle(el).pointerEvents),'none');await add.focus();assert.equal(await opacity(),'1');assert.equal(await add.evaluate(el=>document.activeElement===el),true);await page.keyboard.press('Enter');await page.getByRole('menuitem',{name:'Add Filter block',exact:true}).waitFor();await page.keyboard.press('Escape')}else{const toolbar=await page.locator('.wf-editor-toolbar').boundingBox();const target=await add.boundingBox();assert.ok(target.y>=toolbar.y+toolbar.height);await add.tap();await page.getByRole('menuitem',{name:'Add Filter block',exact:true}).waitFor();await page.keyboard.press('Escape')}}else{const box=await add.boundingBox();assert.ok(box.width>=44&&box.height>=44)}
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true)
   if(!touch){await page.goto(origin+'/workflows/new');const first=btn(page,'Add first node');await first.waitFor();assert.equal(await page.locator('.wf-canvas-add--first').evaluate(el=>getComputedStyle(el).opacity),'1')}
   assert.deepEqual(fx.unexpected,[])
  }finally{await page.close()}}
+})
+
+
+test('Native launch details and priority remain readable at narrow and landscape sizes',{timeout:45_000},async t=>{
+ const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE});t.after(()=>browser.close())
+ for(const theme of ['dark','light']){
+  const {page,fx}=await open(browser,theme,'18',{width:320,height:700},true);try{
+   const priority=page.getByRole('button',{name:/^Priority Balanced/});
+   const geometry=await priority.evaluate(el=>{const b=el.getBoundingClientRect(),icon=el.querySelector(':scope > svg').getBoundingClientRect(),copy=el.querySelector('.launch-priority-copy').getBoundingClientRect();return {b:b.toJSON(),icon:icon.toJSON(),copy:copy.toJSON()}})
+   assert.ok(Math.abs((geometry.icon.y+geometry.icon.height/2)-(geometry.b.y+geometry.b.height/2))<=1,'Chevron stays vertically centered')
+   assert.ok(geometry.icon.x>=geometry.copy.right-1&&geometry.icon.right<=geometry.b.right,'Chevron stays inside right column')
+   await priority.tap();await page.getByRole('menu',{name:'Run mode'}).waitFor();await page.keyboard.press('Escape');assert.deepEqual(fx.unexpected,[])
+  }finally{await page.close()}
+  const {page:landscape,fx:landscapeFx}=await open(browser,theme,'20',{width:568,height:320},true);try{
+   const panel=landscape.getByRole('dialog');await panel.getByText('total_eur > 500',{exact:true}).waitFor();assert.equal(await panel.getByText('GT',{exact:true}).count(),0)
+   const bounds=await panel.boundingBox();assert.ok(bounds.y>=0&&bounds.y+bounds.height<=320,'Inspector paper fits landscape viewport')
+   const last=panel.getByText('Inspection only. Edit the workflow to change its saved parameters.');await last.scrollIntoViewIfNeeded();assert.ok(await last.isVisible());assert.deepEqual(landscapeFx.unexpected,[])
+  }finally{await landscape.close()}
+  const {page:editor}=await open(browser,theme,'14',{width:1440,height:900},false);try{
+   const crumb=await editor.locator('.wf-editor-path').boundingBox();assert.ok(crumb.width<300,'Saved short breadcrumb fits content');assert.equal(await btn(editor,'Workflows').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px')
+  }finally{await editor.close()}
+ }
+})
+
+test('Landscape editor: Add node and canvas tools fit before scrolling, with real touch in both themes',{timeout:60_000},async t=>{
+ const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE});t.after(()=>browser.close())
+ for(const theme of ['dark','light'])for(const [width,height] of [[700,320],[844,390]]){
+  const {page,fx}=await open(browser,theme,'14',{width,height},true)
+  try {
+   const add=btn(page,'Add node')
+   await add.waitFor()
+   const bounds=await add.evaluate(el=>{
+    const b=el.getBoundingClientRect()
+    const hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)
+    return {x:b.x,y:b.y,width:b.width,height:b.height,right:b.right,bottom:b.bottom,hit:el.contains(hit),scrollY:window.scrollY}
+   })
+   assert.equal(bounds.scrollY,0,'Viewport has not scrolled')
+   assert.ok(bounds.width>=44&&bounds.height>=44,'Touch target is at least 44px')
+   assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.right<=width&&bounds.bottom<=height,JSON.stringify(bounds))
+   assert.ok(bounds.hit,'Add node is not covered by another control')
+   const zoom=await page.getByRole('group',{name:'Canvas view'}).boundingBox()
+   assert.ok(zoom.y>=bounds.bottom&&zoom.y+zoom.height<=height,'Zoom controls fit below Add node')
+   await page.touchscreen.tap(bounds.x+bounds.width/2,bounds.y+bounds.height/2)
+   const item=page.getByRole('menuitem',{name:'Add Filter block',exact:true})
+   await item.waitFor()
+   await item.tap()
+   await page.getByRole('dialog',{name:'Block settings'}).waitFor()
+   await btn(page,'Done').tap()
+   await page.getByRole('dialog',{name:'Block settings'}).waitFor({state:'hidden'})
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true)
+   assert.deepEqual(fx.unexpected,[])
+  }finally{await page.close()}
+ }
 })
