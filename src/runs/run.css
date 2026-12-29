@@ -245,6 +245,53 @@
   color: var(--run-secondary);
 }
 
+/* Keep the candidate associated with its evidence when this table scrolls. */
+.run-candidate-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.run-candidate-table :is(th, td) { box-sizing: border-box; overflow-wrap: anywhere; padding-inline-start: 4px; }
+.run-candidate-table thead th:first-child { width: 100px; }
+.run-candidate-table thead th:last-child { width: 128px; }
+.run-candidate-table :is(th, td):last-child { padding-inline-end: 4px; }
+.run-candidate-table tr > th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--canvas);
+  box-shadow: 1px 0 0 var(--run-border);
+}
+.run-observation-evidence { margin-block: 4px; }
+.run-observation-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 4px 6px;
+  background: var(--canvas);
+  color: var(--text);
+  border: 1px solid var(--run-border);
+  border-radius: 8px;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.run-observation-toggle svg { flex: none; }
+.run-observation-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.run-observation-toggle:hover { background: var(--hover); }
+.run-observation-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.run-observation-value:not([hidden]) {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .run-table-note {
   display: block;
   margin-top: 2px;

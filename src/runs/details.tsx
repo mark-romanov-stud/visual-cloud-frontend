@@ -1,5 +1,5 @@
 import { OperationIcon, PageHeader, Panel, StructuralSkeleton, PendingIndicator } from '../shared/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import { ChevronDown, X } from 'lucide-react';
 import { imageDescription } from '../contracts/capabilities';
@@ -61,6 +61,20 @@ function CapacityEvidence({ capacity }: { capacity: NonNullable<Decision['candid
   </div>;
 }
 
+function ObservationEvidence({ observationId, environment }: { observationId: string | null; environment: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const valueId = useId();
+  if (!observationId) return <span className="run-table-note muted">Observation ID: No data</span>;
+
+  return <div className="run-observation-evidence">
+    <button type="button" className="run-observation-toggle" aria-label={`Observation ID for ${environment}`}
+      aria-expanded={expanded} aria-controls={valueId} onClick={() => setExpanded(value => !value)}>
+      Observation ID <ChevronDown size={14} aria-hidden="true" />
+    </button>
+    <code className="run-observation-value" id={valueId} hidden={!expanded}>{observationId}</code>
+  </div>;
+}
+
 function RuntimeDecision({ decision }: { decision: Decision }) {
   const { selected, policy, planNumber, inputId, fallback, explanation, sealedAt, candidates } = decision;
   return <Panel as="section" className="run-panel" aria-label={`Execution decision ${planNumber}`}>
@@ -78,8 +92,8 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
     {candidates.length > 0 && <>
       <h3>Candidate eligibility</h3>
       <div className="run-table-wrap" tabIndex={0} aria-label="Candidate eligibility table">
-        <table className="run-table">
-          <thead><tr><th>Environment</th><th>Eligibility</th><th>Predicted time</th><th>Predicted cost</th><th>Evidence</th></tr></thead>
+        <table className="run-table run-candidate-table">
+          <thead><tr><th scope="col">Environment</th><th>Eligibility</th><th>Predicted time</th><th>Predicted cost</th><th>Evidence</th></tr></thead>
           <tbody>
             {candidates.map(option => <tr key={option.id}>
               <th scope="row">{readableEnvironment(option.runtime.name)}
@@ -92,7 +106,8 @@ function RuntimeDecision({ decision }: { decision: Decision }) {
               <td>{option.eligible ? 'Eligible' : 'Excluded'}{option.exclusionReason && <span className="run-table-note">{option.exclusionReason}</span>}</td>
               <td>{durationLabel(option.predictedMs)}</td>
               <td title={option.costModel?.accountingScope}>{costLabel(option.predictedCost, option.costModel?.currency)}</td>
-              <td title={option.observationId ?? undefined}>{option.evidence} · n={option.sampleCount}
+              <td>{option.evidence} · n={option.sampleCount}
+                <ObservationEvidence observationId={option.observationId} environment={readableEnvironment(option.runtime.name)} />
                 {option.uncertainty && <span className="muted run-table-note">{option.uncertainty}</span>}
                 {option.workerCapacity && <CapacityEvidence capacity={option.workerCapacity} />}
               </td>
