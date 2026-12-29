@@ -12,7 +12,7 @@ The workspace is designed for repeatable file-processing tasks. A workflow descr
 
 ## Execute and monitor
 
-1. Choose a compatible CSV or static PNG/JPEG (as advertised by the connected API), or a bundled CSV sample in the separate interactive demo.
+1. Choose a compatible CSV or static PNG/JPEG (as advertised by the connected API), or a bundled CSV sample in the separate interactive demo. When JSON-to-CSV import is enabled for a CSV workflow, a JSON file may contain a nonempty array of flat objects with matching unique fields and string, finite number or boolean values. Both the source and converted CSV must fit the upload limit. The server converts the JSON before processing and outputs CSV, not a native JSON execution.
 2. Review file validation and the available forecast estimates.
 3. Select a priority (balanced, fastest or cheapest) and launch the workflow when eligible.
 4. Observe the overall status and individual operation states. Open a block to inspect its details.
@@ -44,11 +44,11 @@ The phone layout supports opening saved workflows, running them, and inspecting 
 
 ## History and research
 
-The demonstration includes a history view for inspecting previous executions and opening a run by its identifier. In connected mode, Research presents published CSV and IMAGE aggregate comparisons, with phases and sample sizes separated from the final full-cost B1 result. Individual historical trials are unavailable. The demo retains its explicitly labeled illustrative views. The demo also includes a registration preview and selected future input capabilities. Connected mode provides self-registration when the server enables it; use Create an account on the sign-in screen, confirm your email using the public link and then sign in. The independent password reset link is shown when advertised. The profile menu allows name/color edits only when the server permits them. These demonstration features are not a substitute for missing production API operations; see [API integration](API.md).
+In connected mode, choose Run history from the actions menu of an active or archived workflow when the server advertises history support. Pages contain up to 50 runs; status and date filters apply to the currently loaded page. Open a row to inspect the exact run, then return to the workflow history. In connected mode, Research presents published CSV and IMAGE aggregate comparisons, with phases and sample sizes separated from the final full-cost B1 result. Individual historical trials are unavailable. The demo retains its explicitly labeled illustrative views. The demo also includes a registration preview and selected future input capabilities. Connected mode provides self-registration when the server enables it; use Create an account on the sign-in screen, confirm your email using the public link and then sign in. The independent password reset link is shown when advertised. The profile menu allows name/color edits only when the server permits them. These demonstration features are not a substitute for missing production API operations; see [API integration](API.md).
 
 
 ### Connected v2 workflow and run controls
 
-Pin or unpin an available workflow through its card menu; use the pinned navigation independently of the active-library search. When management is enabled, rename a workflow without changing its saved graph, copy the selected version into a new workflow, or archive and restore it from the archive view. Archived items cannot be edited or launched until restored; past run records remain independent.
+Pin or unpin an available workflow through its card menu; use the pinned navigation independently of the active-library search. When management is enabled, rename a workflow without changing its saved graph, copy the selected version into a new workflow, or archive and restore it from the archive view. Archived items cannot be edited or launched until restored; choose Duplicate to create a separate active version 1 from the archived workflow’s latest published version. The original remains archived and its run records stay independent.
 
 A recommendation badge is an advisory from the current forecast, not an automatic mode change. Preview eligible CSV or PNG/JPEG outputs using the eye action; larger or unsupported files retain download where authorized. A cancellation request appears only for eligible active runs. The interface shows Cancelling until the server confirms the final status, which may be Cancelled, Succeeded or Failed.

@@ -12,7 +12,7 @@ The current design authority is the native [Figma product design](https://www.fi
 | Tablet | Compact workspace rail at intermediate breakpoints; adaptive graph, contextual inspector and touch controls. |
 | Phone | Bottom workspace navigation; focused routes use a vertical step chain and contextual controls without the persistent workspace dock. |
 
-Both themes use the same component structure and interaction semantics. Screen content is driven by actual API capability, not by illustrative values in the design. Archived workflows are distinct from deletion; restore is supported, but copying archived workflows is not exposed while the backend rejects that operation. Unsaved editor changes remain local until saved; there is no separate public draft catalogue.
+Both themes use the same component structure and interaction semantics. Screen content is driven by actual API capability, not by illustrative values in the design. Archived workflows are distinct from deletion; restore and Duplicate are supported when workflow management is enabled. Duplicate creates a separate active v1 from the archived published version without restoring the original. Unsaved editor changes remain local until saved; there is no separate public draft catalogue.
 
 ## Verification
 
