@@ -138,7 +138,7 @@ test('M12-05: account switch discards foreign history cursor and pending respons
   assert.equal(await link(page,last).count(),0)
 })
 
-test('M12-05: confirmed cross-tab logout or expired session clears current paging before same-owner sign-in', {skip:!origin,timeout:60000}, async t=>{
+test('M12-05: confirmed session boundary clears current and older paging; Back/Forward, reload and revalidate remain scoped', {skip:!origin,timeout:90000}, async t=>{
   const browser=await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE});t.after(()=>browser.close())
   const context=await browser.newContext(), page=await context.newPage()
   page.setDefaultTimeout(10000)
@@ -186,5 +186,42 @@ test('M12-05: confirmed cross-tab logout or expired session clears current pagin
     assert.deepEqual(requests.slice(before),[{guest:false,cursor:null}])
     assert.equal(await button(page,'Previous page').count(),0)
     assert.equal(await link(page,last).count(),0)
+  }
+  // Older history entries also belong to the session that created them.
+  // Leave the second page before sign-out, then return using the browser.
+  for(const signal of ['logout','revalidate']){
+    await button(page,'Next page').click();await link(page,last).waitFor()
+    const oldGeneration=await page.evaluate(()=>history.state.historyPaging.sessionGeneration)
+    assert.ok(oldGeneration)
+    await button(page,'Workflows').click()
+    await page.getByRole('heading',{name:'My workflows'}).waitFor()
+    const before=requests.length
+    guest=true
+    const observed=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1/auth/session'&&r.status()===401)
+    await other.evaluate(change=>{const channel=new BroadcastChannel('vcp:session-changed');channel.postMessage(change);channel.close()},signal)
+    await observed
+    await page.getByRole('heading',{name:'Welcome back'}).waitFor()
+    await page.getByLabel('Email',{exact:true}).fill('first@example.test')
+    await page.getByLabel('Password',{exact:true}).fill('test-password')
+    await button(page,'Sign in').click()
+    await page.getByRole('heading',{name:'My workflows'}).waitFor()
+    await page.goBack();await link(page,items[0]).waitFor()
+    assert.deepEqual(requests.slice(before),[{guest:false,cursor:null}])
+    assert.equal(new URL(page.url()).searchParams.has('cursor'),false)
+    assert.equal(new URL(page.url()).searchParams.get('status'),'SUCCEEDED')
+    assert.notEqual(await page.evaluate(()=>history.state.historyPaging.sessionGeneration),oldGeneration)
+    assert.deepEqual(await page.evaluate(()=>history.state.historyPaging.trail),[])
+    await page.goForward();await page.getByRole('heading',{name:'My workflows'}).waitFor()
+    await page.goBack();await link(page,items[0]).waitFor()
+    assert.equal(requests.at(-1).cursor,null)
+    // An ordinary revalidation of the new active session keeps its place.
+    await button(page,'Next page').click();await link(page,last).waitFor()
+    const currentGeneration=await page.evaluate(()=>history.state.historyPaging.sessionGeneration)
+    const revalidated=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1/auth/session'&&r.status()===200)
+    await other.evaluate(()=>{const channel=new BroadcastChannel('vcp:session-changed');channel.postMessage('revalidate');channel.close()})
+    await revalidated;await link(page,last).waitFor()
+    assert.equal(await page.evaluate(()=>history.state.historyPaging.sessionGeneration),currentGeneration)
+    assert.equal(requests.at(-1).cursor,cursor)
+    await button(page,'Previous page').click();await link(page,items[0]).waitFor()
   }
 })

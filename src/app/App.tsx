@@ -5,7 +5,7 @@ import { AuthLayout } from '../auth/AuthLayout'
 import type { Session } from '../auth/session'
 import { useSession } from '../auth/useSession'
 import { Feedback, StructuralSkeleton } from '../shared/ui'
-import { clearCurrentHistoryPaging } from '../history/paging-state'
+import { resetHistorySession } from '../history/paging-state'
 import { getPath, move, useLocationPath } from './location'
 import { validReturnPath } from './routes'
 import { Workspace } from './Workspace'
@@ -28,7 +28,7 @@ export function App() {
 }
 
 function SessionApp({ path }: { path: string }) {
-  const { state, signOut, signedIn, retry, updateProfile } = useSession(restoreLocation, clearCurrentHistoryPaging)
+  const { state, signOut, signedIn, retry, updateProfile } = useSession(restoreLocation, resetHistorySession)
 
   async function finishSignOut() {
     await signOut()

@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { isMock } from '../api'
 import { historyAvailable } from '../history/availability'
 import { readHistoryReturn } from '../history/model'
+import { historySessionGeneration } from '../history/paging-state'
 import type { Session } from '../auth/session'
 import type { WorkflowSection } from '../contracts/workflows'
 import { readDraftSeed } from '../workflows/draft-seed'
@@ -72,7 +73,7 @@ export function WorkspaceRouteView({ route, session, acceptedRunId, openAccepted
         <Launch ownerId={session.user.id} workflowId={route.workflowId} versionId={route.versionId} navigate={move} openAcceptedRun={openAcceptedRun} capabilities={session.capabilities} />
       </Suspense>
     case 'run': {
-      const historyReturn = historyAvailable(session.capabilities) ? readHistoryReturn(history.state?.workflowHistory, session.user.id, route.runId) : null
+      const historyReturn = historyAvailable(session.capabilities) ? readHistoryReturn(history.state?.workflowHistory, session.user.id, route.runId, historySessionGeneration()) : null
       return <Suspense fallback={<div className="page"><StructuralSkeleton label="Loading run…" variant="graph" rows={4} /></div>}>
         <RunView runId={route.runId} navigate={move} replayFromStart={route.runId === acceptedRunId}
           historyBack={historyReturn ? () => {
