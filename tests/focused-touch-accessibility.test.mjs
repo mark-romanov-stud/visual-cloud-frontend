@@ -89,7 +89,29 @@ async function openFirstBlockByTouch(page) {
   const settings = page.getByRole('dialog', { name: 'Block settings' })
   await settings.waitFor()
   assert.equal(await settings.getByLabel('Display name').inputValue(), 'Check columns')
-  await settings.getByRole('button', { name: 'Done', exact: true }).tap()
+  // The keyboard must be able to reach parameters inside the scrolling body.
+  await settings.getByLabel('Display name').focus()
+  await page.keyboard.press('Tab')
+  const required = settings.getByLabel('Required columns (comma-separated)')
+  assert.equal(await required.inputValue(), 'paid,total_eur')
+  await until(() => required.evaluate(element => {
+    const rect = element.getBoundingClientRect()
+    return document.activeElement === element && element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+  }), focusedAndReachable => focusedAndReachable, 'Required columns remains reachable')
+
+  // A locator.tap could auto-scroll the paper, masking clipped actions.
+  // Measure the full touch target and send a physical coordinate tap.
+  const done = settings.getByRole('button', { name: 'Done', exact: true })
+  await until(() => done.evaluate(element => {
+    const rect = element.getBoundingClientRect()
+    const paper = element.closest('[role="dialog"]').getBoundingClientRect()
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    return { full: rect.top >= paper.top && rect.bottom <= Math.min(paper.bottom, innerHeight) &&
+      rect.left >= 0 && rect.right <= innerWidth, height: rect.height, hit: element.contains(hit) }
+  }), geometry => geometry.full && geometry.height >= 43.9 && geometry.hit, 'Done fully visible and reachable')
+  const doneBox = await done.boundingBox()
+  assert.ok(doneBox)
+  await page.touchscreen.tap(doneBox.x + doneBox.width / 2, doneBox.y + doneBox.height / 2)
   await settings.waitFor({ state: 'hidden' })
 }
 
