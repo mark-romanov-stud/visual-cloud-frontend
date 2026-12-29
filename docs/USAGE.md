@@ -52,3 +52,18 @@ In connected mode, choose Run history from the actions menu of an active or arch
 Pin or unpin an available workflow through its card menu; use the pinned navigation independently of the active-library search. When management is enabled, rename a workflow without changing its saved graph, copy the selected version into a new workflow, or archive and restore it from the archive view. Archived items cannot be edited or launched until restored; choose Duplicate to create a separate active version 1 from the archived workflow’s latest published version. The original remains archived and its run records stay independent.
 
 A recommendation badge is an advisory from the current forecast, not an automatic mode change. Preview eligible CSV or PNG/JPEG outputs using the eye action; larger or unsupported files retain download where authorized. A cancellation request appears only for eligible active runs. The interface shows Cancelling until the server confirms the final status, which may be Cancelled, Succeeded or Failed.
+
+### Research: configuration behind each result
+
+Open a B1 row for its per-mode sample size, policy version, planned UTC series
+and fastest fixed baseline. Expand its evidence for the time and cost comparison,
+published bounds and source group. **Export B1 results** includes these settings
+for the current filter. An unreported cost bound is JSON `null`, not zero. B1
+uses the published full-cost decision (six of eight); sensitivity analysis is a
+separate calculation.
+
+Under **Historical model**, choose the input, evaluation phase and workload,
+then expand any execution mode. Its aggregate details and **Export comparison**
+include that condition's settings. The historical CSV series used policy v3;
+the later CSV S3 B1 control used v4. Do not mix the historical modeled costs
+with full-cost bounds or calibration with evaluation.

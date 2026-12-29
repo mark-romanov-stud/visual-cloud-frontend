@@ -4,7 +4,9 @@ import { Fragment, useState } from 'react'
 import b1 from '../../fixtures/research-b1-full-cost.json'
 import { displayWorkload, exportResearch, workload } from './observed-model'
 
-type B1Row = typeof b1.rows[number]
+import { b1Rows } from './evidence'
+
+type B1Row = typeof b1Rows[number]
 type Format = 'ALL' | 'CSV' | 'IMAGE'
 const formats: readonly [Format,string][] = [['ALL','All'],['CSV','CSV'],['IMAGE','Image']]
 const statuses: Record<string, { label: string; tone: string }> = {
@@ -18,7 +20,7 @@ const sources: Record<string, string> = {
   GROUPED_IMAGE_LIVE_SPACE: 'Grouped IMAGE live series',
   LOCAL_ARCHIVE_AUDIT: 'Local archive audit',
 }
-const rowKey = (row: B1Row) => `${row.scenario}-${row.volume}-${row.arrival}`
+const rowKey = (row: Pick<B1Row, 'scenario' | 'volume' | 'arrival'>) => `${row.scenario}-${row.volume}-${row.arrival}`
 const rowTitle = (row: B1Row) => `${row.scenario} · ${displayWorkload(workload(row))}`
 
 function Ratio({ value }: { value: number | null }) {
@@ -28,6 +30,7 @@ function Ratio({ value }: { value: number | null }) {
 }
 
 function B1Review({ row }: { row: B1Row }) {
+  const c = row.configuration
   const status = statuses[row.status] ?? { label: row.status, tone: '' }
   const limit = b1.threshold.toFixed(2) + '×'
   const costDifference = row.costRatioUpper == null ? null : (row.costRatioUpper - 1) * 100
@@ -36,6 +39,13 @@ function B1Review({ row }: { row: B1Row }) {
     : row.status === 'TIME_FAILED' ? `Time ratio exceeded the ${limit} limit; a full-cost upper ratio is not confirmed.`
       : `The time ratio met the ${limit} limit, but the full-cost upper ratio is not confirmed.`
   return <section className="observed-inline-detail observed-b1-detail" id={`b1-detail-${rowKey(row)}`} aria-label={rowTitle(row)}>
+    <h3>Comparison configuration · {c.sourceGroup}</h3>
+    <dl className="observed-review-facts" aria-label="Comparison configuration">
+      <div><dt>Observations per mode</dt><dd>{c.observationsPerMode}</dd></div>
+      <div><dt>Policy version</dt><dd>v{c.policyVersion}</dd></div>
+      <div><dt>Series (UTC)</dt><dd>{c.plannedSeriesUtc}</dd></div>
+      <div><dt>Fastest fixed mode</dt><dd>{c.fastestFixed}</dd></div>
+    </dl>
     <details className="observed-exact-evidence">
         <summary title={row.source}>
           <span className="observed-b1-note">{note}</span>
@@ -44,6 +54,13 @@ function B1Review({ row }: { row: B1Row }) {
         <dl className="observed-review-facts">
           <div><dt>Time ratio (unrounded)</dt><dd>{row.timeRatio ?? 'Not confirmed'}</dd></div>
           <div><dt>Cost ratio, upper estimate (unrounded)</dt><dd>{row.costRatioUpper ?? 'Not confirmed'}</dd></div>
+          <div><dt>Time comparison</dt><dd>{c.timeComparison}</dd></div>
+          <div><dt>Fixed / Balanced median (ms)</dt><dd>{c.fixedMedianMs} / {c.balancedMedianMs}</dd></div>
+          <div><dt>Observed Balanced range (ms)</dt><dd>{c.balancedRangeMs.join('–')}</dd></div>
+          <div><dt>Cost comparison</dt><dd>{c.costComparison}</dd></div>
+          <div><dt>Lambda lower bound (µUSD)</dt><dd>{c.lambdaLowerMicroUsd ?? 'Not reported'}</dd></div>
+          <div><dt>Balanced upper bound (µUSD)</dt><dd>{c.balancedUpperMicroUsd ?? 'Not reported'}</dd></div>
+          <div><dt>Source group</dt><dd>{c.source} · {c.sourceGroup}</dd></div>
           <div><dt>Threshold</dt><dd>≤ {b1.threshold}× for both ratios</dd></div>
           <div><dt>Result</dt><dd className={status.tone}>{status.label}</dd></div>
           <div className="observed-evidence"><dt>Evidence source</dt><dd title={row.source}>{sources[row.source] ?? row.source}</dd></div>
@@ -57,7 +74,7 @@ export function useB1Selection() {
   const [format, setFormat] = useState<Format>('ALL')
   const [reviewOnly, setReviewOnly] = useState(false)
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
-  const rows = b1.rows.filter(row => (format === 'ALL' || row.scenario === format) && (!reviewOnly || row.status !== 'CONFIRMED'))
+  const rows = b1Rows.filter(row => (format === 'ALL' || row.scenario === format) && (!reviewOnly || row.status !== 'CONFIRMED'))
   function download() {
     exportResearch('b1-results-' + format.toLowerCase() + '.json', {
       ...b1, selection: { inputKind: format, ...(reviewOnly ? { reviewOnly: true } : {}), confirmed: rows.filter(row => row.status === 'CONFIRMED').length, workloads: rows.length }, rows,

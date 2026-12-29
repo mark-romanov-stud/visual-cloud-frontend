@@ -129,13 +129,13 @@ test('HTTP Research: final full-cost and historical CSV/IMAGE phases are separat
   assert.deepEqual((await mode('Worker only').getByRole('cell').allTextContents()).slice(0,2), ['18.352 s','$0.004828385'])
   await mode('Worker only').getByRole('rowheader').click()
   assert.equal(await mode('Worker only').getByRole('button',{name:'Review Worker only evidence'}).getAttribute('aria-expanded'),'true')
-  assert.deepEqual(await page.getByRole('region',{name:'Worker only evidence'}).locator('dd').allTextContents(), ['15','15','15','0 / 0','18352','15','0.004828385','15'])
+  assert.deepEqual(await page.getByRole('region',{name:'Worker only evidence'}).locator('dl[aria-label="Aggregate metrics"] dd').allTextContents(), ['15','15','15','0 / 0','18352','15','0.004828385','15'])
   await selectField(page,'Input format','Image')
   await page.getByText('BE-12 IMAGE v2 observed', { exact: true }).waitFor()
   await selectField(page,'Workload','Large / Grouped')
   assert.deepEqual((await mode('Auto balanced').getByRole('cell').allTextContents()).slice(0,2), ['4.789 s','$0.000113033'])
   await mode('Auto balanced').getByRole('button',{name:'Review Auto balanced evidence'}).click()
-  assert.deepEqual(await page.getByRole('region',{name:'Auto balanced evidence'}).locator('dd').allTextContents(), ['15','15','15','0 / 0','0 / 0','4789','15','0.000113033','15'])
+  assert.deepEqual(await page.getByRole('region',{name:'Auto balanced evidence'}).locator('dl[aria-label="Aggregate metrics"] dd').allTextContents(), ['15','15','15','0 / 0','0 / 0','4789','15','0.000113033','15'])
   await page.getByRole('button',{name:'B1 results',exact:true}).click()
   await historicalTab.click()
   assert.equal((await page.getByRole('combobox',{name:'Input format',exact:true}).textContent()).trim(),'Image')
@@ -222,4 +222,100 @@ test('HTTP Research: dataset and format hover follow neutral selection in both t
       await page.waitForFunction(({button,underline})=>getComputedStyle(button).borderBottomColor===underline,{button:await inactive.elementHandle(),underline:colors.underline})
     } finally {await page.close()}
   }
+})
+
+async function readEvidenceCsv(file) {
+  // Both published evidence tables contain scalar fields with no quoted commas.
+  const text = await readFile(new URL('./research-evidence/' + file, import.meta.url), 'utf8')
+  const [header, ...rows] = text.trim().split(/\r?\n/).map(line => line.split(','))
+  return rows.map(fields => Object.fromEntries(header.map((name, i) => [name, fields[i]])))
+}
+
+test('US21.1: group settings in detail and downloaded JSON match 8 B1 and 48 historical source rows', {skip:!origin}, async t => {
+  const b1Source = await readEvidenceCsv('B1_8.csv')
+  const original48 = await readEvidenceCsv('AWS_48.csv')
+  assert.equal(b1Source.length, 8)
+  assert.equal(original48.length, 48)
+  const browser = await chromium.launch({executablePath:process.env.VCP_CHROMIUM_EXECUTABLE})
+  t.after(() => browser.close())
+  const page = await browser.newPage({viewport:{width:1440,height:1000}, reducedMotion:'reduce'})
+  page.setDefaultTimeout(5000)
+  const { scenarios } = JSON.parse(await read('ui-scenarios.json'))
+  await page.route('**/api/v1/auth/session', route => route.fulfill({ json:scenarios.find(item=>item.id==='session-active').response,
+    headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true'} }))
+  await page.goto(origin + '/research')
+  async function downloaded(label, evidenceName) {
+    const pending = page.waitForEvent('download')
+    await page.getByRole('button',{name:label,exact:true}).click()
+    const download = await pending
+    if (process.env.VCP_US21_ARTIFACTS) await download.saveAs(process.env.VCP_US21_ARTIFACTS + '/' + evidenceName + '.json')
+    return JSON.parse(await readFile(await download.path(), 'utf8'))
+  }
+  async function capture(name) {
+    if (process.env.VCP_US21_ARTIFACTS) await page.screenshot({path:process.env.VCP_US21_ARTIFACTS + '/' + name + '.png',fullPage:true})
+  }
+  function field(detail, label) { return detail.getByText(label,{exact:true}).locator('..').locator('dd').innerText() }
+  const b1 = await downloaded('Export B1 results','b1-all')
+  assert.equal(b1.confirmed,6)
+  assert.equal(b1.rows.length,8)
+  for (const ref of b1Source) {
+    const [format, code] = ref.workload.split(' ')
+    const size = code[0] === 'S' ? 'Small' : 'Large', arrival = code[1] === '1' ? 'Isolated' : 'Grouped'
+    const row = b1.rows.find(r=>r.scenario===format && r.volume===size.toUpperCase() && r.arrival===arrival.toUpperCase())
+    const c = row.configuration
+    assert.deepEqual([c.sourceGroup,c.observationsPerMode,c.policyVersion,c.plannedSeriesUtc,c.fastestFixed,c.fixedMedianMs,c.balancedMedianMs,...c.balancedRangeMs,c.lambdaLowerMicroUsd,c.balancedUpperMicroUsd],
+      [ref.workload,+ref.n_per_mode,+ref.policy,ref.series_UTC,ref.fastest_fixed,+ref.fixed_ms,+ref.balanced_ms,+ref.min_balanced_ms,+ref.max_balanced_ms,ref.lambda_lower_micro_USD || null,ref.balanced_upper_micro_USD || null])
+    assert.equal(row.status,ref.status)
+    assert.equal(row.timeRatio.toFixed(6),ref.time_ratio)
+    assert.equal(row.costRatioUpper?.toFixed(6) ?? '',ref.cost_ratio)
+    const trigger=page.getByRole('button',{name:'Review '+format+' '+size+' / '+arrival,exact:true})
+    await trigger.click()
+    const details=page.getByRole('region',{name:format+' · '+size+' / '+arrival,exact:true})
+    assert.equal(await field(details,'Observations per mode'),ref.n_per_mode)
+    assert.equal(await field(details,'Policy version'),'v'+ref.policy)
+    assert.equal(await field(details,'Fastest fixed mode'),ref.fastest_fixed)
+    assert.equal(await field(details,'Series (UTC)'),ref.series_UTC)
+    await details.locator('summary').click()
+    assert.equal(await field(details,'Balanced upper bound (µUSD)'),ref.balanced_upper_micro_USD || 'Not reported')
+    if (ref.workload === 'CSV S3') await capture('01-b1-csv-s3')
+    await trigger.click()
+  }
+  await page.getByRole('button',{name:'Review 2',exact:true}).click()
+  const review = await downloaded('Export B1 results','b1-review')
+  assert.deepEqual(review.rows.map(r=>[r.configuration.sourceGroup,r.status,r.costRatioUpper]),[['CSV S1','COST_UNCONFIRMED',null],['CSV L1','TIME_FAILED',null]])
+  await page.getByRole('button',{name:'Review CSV Small / Isolated',exact:true}).click()
+  await capture('02-review-uncertain')
+  await page.getByRole('button',{name:'Historical model',exact:true}).click()
+  let checked=0
+  for (const format of ['CSV','IMAGE']) {
+    await selectField(page,'Input format',format==='CSV'?'CSV':'Image')
+    for (const [code, group] of [['S1','Small / Isolated'],['S3','Small / Grouped'],['L1','Large / Isolated'],['L3','Large / Grouped']]) {
+      await selectField(page,'Workload',group)
+      const exported = await downloaded('Export comparison','historical-'+format+'-'+code)
+      assert.equal(exported.rows.length,6)
+      const refs = original48.filter(ref=>ref.workload.toUpperCase()===format+' '+code)
+      assert.equal(refs.length,6)
+      for (const ref of refs) {
+        const row=exported.rows.find(r=>r.mode===ref.mode)
+        const c=row.configuration
+        assert.equal(c.observationsPerMode,+ref.n_correct)
+        assert.equal(c.policyVersion,format==='CSV'?3:6)
+        assert.equal(c.seriesDate,format==='CSV'?'2026-12-15':'2026-12-21')
+        assert.equal(row.medianEndToEndMs,+ref.median_ms)
+        assert.ok(Math.abs(Number(row.meanModeledCostUsd) * 1e6 - Number(ref.mean_micro_USD_v2)) <= 0.00051)
+        assert.ok(c.inputSize && c.scheduling && c.accountingScope)
+        const label={WORKER_ONLY:'Worker only',LAMBDA_ONLY:'Lambda only',FARGATE_ONLY:'Fargate only',AUTO_BALANCED:'Auto balanced',AUTO_FASTEST:'Auto fastest',AUTO_CHEAPEST:'Auto cheapest'}[ref.mode]
+        const button=page.getByRole('button',{name:'Review '+label+' evidence',exact:true})
+        await button.click()
+        const detail=page.getByRole('region',{name:label+' evidence',exact:true})
+        assert.equal(await field(detail,'Policy version'),'v'+c.policyVersion)
+        assert.equal(await field(detail,'Observations per mode'),ref.n_correct)
+        assert.equal(await field(detail,'Input size'),c.inputSize)
+        if (format==='CSV' && code==='S3' && ref.mode==='AUTO_BALANCED') await capture('03-historical-csv-s3')
+        await button.click()
+        checked++
+      }
+    }
+  }
+  assert.equal(checked,48)
 })

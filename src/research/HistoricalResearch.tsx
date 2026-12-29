@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react'
 import { Feedback, EmptyState } from '../shared/ui'
 import { FieldSelect } from '../shared/ui/FieldSelect'
 import observed from '../../fixtures/research-observed.json'
+import { historicalConfiguration } from './evidence'
 import { modes, workload, displayWorkload, displayPhase, metric, exportResearch, type ObservedRow } from './observed-model'
 
 function bestMeasured(rows: ObservedRow[], kind: 'time' | 'cost') {
@@ -28,10 +29,18 @@ function MetricBar({ raw, maximum, kind }: { raw: string; maximum: number; kind:
   </div>
 }
 
-function HistoricalModeDetail({ row, label }: { row: ObservedRow; label: string }) {
+function HistoricalModeDetail({ row, label, configuration: c }: { row: ObservedRow; label: string; configuration: ReturnType<typeof historicalConfiguration> }) {
   return <section className="observed-inline-detail" id={`historical-detail-${row.mode}`} aria-label={`${label} evidence`}>
     <h3>{label} · Aggregate evidence</h3>
-    <dl className="observed-review-facts">
+    <dl className="observed-review-facts" aria-label="Historical configuration">
+      <div><dt>Observations per mode</dt><dd>{c.observationsPerMode}</dd></div>
+      <div><dt>Policy version</dt><dd>{c.policyVersion == null ? 'Not reported' : 'v' + c.policyVersion}</dd></div>
+      <div><dt>Series date</dt><dd>{c.seriesDate ?? 'Not reported'}</dd></div>
+      <div><dt>Input size</dt><dd>{c.inputSize ?? 'Not reported'}</dd></div>
+      <div><dt>Arrival schedule</dt><dd>{c.scheduling ?? 'Not reported'}</dd></div>
+      <div><dt>Cost model</dt><dd>v{c.costModelVersion}</dd></div>
+    </dl>
+    <dl className="observed-review-facts" aria-label="Aggregate metrics">
       <div><dt>Planned</dt><dd>{row.planned}</dd></div>
       <div><dt>Runs</dt><dd>{row.trials}</dd></div>
       <div><dt>Verified correct</dt><dd>{row.verifiedCorrect}</dd></div>
@@ -58,6 +67,7 @@ export function useHistoricalSelection() {
   const groups = [...new Set(phaseRows.map(workload))]
   const selectedGroup = groups.includes(group) ? group : groups[0] ?? ''
   const rows = phaseRows.filter(row => workload(row) === selectedGroup && (includeFargate || row.mode !== 'FARGATE_ONLY'))
+    .map(row => ({ ...row, configuration: historicalConfiguration(dataset, row) }))
   function download() {
     exportResearch('historical-' + scenario.toLowerCase() + '-' + phase.toLowerCase() + '.json', {
       schemaVersion: observed.schemaVersion, dataOrigin: observed.dataOrigin, currency: observed.currency, source: dataset.source,
@@ -103,7 +113,7 @@ export function HistoricalResearch({ scenario,setScenario,phase,setPhase,setGrou
             <td role="cell" data-label="Mean cost (USD)"><MetricBar raw={metric(row.meanModeledCostUsd,row.costSampleCount)} maximum={maxCost} kind="cost" /></td>
             <td role="cell" className="observed-row-action"><IconButton aria-label={`Review ${label} evidence`} aria-expanded={expanded} aria-controls={expanded ? `historical-detail-${code}` : undefined} onClick={event => {event.stopPropagation(); setExpandedMode(expanded ? null : code)}}>{expanded ? <ChevronDown size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}</IconButton></td>
           </> : <td role="cell" colSpan={3} className="muted">No records in this workload and phase</td>}
-        </tr>{expanded && row && <tr className="observed-detail-row"><td colSpan={4}><HistoricalModeDetail row={row} label={label} /></td></tr>}</Fragment>
+        </tr>{expanded && row && <tr className="observed-detail-row"><td colSpan={4}><HistoricalModeDetail row={row} label={label} configuration={row.configuration} /></td></tr>}</Fragment>
       })}</tbody>
     </table> : <EmptyState title="No aggregate records are available for this selection." />}
     <p className="muted observed-note">Bars use a separate shared scale for each measure. Times are medians, costs are modeled means. The phase total includes all modes; disabling Fargate only changes this comparison and its export. Time and cost sample sizes are reported independently. Missing rows do not represent failed runs or zero cost.</p>
