@@ -32,6 +32,15 @@
 @media (min-width: 690px) and (max-width: 885px) {
   .workspace:not(.workspace--collapsed) { grid-template-columns: 196px minmax(0, 1fr); }
 }
+/* Keep the account and collapse controls outside the scrollable navigation on
+ * short landscape viewports. Compact rail popovers remain unclipped. */
+@media (min-width: 690px) and (max-height: 480px) {
+  .workspace:not(.workspace--focused) .sidebar .navigation-brand { min-height: 48px; }
+  .workspace:not(.workspace--focused) .sidebar :is(.account,.nav-collapse) { flex-shrink: 0; }
+  .workspace:not(.workspace--focused):not(.workspace--collapsed) .sidebar nav { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+  .workspace:not(.workspace--focused).workspace--collapsed .sidebar nav { padding-block: 4px; }
+  .workspace:not(.workspace--focused).workspace--collapsed .sidebar .pinned-navigation--compact { margin-top: 4px; padding-top: 4px; }
+}
 @media (prefers-reduced-motion: reduce) { .nav-collapse svg { transition: none; } }
 @media (max-width: 689px) {
   .workspace, .workspace--collapsed { display: block; padding-bottom: calc(73px + env(safe-area-inset-bottom)); }

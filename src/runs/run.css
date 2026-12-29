@@ -149,6 +149,9 @@
   border-radius: 6px;
 }
 .run-freshness-slot { min-height: 76px; min-width: 0; }
+/* Only settled, healthy runs omit the empty reserve. Active and stale runs
+ * retain the region so reconnecting does not cause the result to jump. */
+.run-studio[data-terminal="true"] .run-freshness-slot:empty { display: none; }
 .run-story > .run-freshness-slot { margin-block: -16px; }
 .run-freshness-slot > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .run-freshness-slot > .run-offline { min-height: 76px; box-sizing: border-box; }
