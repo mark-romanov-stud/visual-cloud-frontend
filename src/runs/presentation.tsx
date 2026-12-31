@@ -37,6 +37,24 @@ const environmentNames: Record<string, string> = {
   FARGATE: 'ECS Fargate',
 };
 
+// Preserve the server's diagnostic code while making its meaning accessible.
+export function RunReason({ value }: { value: string | null | undefined }) {
+  if (!value) return null;
+  let explanation: string | undefined;
+  switch (value) {
+    case 'RUN_CANCELLED':
+      explanation = 'The run was cancelled.';
+      break;
+    case 'PREVIOUS_BLOCK_FAILED':
+      explanation = 'An earlier block failed, so this block did not run.';
+      break;
+    case 'LOCAL_EXECUTION':
+      explanation = 'Local execution; modeled AWS cost is unavailable.';
+      break;
+  }
+  return <>{explanation && <>{explanation} </>}<span>{value}</span></>;
+}
+
 export function statusName(status: string) {
   return statusNames[status] ?? status;
 }

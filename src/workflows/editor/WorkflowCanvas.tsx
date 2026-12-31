@@ -20,10 +20,94 @@ function fitCanvas(flow: ReactFlowInstance<Block, Edge>, canvas: HTMLDivElement 
     y: centerY - (bounds.y + bounds.height / 2) * zoom })
 }
 
+const RESIZE_CLEARANCE = 8
+
+function intersects(a: DOMRect, b: DOMRect) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+}
+
+/** Correct only an obstructed view after a real canvas resize. The fixed
+ * editor controls are overlays, not part of React Flow's viewport bounds. */
+function recoverObstructedViewport(flow: ReactFlowInstance<Block, Edge>, canvas: HTMLDivElement) {
+  const editor = canvas.closest('.wf-editor-full')
+  if (!editor) return
+  const area = canvas.getBoundingClientRect()
+  const overlays = [...editor.querySelectorAll<HTMLElement>('.wf-editor-toolbar > *, .wf-canvas-add, .wf-zoom-controls')]
+    .flatMap(element => {
+      const style = getComputedStyle(element)
+      const bounds = element.getBoundingClientRect()
+      return style.pointerEvents === 'none' || style.visibility !== 'visible' || !intersects(bounds, area)
+        ? [] : [{ bounds, top: element.closest('.wf-editor-toolbar') !== null }]
+    })
+  const nodes = [...canvas.querySelectorAll<HTMLElement>('[data-node-settings]')]
+    .map(element => element.getBoundingClientRect())
+    .filter(bounds => bounds.width > 0 && bounds.height > 0 && intersects(bounds, area))
+  const obstructed = nodes.filter(node => overlays.some(({ bounds }) => intersects(node, bounds)))
+  if (!obstructed.length) return
+
+  // Reserve the measured toolbar and bottom controls, including their touch
+  // sizes. Keep both scale and horizontal pan when a vertical shift suffices.
+  const top = Math.max(area.top, ...overlays.filter(overlay => overlay.top).map(overlay => overlay.bounds.bottom))
+    + RESIZE_CLEARANCE
+  const bottom = Math.min(area.bottom, ...overlays.filter(overlay => !overlay.top).map(overlay => overlay.bounds.top))
+    - RESIZE_CLEARANCE
+  const height = bottom - top
+  if (height <= 0) return
+  const viewport = flow.getViewport()
+  const nodeTop = Math.min(...nodes.map(node => node.top))
+  const nodeBottom = Math.max(...nodes.map(node => node.bottom))
+  if (nodeBottom - nodeTop <= height) {
+    const shift = Math.max(top - nodeTop, Math.min(0, bottom - nodeBottom))
+    void flow.setViewport({ ...viewport, y: viewport.y + shift })
+    return
+  }
+
+  // If the visible portion is taller than the free band, reduce zoom just
+  // enough to fit that portion. Preserve the obstructed node as the anchor;
+  // a very large graph may still exceed the minimum permitted zoom.
+  const zoom = Math.max(0.25, viewport.zoom * height / (nodeBottom - nodeTop))
+  const anchor = obstructed[0]
+  const focusX = (anchor.left + anchor.right) / 2 - area.left
+  const focusY = (nodeBottom - nodeTop) * zoom / viewport.zoom <= height
+    ? (nodeTop + nodeBottom) / 2 : (anchor.top + anchor.bottom) / 2
+  void flow.setViewport({ zoom,
+    x: Math.max(RESIZE_CLEARANCE, Math.min(area.width - RESIZE_CLEARANCE, focusX))
+      - (focusX - viewport.x) * zoom / viewport.zoom,
+    y: (top + bottom) / 2 - area.top - (focusY - area.top - viewport.y) * zoom / viewport.zoom })
+}
+
+function useCanvasResizeRecovery(flow: ReactFlowInstance<Block, Edge>, canvasRef: RefObject<HTMLDivElement | null>, initialized: boolean) {
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || !initialized) return
+    let width = canvas.clientWidth
+    let height = canvas.clientHeight
+    let frame = 0
+    // The full-screen editor follows the window. React Flow already measures
+    // its own surface, so avoid installing a competing ResizeObserver.
+    const resize = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          const nextWidth = canvas.clientWidth
+          const nextHeight = canvas.clientHeight
+          if (nextWidth === width && nextHeight === height) return
+          width = nextWidth
+          height = nextHeight
+          recoverObstructedViewport(flow, canvas)
+        })
+      })
+    }
+    window.addEventListener('resize', resize)
+    return () => { window.removeEventListener('resize', resize); cancelAnimationFrame(frame) }
+  }, [flow, canvasRef, initialized])
+}
+
 function CanvasZoomControls({ nodeCount, canvasRef }: { nodeCount: number; canvasRef: RefObject<HTMLDivElement | null> }) {
   const flow = useReactFlow<Block, Edge>()
   const { zoom } = useViewport()
   const initialized = useNodesInitialized()
+  useCanvasResizeRecovery(flow, canvasRef, initialized)
   const previousCount = useRef(0)
   useEffect(() => {
     if (!nodeCount) { previousCount.current = 0; return }

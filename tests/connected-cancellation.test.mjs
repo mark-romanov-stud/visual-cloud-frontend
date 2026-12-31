@@ -111,6 +111,7 @@ test('FE-2.7b · active 202 prevents duplicate requests, keeps finished work and
     await h.page.getByRole('button', { name: title + ' · ' + status, exact: true }).waitFor()
   }
   assert.ok(await h.page.getByText('RUN_CANCELLED', { exact: true }).count() >= 1)
+  await h.page.getByText('The run was cancelled. RUN_CANCELLED', { exact: true }).first().waitFor()
   assert.equal(await h.page.evaluate(() => window.cancelStreams[0].readyState), 2)
   h.current(cancelled)
   await h.page.reload()

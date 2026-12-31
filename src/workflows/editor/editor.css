@@ -133,6 +133,14 @@ html[data-theme="light"] :is(.wf-editor-full,.wf-desktop-settings-paper,.wf-edit
 .wf-editor-full .wf-block-selected { outline: none; box-shadow: none; }
 .wf-editor-full .wf-block-selected:has(.wf-block-trigger:focus-visible) { outline: 2px solid var(--primary); outline-offset: 3px; }
 .wf-desktop-settings-paper.MuiPaper-root { margin-top: 19px; }
+/* MUI already clamps the anchored paper to its viewport margin. On a
+   short landscape screen the decorative offset would push it past that
+   limit; keep header/actions fixed while only the settings body scrolls. */
+@media (min-width: 690px) and (max-height: 479px) and (orientation: landscape) {
+  .wf-desktop-settings-paper.MuiPaper-root { display: flex; flex-direction: column; margin-top: 0; overflow: hidden; }
+  .wf-desktop-settings-title.MuiDialogTitle-root, .wf-desktop-settings-actions.MuiDialogActions-root { flex: 0 0 auto; }
+  .wf-desktop-settings-content.MuiDialogContent-root { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}
 .wf-desktop-settings-paper .wf-filter-fields { grid-template-columns: minmax(0,115fr) minmax(0,92fr) minmax(0,81fr); }
 
 /* D15 context menu: 204px panel and compact 38px rows on mouse desktop. */
